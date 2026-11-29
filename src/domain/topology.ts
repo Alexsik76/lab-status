@@ -302,15 +302,8 @@ export function buildTopologyGraph(
   for (const l of links) for (const d of [l.a.deviceId, l.b.deviceId]) degree.set(d, (degree.get(d) ?? 0) + 1)
   const isSwitchLike = (id: string) => SWITCH_LIKE_ROLES.has(byId.get(id)?.roleSlug ?? '')
 
-  /**
-   * Whether `a` is the upper end: in a higher tier; in the same tier shallower, then
-   * switch-like, more cables, then by name.
-   */
-  const tierOf = (id: string) => roleTier(byId.get(id)?.roleSlug)
+  /** Whether `a` is the upper end: shallower; at equal depth switch-like, more cables, then by name. */
   const aIsUpper = (a: string, b: string) => {
-    const ta = tierOf(a)
-    const tb = tierOf(b)
-    if (ta !== tb) return ta < tb
     const da = depth.get(a)!
     const db = depth.get(b)!
     if (da !== db) return da < db

@@ -257,10 +257,10 @@ export const groupKey = (groupId: string) => `g${groupId}`
 
 /** Distance between the starting y of two rows: more than any card or group is tall. */
 export const ROW_STEP = 10000
-/** A row of the diagram wider than this wraps onto the next row of the same tier. */
-export const MAX_ROW_WIDTH = 2200
 /** The same inside a group: about four ordinary cards side by side. */
 export const MAX_GROUP_ROW_WIDTH = 4 * CARD_WIDTH + 3 * 20
+/** A block of devices under one switch or access point wraps at its parent's width, or this (about five cards). */
+export const MAX_BLOCK_WIDTH = 1100
 const NODE_SPACING = 20
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 
@@ -335,9 +335,9 @@ export interface RowPlan {
 }
 
 /**
- * The rows of the diagram (see `assignRows`). Top level: cards outside groups and the groups,
- * a group in the tier of its highest member and as wide as its widest inner row. Inside a
- * group: its members, all in one tier, wrapped at `MAX_GROUP_ROW_WIDTH`.
+ * The rows of the diagram. Top level (`blockRows`): cards outside groups and the groups, by
+ * depth of connection, each device under the one it hangs from; a group is as wide as its
+ * widest inner row. Inside a group (`assignRows`): its members wrapped at `MAX_GROUP_ROW_WIDTH`.
  */
 export function layerRows(graph: Pick<TopologyGraph, 'nodes' | 'edges' | 'groups'>): RowPlan {
   const nodeById = new Map(graph.nodes.map((n) => [n.id, n]))
@@ -382,8 +382,96 @@ export function layerRows(graph: Pick<TopologyGraph, 'nodes' | 'edges' | 'groups
     if (grouped.has(n.id)) continue
     units.push({ key: nodeKey(n.id), tier: nodeTier(n), width: cardSize(n).width, order: orderOf(n.id), name: n.name })
   }
-  const unitLinks = deviceLinks.map(([a, b]) => [unitOf.get(a) ?? '', unitOf.get(b) ?? ''] as const)
-  return { rows: assignRows(units, unitLinks, MAX_ROW_WIDTH), inner }
+  // Depth, upstream unit and switch-likeness of every top-level unit.
+  const depth = new Map<string, number>()
+  const infra = new Set<string>()
+  for (const n of graph.nodes) {
+    const u = unitOf.get(n.id)!
+    depth.set(u, Math.min(depth.get(u) ?? Infinity, n.depth))
+    if (n.switchLike) infra.add(u)
+  }
+  // The upstream of a unit: a role group's common upstream, else the first cable from outside
+  // (edges come by upstream depth, Wi-Fi lines last).
+  const parent = new Map<string, string>()
+  for (const g of graph.groups) if (g.upstreamId) parent.set(groupKey(g.id), nodeKey(g.upstreamId))
+  for (const e of graph.edges) {
+    const a = unitOf.get(e.sourceDevice)
+    const b = unitOf.get(e.targetDevice)
+    if (a && b && a !== b && !parent.has(b)) parent.set(b, a)
+  }
+  // A unit hangs one band below its upstream (a group with a Wi-Fi camera stays under its
+  // switch); a root keeps its own depth.
+  const unitDepth = new Map<string, number>()
+  const depthOf = (u: string, seen = new Set<string>()): number => {
+    const known = unitDepth.get(u)
+    if (known !== undefined) return known
+    const p = parent.get(u)
+    const own = depth.get(u) ?? 0
+    const d = p && !seen.has(p) && !infra.has(u) ? depthOf(p, seen.add(u)) + 1 : own
+    unitDepth.set(u, d)
+    return d
+  }
+  const blocks: BlockUnit[] = units.map((u) => ({
+    ...u,
+    depth: depthOf(u.key),
+    infra: infra.has(u.key),
+    parent: parent.get(u.key) ?? null,
+  }))
+  return { rows: blockRows(blocks), inner }
+}
+
+interface BlockUnit extends RowUnit {
+  /** Cables away from the root (a group: its shallowest member). */
+  depth: number
+  /** A switch, router or access point: other devices hang below it. */
+  infra: boolean
+  /** The unit its first cable comes from (null for a root). */
+  parent: string | null
+}
+
+/**
+ * Rows by depth of connection: one band per depth, top to bottom. Switches, routers and access
+ * points sit in the first row of their band; the other devices of the band are a compact block
+ * under the device they hang from (`parent`), sorted by tier (servers, clients, cameras and
+ * IoT), and wrap onto more rows of the band when the block is wider than its parent or four
+ * cards. A band is as tall as its tallest block.
+ */
+export function blockRows(units: readonly BlockUnit[]): Map<string, number> {
+  const byKey = new Map(units.map((u) => [u.key, u]))
+  const rows = new Map<string, number>()
+  const depths = [...new Set(units.map((u) => u.depth))].sort((a, b) => a - b)
+  let base = 0
+  for (const d of depths) {
+    const band = units.filter((u) => u.depth === d)
+    const blocks = new Map<string, BlockUnit[]>()
+    for (const u of band) {
+      if (u.infra) {
+        rows.set(u.key, base)
+        continue
+      }
+      const key = u.parent ?? ''
+      if (!blocks.has(key)) blocks.set(key, [])
+      blocks.get(key)!.push(u)
+    }
+    let bandRows = 1
+    for (const [parentKey, members] of blocks) {
+      members.sort((p, q) => p.tier - q.tier || p.order - q.order || collator.compare(p.name, q.name))
+      const limit = Math.max(MAX_BLOCK_WIDTH, byKey.get(parentKey)?.width ?? 0)
+      let line = 0
+      let used = 0
+      for (const u of members) {
+        const need = used === 0 ? u.width : used + NODE_SPACING + u.width
+        if (used > 0 && need > limit) {
+          line++
+          used = u.width
+        } else used = need
+        rows.set(u.key, base + line)
+      }
+      bandRows = Math.max(bandRows, line + 1)
+    }
+    base += bandRows
+  }
+  return rows
 }
 
 /**
@@ -445,6 +533,8 @@ export function toElkGraph(graph: TopologyGraph): ElkGraphInput {
   }
   const children = [...nodes.filter((_, i) => !grouped.has(graph.nodes[i].id)), ...groups].map((c) => ({
     ...c,
+    // Top-aligned in its row: next to a taller group a card would otherwise sit centred, lower.
+    layoutOptions: { ...c.layoutOptions, 'elk.alignment': 'TOP' },
     x: 0,
     y: (rows.get(c.id) ?? 0) * ROW_STEP,
   }))

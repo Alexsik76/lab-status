@@ -196,27 +196,23 @@ number (hue stepped by the golden angle, one of three lightness levels), stable 
 for every vid. The legend lists only what the diagram shows, in one strip above the diagram
 (groups of entries wrap on a narrow page), so it never covers a card.
 
-**Layout.** The diagram is drawn in tiers, top to bottom, by NetBox role (`TIER_BY_ROLE` in
-`src/domain/topology.ts`): 0 the network edge (`router`, `media-converter`, `modem`), 1 switches
-and access points (`switch`, `access-point`), 2 servers (`server`), 3 client devices (`client`,
-and any role not listed), 4 cameras, recorders, hubs, coordinators and IoT (`camera`, `nvr`,
-`hub`, `coordinator`, `iot`). A Wi-Fi client card takes its NetBox device's role (no device:
-tier 3), a Wi-Fi client frame its highest member, the Zigbee frame tier 4. A group sits in the
-tier of its highest member. A tier can hold several rows: a device goes one row below every
-device of its own tier cabled above it (a switch behind a switch, a server behind a server),
-and a row wider than 2200 px (`MAX_ROW_WIDTH`) wraps onto the next row of the tier, siblings
-kept together in cable order; inside a group the members wrap at four cards
-(`MAX_GROUP_ROW_WIDTH`). The rows (`layerRows` in `src/presentation/topologyLayout.ts`) reach
-ELK as each top-level card's starting y with `elk.layered.layering.strategy: INTERACTIVE`;
-ELK ignores starting positions inside a group, so an invisible link from a member of the row
-above holds each wrapped member in its row (no cable has its id, nothing is drawn). Each cable
-runs from the device in the higher tier (in one tier: the shallower one in a BFS over the
-cables from the router) with its port on the SOUTH side, to the other one (NORTH side). ELK
-`layered`, direction `DOWN`, orthogonal edge routing, node placement `BRANDES_KOEPF`, node
-spacing 20. Measured on the live lab with the tiers: `BRANDES_KOEPF` keeps a card under its
-upstream and cables short and straight (about 3500 x 1800 px, total cable length about 30 000
-px); `SIMPLE` packed it to about 2000 px wide but made it taller and doubled both cable length
-and bends, so cables could not be followed. No post-compaction: it pulls every
+**Layout.** Rows follow the depth of connection, like a tree: the router on top, then one band
+per hop. Switches, routers and access points sit in the first row of their band; every other
+device is in a compact block right under the device it hangs from (a role group under its
+common upstream, else the first cable into it), sorted by tier (`TIER_BY_ROLE` in
+`src/domain/topology.ts`: servers, then client devices and unknown roles, then cameras, hubs,
+coordinators and IoT), and the block wraps onto more rows of the band when it is wider than
+its parent or about five cards (`MAX_BLOCK_WIDTH`). A band is as tall as its tallest block.
+Inside a group the members wrap at four cards (`MAX_GROUP_ROW_WIDTH`). The rows (`layerRows`,
+`blockRows` in `src/presentation/topologyLayout.ts`) reach ELK as each top-level card's
+starting y with `elk.layered.layering.strategy: INTERACTIVE`, cards top-aligned in their row
+(`elk.alignment: TOP`); ELK ignores starting positions inside a group, so an invisible link
+from a member of the row above holds each wrapped member in its row (no cable has its id,
+nothing is drawn). Each cable runs from the shallower device in a BFS over the cables from the
+router (port on its SOUTH side) to the deeper one (NORTH side). ELK `layered`, direction
+`DOWN`, orthogonal edge routing, node placement `BRANDES_KOEPF`, node spacing 20. Measured on
+the live lab: about 3350 x 1320 px (the earlier role tiers: about 3500 x 1800 px with a band of
+empty space under the access points; `SIMPLE` placement: twice the cable length and bends). No post-compaction: it pulls every
 card up on its own and breaks the rows into stairs. Switch-like devices keep their port order (`FIXED_ORDER`, pitch 42 px, card width
 max(330, ports x 42 + 40)); one with at most one SOUTH port (an access point, a single-uplink
 switch) is as wide as an ordinary card (190 px). Other devices fix only the side
