@@ -20,10 +20,6 @@ class Settings:
     netbox_public_url: str = ""
     #: Service check names (`parent/service`) that are never checked.
     service_check_exclude: frozenset[str] = field(default_factory=frozenset)
-    #: Nginx Proxy Manager admin/API base URL and its login; public links are off unless all are set.
-    npm_url: str = ""
-    npm_identity: str = ""
-    npm_secret: str = ""
     #: Proxmox VE API base URL (e.g. https://192.0.2.5:8006) and API token (`user@realm!id=secret`);
     #: the Proxmox sources are off unless both are set. TLS is not verified.
     proxmox_url: str = ""
@@ -38,7 +34,7 @@ class Settings:
     containers_period_s: float = 300.0
     #: Period of the full round of the `services` source (all checks).
     services_period_s: float = 180.0
-    #: Period of the `inventory` source (NetBox inventory, check targets, MAC directory, NPM).
+    #: Period of the `inventory` source (NetBox inventory, check targets, MAC directory, topology).
     inventory_period_s: float = 300.0
     #: Home Assistant base URL and a long-lived access token (read-only use: one WebSocket
     #: connection per cycle, registry lists only);
@@ -56,10 +52,6 @@ class Settings:
     def portainer_enabled(self) -> bool:
         return bool(self.portainer_url and self.portainer_token)
 
-    @property
-    def npm_enabled(self) -> bool:
-        return bool(self.npm_url and self.npm_identity and self.npm_secret)
-
     @classmethod
     def from_env(cls) -> "Settings":
         env = os.environ
@@ -72,9 +64,6 @@ class Settings:
             netbox_token=env.get("NETBOX_TOKEN", ""),
             netbox_public_url=env.get("NETBOX_PUBLIC_URL", "").rstrip("/"),
             service_check_exclude=_csv(env.get("SERVICE_CHECK_EXCLUDE")),
-            npm_url=env.get("NPM_URL", "").rstrip("/"),
-            npm_identity=env.get("NPM_IDENTITY", ""),
-            npm_secret=env.get("NPM_SECRET", ""),
             proxmox_url=env.get("PROXMOX_URL", "").rstrip("/"),
             proxmox_token=env.get("PROXMOX_TOKEN", ""),
             proxmox_period_s=float(env.get("PROXMOX_PERIOD_S") or 15.0),

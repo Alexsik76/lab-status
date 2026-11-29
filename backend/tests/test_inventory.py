@@ -12,25 +12,20 @@ from app.config import Settings
 from app.hub import StreamHub
 from app.inventory import INVENTORY_QUERY, InventorySource, InventoryUnavailable
 from app.netbox import NetBoxClient, Target
-from app.npm import NpmClient
 from app.services import ServicesSource
 
 GRAPHQL = json.loads((Path(__file__).resolve().parents[2] / "src" / "__fixtures__" / "netbox.json").read_text())
-SETTINGS = Settings(
-    netbox_url="http://netbox.example", netbox_token="nb-token",
-    npm_url="http://npm.example:81", npm_identity="admin@example.com", npm_secret="example",
-)
+SETTINGS = Settings(netbox_url="http://netbox.example", netbox_token="nb-token")
 DEVICES = [{"id": 1, "name": "srv-a", "status": {"value": "active"}, "role": {"name": "Server"}, "description": "",
             "primary_ip4": {"address": "192.0.2.10/24"}, "custom_fields": {}}]
 VMS = [{"id": 10, "name": "vm-a", "status": {"value": "active"}, "role": None, "description": "",
         "primary_ip4": {"address": "192.0.2.20/24"}, "custom_fields": {"host": None}}]
-SERVICES = [{"id": 100, "name": "logs", "ports": [9428], "custom_fields": {"scheme": {"value": "http"}, "check": True},
+SERVICES = [{"id": 100, "name": "logs", "ports": [9428], "custom_fields": {"scheme": {"value": "http"}, "check": True,
+                                                                      "public_url": "https://logs.example.com/"},
              "parent_object_type": "virtualization.virtualmachine", "parent": {"id": 10, "name": "vm-a"},
              "ipaddresses": []}]
 MACS = [{"mac_address": "02:00:00:00:00:aa", "assigned_object_type": "dcim.interface",
          "assigned_object": {"name": "eth0", "device": {"id": 1, "name": "srv-a"}}}]
-PROXY_HOSTS = [{"id": 1, "domain_names": ["logs.example.com"], "forward_host": "192.0.2.20", "forward_port": 9428,
-                "certificate_id": 1, "enabled": True}]
 IFACES = [{"id": 501, "name": "ether1", "device": {"id": 1, "name": "srv-a"}, "type": {"value": "1000base-t"},
            "speed": None, "mode": None, "untagged_vlan": None, "tagged_vlans": [], "mgmt_only": False},
           {"id": 502, "name": "eth0", "device": {"id": 2, "name": "srv-b"}, "type": {"value": "1000base-t"},
@@ -59,7 +54,7 @@ REST = {
 
 
 class Upstream:
-    """NetBox (GraphQL + REST) and NPM doubles; `down` holds the paths that fail."""
+    """NetBox (GraphQL + REST) double; `down` holds the hosts and paths that fail."""
 
     def __init__(self) -> None:
         self.down: set[str] = set()
@@ -72,10 +67,6 @@ class Upstream:
         host = request.url.host
         if host in self.down or path in self.down:
             raise httpx.ConnectError("down", request=request)
-        if host == "npm.example":
-            if path == "/api/tokens":
-                return httpx.Response(200, json={"token": "t", "expires": "2999-01-01T00:00:00.000Z"})
-            return httpx.Response(200, json=PROXY_HOSTS)
         assert request.headers["Authorization"] == "Token nb-token"
         if path == "/graphql/":
             assert json.loads(request.content) == {"query": INVENTORY_QUERY}
@@ -85,13 +76,7 @@ class Upstream:
 
     def source(self, period_s: float = 300.0) -> InventorySource:
         client = httpx.AsyncClient(transport=httpx.MockTransport(self.handler))
-
-        async def resolve(name: str) -> str | None:
-            return "192.0.2.5"
-
-        return InventorySource(
-            NetBoxClient(SETTINGS, client), NpmClient(SETTINGS, client), "https://netbox.example", period_s, resolve
-        )
+        return InventorySource(NetBoxClient(SETTINGS, client), "https://netbox.example", period_s)
 
 
 def collect(source: InventorySource) -> list[dict]:
@@ -100,7 +85,7 @@ def collect(source: InventorySource) -> list[dict]:
     return events
 
 
-async def test_one_cycle_feeds_inventory_targets_mac_directory_and_public_urls() -> None:
+async def test_one_cycle_feeds_inventory_targets_and_mac_directory() -> None:
     upstream = Upstream()
     source = upstream.source()
     seen_macs: list[dict] = []
@@ -113,13 +98,12 @@ async def test_one_cycle_feeds_inventory_targets_mac_directory_and_public_urls()
     assert events[0] == {"type": "data", "data": {**GRAPHQL["data"], "topology": TOPOLOGY}}
     assert events[1]["state"] == "live" and events[1]["error"] is None and events[1]["periodS"] == 300.0
     assert source.parts.targets == [Target("vm-a/logs", "http://192.0.2.20:9428", 100)]
-    assert source.parts.public_urls == {("192.0.2.20", 9428): "https://logs.example.com"}
+    assert source.parts.targets[0].public_url == "https://logs.example.com"  # NetBox `public_url`, no trailing /
     assert source.parts.macs["02:00:00:00:00:AA"].name == "srv-a"
     assert seen_macs == [source.parts.macs]
     assert source.parts.device_ids == {"srv-a": "1"}  # for the Wi-Fi source
     # Each data set is read once per cycle, even when two parts need it.
-    netbox_reads = [p for p in upstream.requests if not p.startswith("/api/tokens") and p != "/api/nginx/proxy-hosts"]
-    assert sorted(netbox_reads) == sorted(["/graphql/", *REST])
+    assert sorted(upstream.requests) == sorted(["/graphql/", *REST])
 
     await source.cycle()  # same MAC directory: no callback
     assert len(seen_macs) == 1
@@ -129,15 +113,16 @@ async def test_partial_failure_keeps_the_old_part_reports_it_and_still_publishes
     upstream = Upstream()
     source = upstream.source()
     await source.cycle()
-    old_urls, old_targets = source.parts.public_urls, source.parts.targets
+    old_targets = source.parts.targets
     events = collect(source)
 
-    upstream.down = {"npm.example", "/api/ipam/services/"}
+    upstream.down = {"/api/ipam/services/"}
     await source.cycle()
-    assert source.parts.public_urls == old_urls and source.parts.targets == old_targets
+    assert source.parts.targets is old_targets  # with their public URLs
+    assert source.parts.targets[0].public_url == "https://logs.example.com"
     status = events[-1]
     assert status["type"] == "status" and status["state"] == "live"
-    assert status["error"] == "NetBox is unreachable. Nginx Proxy Manager is unreachable."
+    assert status["error"] == "NetBox is unreachable."
     assert source.health()["updatedAt"] == status["updatedAt"]  # the page's inventory was refreshed
 
     upstream.down = set()
@@ -172,11 +157,6 @@ async def test_failed_topology_read_keeps_the_previous_topology_and_still_publis
     assert status["type"] == "status" and status["state"] == "live"
     assert status["error"] == "Topology: NetBox is unreachable."
     assert source.parts.errors == {"topology": "NetBox is unreachable."}
-
-    upstream.down = {"/api/ipam/vlans/", "npm.example"}  # summary order: topology before public_urls
-    await source.cycle()
-    assert events[-1]["error"] == "Topology: NetBox is unreachable. Nginx Proxy Manager is unreachable."
-    assert list(source.parts.errors) == ["topology", "public_urls"]
 
     upstream.down = {"/api/ipam/services/", "/api/dcim/interfaces/"}  # same message, still named
     await source.cycle()
@@ -227,7 +207,6 @@ async def test_targets_without_a_subscriber_run_a_cycle_only_when_stale() -> Non
     source = upstream.source(period_s=0.1)
     assert await source.load_targets() == [Target("vm-a/logs", "http://192.0.2.20:9428", 100)]
     await source.load_targets()
-    await source.load_public_urls()
     assert source.cycles == 1  # within the period: no new NetBox reads
     await asyncio.sleep(0.15)
     await source.load_targets()
@@ -250,15 +229,14 @@ async def test_no_targets_ever_loaded_is_unavailable() -> None:
         await upstream.source().load_targets()
 
 
-async def test_first_npm_failure_gives_an_empty_map_and_statuses_still_work(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_check_results_carry_the_public_url_from_netbox(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(checks, "RETRY_DELAY_S", 0)
-    upstream = Upstream()
-    upstream.down = {"npm.example"}
-    source = upstream.source()
-    assert await source.load_public_urls() == {}
+    source = Upstream().source()
     ok = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200)))
-    results = await ServiceChecker(source.load_targets, ok, public_urls=source.load_public_urls).run()
-    assert [(r["name"], r["up"], r["public_url"]) for r in results] == [("vm-a/logs", True, None)]
+    results = await ServiceChecker(source.load_targets, ok).run()
+    assert [(r["name"], r["up"], r["public_url"]) for r in results] == [
+        ("vm-a/logs", True, "https://logs.example.com")
+    ]
 
 
 # ---- HTTP endpoints -------------------------------------------------------------------
@@ -268,7 +246,7 @@ def _api(source: InventorySource) -> httpx.AsyncClient:
     ok = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200)))
     main_module.app.state.hub = StreamHub([source], grace_s=0.05)
     # /api/service-status reads the services source, which checks with this checker.
-    checker = ServiceChecker(source.load_targets, ok, public_urls=source.load_public_urls)
+    checker = ServiceChecker(source.load_targets, ok)
     main_module.app.state.services = ServicesSource(source, checker)
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=main_module.app), base_url="http://api")
 

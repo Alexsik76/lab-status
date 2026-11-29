@@ -1,4 +1,4 @@
-"""The `inventory` source: the backend's only reader of NetBox (and of Nginx Proxy Manager).
+"""The `inventory` source: the backend's only reader of NetBox.
 
 One cycle reads everything the backend needs, concurrently:
 
@@ -7,9 +7,9 @@ One cycle reads everything the backend needs, concurrently:
 | `inventory`   | NetBox GraphQL (the page's query)                | the page (stream payload) |
 | `targets`     | REST services, virtual machines, devices         | `ServiceChecker`          |
 | `macs`        | REST MAC addresses, devices, virtual machines    | `ArpSource` enrichment    |
-| `public_urls` | NPM proxy hosts                                  | `ServiceChecker`          |
 | `topology`    | REST cables, interfaces, VLANs, devices          | the page (`topology` key) |
 
+A target carries its service's public (reverse-proxy) URL, the NetBox `public_url` field.
 Each REST list is read once per cycle even when two parts need it. A part whose reads fail
 keeps its previous value. When the page's inventory fails the cycle is an error (no new
 payload); when only other parts fail the payload is still published and the status carries
@@ -25,7 +25,6 @@ from typing import Any
 import httpx
 
 from .netbox import MacMatch, NetBoxClient, Target, _choice, build_mac_directory, build_targets
-from .npm import NpmClient, PublicUrlMap, fetch_public_url_map
 from .polling import PollingSource
 from .topology import build_topology
 
@@ -93,7 +92,6 @@ class InventoryParts:
     inventory: Json | None = None
     targets: list[Target] | None = None
     macs: dict[str, MacMatch] | None = None
-    public_urls: PublicUrlMap | None = None
     topology: Json | None = None
     #: NetBox device id by device name (reserve hardware left out), for the Wi-Fi source.
     device_ids: dict[str, str] | None = None
@@ -107,16 +105,12 @@ class InventorySource(PollingSource):
     def __init__(
         self,
         netbox: NetBoxClient,
-        npm: NpmClient | None,
         netbox_public_url: str = "",
         period_s: float = 300.0,
-        resolve: Callable[[str], Any] | None = None,
     ) -> None:
         super().__init__("inventory", period_s)
         self._netbox = netbox
-        self._npm = npm
         self._public_url = netbox_public_url
-        self._resolve = resolve
         self.parts = InventoryParts()
         #: Called with the new directory whenever the MAC directory changed.
         self.on_macs_changed: list[Callable[[dict[str, MacMatch]], None]] = []
@@ -136,9 +130,6 @@ class InventorySource(PollingSource):
             "interfaces": self._netbox.list("dcim/interfaces/"),
             "vlans": self._netbox.list("ipam/vlans/"),
         }
-        if self._npm is not None:
-            args = (self._npm,) if self._resolve is None else (self._npm, self._resolve)
-            reads["public_urls"] = fetch_public_url_map(*args)
         results = dict(zip(reads, await asyncio.gather(*reads.values(), return_exceptions=True), strict=True))
         for value in results.values():
             if isinstance(value, asyncio.CancelledError):
@@ -184,12 +175,6 @@ class InventorySource(PollingSource):
         else:
             errors["topology"] = describe("NetBox", first_error("cables", "interfaces", "vlans", "devices"))
 
-        if "public_urls" in results:
-            if ok("public_urls"):
-                self.parts.public_urls = results["public_urls"]
-            else:
-                errors["public_urls"] = describe("Nginx Proxy Manager", results["public_urls"])
-
         if ok("inventory"):
             self.parts.inventory = results["inventory"]
         else:
@@ -208,7 +193,7 @@ class InventorySource(PollingSource):
         """Each distinct message once, the page's inventory first. A topology failure is named
         (`Topology: ...`) so the page can tell a stale topology from other partial failures;
         when the page's inventory failed too, the cycle is an error and that says it all."""
-        order = ("inventory", "targets", "macs", "topology", "public_urls")
+        order = ("inventory", "targets", "macs", "topology")
         errors = self.parts.errors
         messages = []
         for part in order:
@@ -225,7 +210,3 @@ class InventorySource(PollingSource):
         if self.parts.targets is None:
             raise InventoryUnavailable(self.parts.errors.get("targets") or "NetBox is unreachable.")
         return self.parts.targets
-
-    async def load_public_urls(self) -> PublicUrlMap:
-        await self.ensure_fresh()
-        return self.parts.public_urls or {}

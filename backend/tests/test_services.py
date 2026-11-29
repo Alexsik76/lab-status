@@ -11,7 +11,7 @@ from app.inventory import InventoryParts, InventoryUnavailable
 from app.netbox import Target
 from app.services import ServicesSource, container_vm_ids
 
-LOGS = Target("vm-a/logs", "http://192.0.2.20:9428", 1, parent_vm_id=11)
+LOGS = Target("vm-a/logs", "http://192.0.2.20:9428", 1, parent_vm_id=11, public_url="https://logs.example.com")
 GRAFANA = Target("vm-a/grafana", "http://192.0.2.20:3000", 2, parent_vm_id=12)
 NAS = Target("nas", "https://192.0.2.50:443", 3)
 SKIPPED = Target("skipped", "http://192.0.2.60:80", 4)
@@ -46,9 +46,7 @@ class FakeInventory:
     """The parts of InventorySource the services source reads."""
 
     def __init__(self, targets: list[Target] | None) -> None:
-        self.parts = InventoryParts(
-            inventory=INVENTORY, targets=targets, public_urls={("192.0.2.20", 9428): "https://logs.example.com"}
-        )
+        self.parts = InventoryParts(inventory=INVENTORY, targets=targets)
         self.last_cycle_at: float | None = 0.0
         self.cycles = 0
 
@@ -61,9 +59,6 @@ class FakeInventory:
         if self.parts.targets is None:
             raise InventoryUnavailable("NetBox is unreachable.")
         return self.parts.targets
-
-    async def load_public_urls(self):
-        return self.parts.public_urls or {}
 
 
 class Hosts:
@@ -89,7 +84,7 @@ def make(targets=(LOGS, GRAFANA, NAS, SKIPPED), period_s: float = 10.0):
     hosts = Hosts()
     inventory = FakeInventory(list(targets))
     client = httpx.AsyncClient(transport=httpx.MockTransport(hosts.handler))
-    checker = ServiceChecker(inventory.load_targets, client, frozenset({"skipped"}), inventory.load_public_urls)
+    checker = ServiceChecker(inventory.load_targets, client, frozenset({"skipped"}))
     source = ServicesSource(inventory, checker, period_s)  # type: ignore[arg-type]
     events: list[dict] = []
     source.attach(events.append)
@@ -203,7 +198,7 @@ async def test_checks_run_at_most_concurrency_at_a_time() -> None:
     inventory = FakeInventory(targets)
     client = httpx.AsyncClient(transport=httpx.MockTransport(slow))
     checker = ServiceChecker(inventory.load_targets, client, concurrency=16)
-    results = await checker.check(targets, {})
+    results = await checker.check(targets)
     assert len(results) == 40 and peak == 16
 
 

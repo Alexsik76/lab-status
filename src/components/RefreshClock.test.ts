@@ -96,7 +96,7 @@ describe('RefreshClock', () => {
     expect(bitColor(wrapper)).toBe('rgb(240, 78, 38)')
     expect(wrapper.find('.refresh-btn').classes()).toContain('has-error')
     // A partial failure (live with an error) is not a source in error.
-    const partial = mountClock(statuses(0, { inventory: polled(0, 300, 'live', 'Nginx Proxy Manager is unreachable.') }))
+    const partial = mountClock(statuses(0, { inventory: polled(0, 300, 'live', 'NetBox is unreachable.') }))
     expect(bitColor(partial)).toBe('rgb(52, 211, 84)')
   })
 

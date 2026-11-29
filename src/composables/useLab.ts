@@ -108,7 +108,7 @@ export function useLab(arpPresence?: Readonly<Ref<ArpPresenceIndex>>) {
     if (isManualRefreshing.value) return
     isManualRefreshing.value = true
     try {
-      // The backend re-reads NetBox, NPM, Proxmox, the containers and re-runs every check.
+      // The backend re-reads NetBox, Proxmox, the containers and re-runs every check.
       await inventory.refresh()
     } finally {
       isManualRefreshing.value = false

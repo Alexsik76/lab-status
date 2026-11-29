@@ -13,12 +13,12 @@ independent sources:
    custom field `check` set and an `http`/`https` `scheme` (one per parent: the service that
    represents the application's health), sent as `services` events of `GET /api/stream`. Only `http`/`https`
    services are ever links; `rtsp`/`webrtc` services are not clickable (their port may still
-   be shown). The service flagged `check` is the one shown on the node's tile. When an
-   enabled Nginx Proxy Manager proxy host forwards to the checked `ip:port`, the entry also
-   carries its `public_url` (`https://<first domain>` with a certificate, else `http://`):
-   the tile then links to the domain and shows the direct address as a secondary link
-   (proxy hosts are read on the inventory cycle; an NPM failure keeps the last known links and
-   never fails the checks);
+   be shown). The service flagged `check` is the one shown on the node's tile. When the
+   service has the custom field `public_url` (type URL, e.g. `https://app.example.com`) set,
+   the entry also carries it as `public_url` (trailing `/` removed; `null` when unset): the
+   tile then links to the domain and shows the direct address as a secondary link (the field
+   is read with the services on the inventory cycle; a failed read keeps the last known
+   targets and their links);
 3. **Docker container states**: followed by the backend through Portainer's Docker events and sent
    as `containers` events of `GET /api/stream`;
 4. **Proxmox**: live guest states, node status, and CPU/memory load graphs, polled by the backend
@@ -54,7 +54,7 @@ the period elapsed, linearly in RGB: green `rgb(52,211,84)` at 0, yellow `rgb(24
 half, orange-red `rgb(240,78,38)` at the end and after; any source in state `error` makes them
 orange-red. It ticks once per second from real time and stops while the stream is paused for
 a hidden tab. A click anywhere on the block sends `POST /api/refresh` (the backend re-reads
-NetBox, NPM, Proxmox and the container lists and re-runs every service check; answered 202);
+NetBox, Proxmox and the container lists and re-runs every service check; answered 202);
 the clock returns to zero when the new `updatedAt` arrives. The tooltip starts with the full
 date and time of the inventory, then lists every source: its age for polling sources, `live`
 or the connection state for `arp` and `containers`, and the error, if any. Its label for
@@ -85,17 +85,17 @@ Error texts are short, fixed messages that name the failing system and the kind 
 
 | Source | Upstream | Period | `data` |
 |---|---|---|---|
-| `inventory` | NetBox: the page's GraphQL query and REST services, virtual machines, devices, MAC addresses, cables, interfaces, VLANs; NPM proxy hosts; all concurrently, each data set once | 300 s (`INVENTORY_PERIOD_S`) | the GraphQL `data` object unchanged, plus the key `topology` (below) |
+| `inventory` | NetBox: the page's GraphQL query and REST services, virtual machines, devices, MAC addresses, cables, interfaces, VLANs; all concurrently, each data set once | 300 s (`INVENTORY_PERIOD_S`) | the GraphQL `data` object unchanged, plus the key `topology` (below) |
 | `proxmox` | `cluster/resources` | 15 s (`PROXMOX_PERIOD_S`) | the Proxmox `data` array unchanged |
 | `metrics` | `nodes/<node>/rrddata?timeframe=hour&cf=AVERAGE` for every node of the latest cluster resources, concurrently | 60 s (`PROXMOX_METRICS_PERIOD_S`), and at once when the node set changes | `{node: points}`; a node that fails gets `[]` |
 | `wifi` | RouterOS API: `print` of six legacy CAPsMAN menus on one short session (see [Wi-Fi source](#wi-fi-source)) | 15 s, and at once when the NetBox MAC directory or device names change | `{networks, aps, radios, clients}` |
 | `zigbee` | Home Assistant: one short WebSocket connection (see [Zigbee source](#zigbee-source)) | 60 s, and at once when the coordinator's NetBox device changes | `{coordinator, devices}` |
 
-The `inventory` cycle is the backend's only NetBox (and NPM) read: the service checks take
-their targets and public URLs from it, and the ARP mirror its MAC directory (a changed
+The `inventory` cycle is the backend's only NetBox read: the service checks take
+their targets (with their public URLs) from it, and the ARP mirror its MAC directory (a changed
 directory re-sends the ARP snapshot). A part that fails keeps its previous value; if only the
 page's inventory failed the status is `error`, otherwise `live` with the failure in `error`
-(parts in the order inventory, targets, MAC directory, topology, NPM). A failed topology read
+(parts in the order inventory, targets, MAC directory, topology). A failed topology read
 is named `Topology: <message>`, so the page can tell that only the cabling is stale; the last
 topology is kept and still published.
 
@@ -444,7 +444,7 @@ Its events are `status`, `snapshot`, `upsert` and `remove`.
 | `src/components/` | render-only components: the tree, the Topology page (cards, cables, legend), the ARP page, the refresh clock, error page, skeleton |
 | `src/presentation/` | display helpers: layout, links, platform icons, hardware text, the clock's bits and colours, routes, the topology's ELK input and drawing |
 | `src/__fixtures__/` | synthetic responses covering all topology cases, used by the tests |
-| `backend/app/` | FastAPI: stream hub and polling base, ARP mirror, inventory cycle (NetBox, NPM), Proxmox, Portainer container states, service checks |
+| `backend/app/` | FastAPI: stream hub and polling base, ARP mirror, inventory cycle (NetBox), Proxmox, Portainer container states, service checks |
 | `backend/tests/` | pytest suite |
 | `nginx/default.conf.template` | nginx config: the page and the backend's endpoints; it needs no variables |
 | `Dockerfile` | stage 1: Node builds the app; stage 2: `nginx:alpine` serves `dist/` |
@@ -458,7 +458,7 @@ Its events are `status`, `snapshot`, `upsert` and `remove`.
 |---|---|---|
 | `NETBOX_URL` | api | NetBox base URL, e.g. `http://192.0.2.10:8000` (no trailing slash) |
 | `NETBOX_TOKEN` | api | API token of a read-only NetBox user (GraphQL and REST); it needs view rights on devices, virtual machines, services, IP addresses, MAC addresses, cables, interfaces, and VLANs |
-| `INVENTORY_PERIOD_S` | api | optional: period of the NetBox / NPM cycle, default `300` |
+| `INVENTORY_PERIOD_S` | api | optional: period of the NetBox cycle, default `300` |
 | `ROUTEROS_HOST` | api | Router address for the API service |
 | `ROUTEROS_PORT` | api | API port, default `8728` |
 | `ROUTEROS_USER` / `ROUTEROS_PASSWORD` | api | RouterOS user in a group with `read,api` policies (ARP mirror and the CAPsMAN menus of the Wi-Fi source; `sensitive` is not needed) |
@@ -468,8 +468,6 @@ Its events are `status`, `snapshot`, `upsert` and `remove`.
 | `NETBOX_PUBLIC_URL` | api | optional: NetBox UI base URL, for links on the ARP page |
 | `SERVICE_CHECK_EXCLUDE` | api | optional: comma-separated check names (`parent/service`) never checked |
 | `SERVICES_PERIOD_S` | api | optional: period of the full round of service checks, default `180` |
-| `NPM_URL` | api | optional: direct Nginx Proxy Manager admin/API base URL, e.g. `http://192.0.2.15:81` |
-| `NPM_IDENTITY` / `NPM_SECRET` | api | optional: NPM user (e-mail) and password; the user needs view rights on proxy hosts. Public links are off unless all three NPM variables are set |
 | `PORTAINER_URL` | api | Portainer base URL, direct, e.g. `https://192.0.2.20:9443` (TLS is not verified: self-signed certificates work) |
 | `PORTAINER_TOKEN` | api | API key (`X-API-Key`) of a Portainer user with read-only access to the Docker environments; container states are off unless both are set |
 | `CONTAINERS_PERIOD_S` | api | optional: period of the full container re-list, default `300` |

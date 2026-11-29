@@ -131,6 +131,9 @@ class Target:
     #: NetBox id of the virtual machine (container, VM, LXC) the service belongs to; None for a
     #: device. Used to find a container's targets; not part of the target's identity.
     parent_vm_id: int | None = field(default=None, compare=False)
+    #: The service's NetBox `public_url` custom field (reverse-proxy URL), trailing `/` removed;
+    #: None when unset. Shown on the page; not part of the target's identity.
+    public_url: str | None = field(default=None, compare=False)
 
 
 def build_targets(services: list[Json], vms: list[Json], devices: list[Json]) -> list[Target]:
@@ -172,5 +175,6 @@ def build_targets(services: list[Json], vms: list[Json], devices: list[Json]) ->
         targets.append(Target(
             name=name, url=f"{scheme}://{ip}:{ports[0]}", service_id=service["id"],
             parent_vm_id=None if on_device else parent_ref.get("id"),
+            public_url=(fields.get("public_url") or "").rstrip("/") or None,
         ))
     return targets

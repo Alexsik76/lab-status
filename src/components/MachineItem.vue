@@ -36,7 +36,7 @@ const serviceInfo = computed(() =>
 const hostUrl = computed(() => serviceInfo.value.directUrl)
 const hostPort = computed(() => serviceInfo.value.portText)
 
-/** Primary URL for the header: the domain if known (configured, else from NPM), otherwise the raw URL. */
+/** Primary URL for the header: the domain if known (configured, else the NetBox `public_url`), otherwise the raw URL. */
 const titleUrl = computed(() => resolveHostDomainUrl(props.machine) ?? serviceInfo.value.url)
 const titleTooltip = computed(() => urlHostLabel(titleUrl.value))
 const ipTooltip = computed(() =>
