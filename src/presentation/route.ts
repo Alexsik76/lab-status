@@ -1,6 +1,6 @@
 /** The page and the device to focus, read from and written to the location hash. */
 
-export type Page = 'hosts' | 'topology' | 'arp'
+export type Page = 'home' | 'hosts' | 'topology' | 'arp'
 
 export interface Route {
   page: Page
@@ -8,9 +8,9 @@ export interface Route {
   focus: string | null
 }
 
-const PATHS: Record<Page, string> = { hosts: '/', topology: '/topology', arp: '/arp' }
+const PATHS: Record<Page, string> = { home: '/home', hosts: '/', topology: '/topology', arp: '/arp' }
 
-/** `#/`, `#/topology`, `#/arp`, each optionally with `?focus=<deviceId>` (not on ARP). */
+/** `#/home` (tiles), `#/`, `#/topology`, `#/arp`, each optionally with `?focus=<deviceId>` (Hosts and Topology only). */
 export function parseRoute(hash: string): Route {
   const raw = hash.replace(/^#/, '')
   const q = raw.indexOf('?')
@@ -18,7 +18,7 @@ export function parseRoute(hash: string): Route {
   const page = (Object.keys(PATHS) as Page[]).find((p) => PATHS[p] === path) ?? 'hosts'
   const focus = q === -1 ? null : new URLSearchParams(raw.slice(q + 1)).get('focus')
   const valid = focus !== null && /^[\w-]{1,64}$/.test(focus)
-  return { page, focus: page !== 'arp' && valid ? focus : null }
+  return { page, focus: (page === 'hosts' || page === 'topology') && valid ? focus : null }
 }
 
 export function routeHash(page: Page, focus: string | null = null): string {

@@ -12,17 +12,17 @@ const props = {
 }
 
 describe('AppHeader', () => {
-  it('shows the summary and links the three pages in order', () => {
+  it('shows the summary and links the four pages in order', () => {
     const wrapper = mount(AppHeader, { props })
     expect(wrapper.text()).toContain('6 machines · 8 guests (1 stopped) · 28 containers')
     const items = wrapper.findAll('.switch-item')
-    expect(items.map((a) => a.attributes('href'))).toEqual(['#/', '#/topology', '#/arp'])
-    expect(items.map((a) => a.text())).toEqual(['Hosts', 'Topology', 'ARP'])
+    expect(items.map((a) => a.attributes('href'))).toEqual(['#/home', '#/', '#/topology', '#/arp'])
+    expect(items.map((a) => a.text())).toEqual(['Home', 'Hosts', 'Topology', 'ARP'])
     expect(wrapper.find('[aria-current="page"]').text()).toBe('Hosts')
   })
 
   it('moves the thumb to the current page', () => {
-    for (const page of ['hosts', 'topology', 'arp'] as const) {
+    for (const page of ['home', 'hosts', 'topology', 'arp'] as const) {
       const wrapper = mount(AppHeader, { props: { ...props, page } })
       expect(wrapper.find('.page-switch').classes()).toContain(`on-${page}`)
       expect(wrapper.findAll('[aria-current="page"]')).toHaveLength(1)

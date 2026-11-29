@@ -9,16 +9,20 @@ import LabTree from './components/LabTree.vue'
 import LoadingSpinner from './components/LoadingSpinner.vue'
 import NoticeBanner from './components/NoticeBanner.vue'
 import OfflineBanner from './components/OfflineBanner.vue'
+import TilesPage from './components/TilesPage.vue'
 import { useArp } from './composables/useArp'
 import { useFocusTarget } from './composables/useFocusTarget'
 import { useLab } from './composables/useLab'
 import { useSourceStatuses } from './composables/useSourceStatuses'
+import { useTiles } from './composables/useTiles'
 import { useWifi } from './composables/useWifi'
 import { useZigbee } from './composables/useZigbee'
 import { countViews, type ArpPresenceIndex } from './domain/arp'
 import type { Machine } from './domain/model'
+import { buildSparkline } from './domain/proxmox'
 import { statusPhaseKey, topologyDevicesKey } from './injection'
 import { parseRoute, routeHash, type Page } from './presentation/route'
+import { proxmoxSummary, type TileLiveContext } from './presentation/tileLive'
 
 /** The Topology page and elkjs come in their own chunk, loaded on the first visit. */
 const TopologyPage = defineAsyncComponent({
@@ -33,6 +37,8 @@ const wifi = useWifi()
 const zigbee = useZigbee()
 const labState = useLab(arp.presence)
 const lab = reactive(labState)
+/* Subscribed from the start (the stream sends each source's state once, on connect). */
+const tiles = useTiles()
 provide(statusPhaseKey, labState.livePhase)
 provide(topologyDevicesKey, labState.topologyDevices)
 
@@ -44,7 +50,7 @@ const route = computed(() => parseRoute(hash.value))
 const page = computed<Page>(() => route.value.page)
 const arpDisconnected = computed(() => countViews(arp.rows.value.values()).disconnected)
 
-const TITLES: Record<Page, string> = { hosts: 'Hosts', topology: 'Topology', arp: 'ARP' }
+const TITLES: Record<Page, string> = { home: 'Home', hosts: 'Hosts', topology: 'Topology', arp: 'ARP' }
 watchEffect(() => {
   if (typeof document !== 'undefined') document.title = `Homelab · ${TITLES[page.value]}`
 })
@@ -57,6 +63,25 @@ const machinesById = computed(
 const NO_PRESENCE: ArpPresenceIndex = new Map()
 const topologyPresence = computed(() => (lab.offlineSince ? NO_PRESENCE : arp.presence.value))
 const topologyUnavailable = computed(() => (lab.topology ? null : lab.inventoryError ?? lab.topologyError))
+
+/** Live data the tiles can show, from the sources the dashboard already reads. */
+const tileLive = computed<TileLiveContext>(() => {
+  const containers = labState.containers.value
+  const proxmox = labState.proxmoxData.value
+  const counts = lab.counts
+  const statuses = Object.values(sources.statuses.value)
+  return {
+    online: !lab.offlineSince && sources.streamState.value === 'open',
+    containers: containers
+      ? { running: containers.filter((c) => c.state === 'running').length, total: containers.length }
+      : null,
+    proxmox: proxmox ? proxmoxSummary(proxmox.resources, proxmox.rrdByNode, buildSparkline) : null,
+    zigbee: zigbee.data.value ? zigbee.data.value.devices.length : null,
+    wifi: wifi.data.value ? wifi.data.value.clients.length : null,
+    lab: counts ? { machines: counts.machines, guests: counts.guests, containers: counts.containers } : null,
+    sources: statuses.length ? { live: statuses.filter((s) => s?.state === 'live').length, total: statuses.length } : null,
+  }
+})
 
 /* Each page keeps its own scroll position; restored when the page enters again. */
 if (typeof window !== 'undefined' && 'scrollRestoration' in history) history.scrollRestoration = 'manual'
@@ -113,8 +138,23 @@ onMounted(() => {
     />
 
     <Transition name="page" mode="out-in" @enter="restoreScroll" @after-enter="onPageEntered">
+      <TilesPage
+        v-if="page === 'home'"
+        key="home"
+        :tiles="tiles.tiles.value"
+        :checks="tiles.checks.value"
+        :live="tileLive"
+        :loaded="tiles.loaded.value"
+        :writable="tiles.writable.value"
+        :storage-message="tiles.storageMessage.value"
+        :save-error="tiles.saveError.value"
+        @save="tiles.save"
+        @open="tiles.countClick"
+        @dismiss-error="tiles.dismissError"
+      />
+
       <ArpPage
-        v-if="page === 'arp'"
+        v-else-if="page === 'arp'"
         key="arp"
         :rows="arp.rows.value"
         :phase="arp.phase.value"

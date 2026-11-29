@@ -33,3 +33,13 @@ services:
       - STREAM_GRACE_S
       - HA_URL
       - HA_TOKEN
+      - TILES_PERIOD_S
+      - TILES_REQUIRE_NETWORK_FS
+      # Home page tiles: one JSON file in this directory (fixed inside the container).
+      - TILES_DIR=/data/tiles
+    volumes:
+      # A network share mounted on the stack's host (NFS / SMB), bound into the container.
+      # The backend refuses to write the tiles unless /data/tiles is on a network file system,
+      # so an unset TILES_HOST_DIR (an empty local directory) leaves the page read-only
+      # instead of keeping the list on the host's own disk.
+      - ${TILES_HOST_DIR:-/srv/lab-status-tiles}:/data/tiles

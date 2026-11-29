@@ -53,6 +53,9 @@ const liveText = computed(() =>
 
     <nav class="page-switch" :class="`on-${page}`" aria-label="Pages">
       <span class="switch-thumb" aria-hidden="true"></span>
+      <a href="#/home" class="switch-item" :class="{ 'is-active': page === 'home' }" :aria-current="page === 'home' ? 'page' : undefined">
+        Home
+      </a>
       <a href="#/" class="switch-item" :class="{ 'is-active': page === 'hosts' }" :aria-current="page === 'hosts' ? 'page' : undefined">
         Hosts
       </a>
@@ -118,12 +121,12 @@ const liveText = computed(() =>
   font-size: 12px;
 }
 
-/* Hosts | Topology | ARP: three equal parts, a thumb slides under the active one. */
+/* Home | Hosts | Topology | ARP: four equal parts, a thumb slides under the active one. */
 .page-switch {
   grid-area: switch;
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: repeat(4, 1fr);
   gap: 2px;
   box-sizing: border-box;
   height: var(--header-control-height);
@@ -138,18 +141,21 @@ const liveText = computed(() =>
   top: 3px;
   bottom: 3px;
   left: 3px;
-  /* (padding box - 2 x 3px padding - 2 x 2px gaps) / 3 */
-  width: calc((100% - 10px) / 3);
+  /* (padding box - 2 x 3px padding - 3 x 2px gaps) / 4 */
+  width: calc((100% - 12px) / 4);
   border-radius: var(--radius-sm);
   background: var(--color-bg-hover);
   box-shadow: inset 0 0 0 1px var(--color-border-btn-hover);
   transition: transform 0.22s cubic-bezier(0.3, 0.7, 0.3, 1);
 }
-.on-topology .switch-thumb {
+.on-hosts .switch-thumb {
   transform: translateX(calc(100% + 2px));
 }
-.on-arp .switch-thumb {
+.on-topology .switch-thumb {
   transform: translateX(calc(200% + 4px));
+}
+.on-arp .switch-thumb {
+  transform: translateX(calc(300% + 6px));
 }
 
 .switch-item {
@@ -243,6 +249,10 @@ const liveText = computed(() =>
   }
   .page-switch {
     width: 100%;
+  }
+  .switch-item {
+    min-width: 0;
+    padding: 5px 4px;
   }
 }
 
