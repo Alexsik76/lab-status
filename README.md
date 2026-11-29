@@ -212,10 +212,11 @@ ELK ignores starting positions inside a group, so an invisible link from a membe
 above holds each wrapped member in its row (no cable has its id, nothing is drawn). Each cable
 runs from the device in the higher tier (in one tier: the shallower one in a BFS over the
 cables from the router) with its port on the SOUTH side, to the other one (NORTH side). ELK
-`layered`, direction `DOWN`, orthogonal edge routing, node placement `SIMPLE`, node spacing 20.
-Measured on the live lab: `BRANDES_KOEPF` lined every card up under its upstream and spread the
-diagram to about 3500 px (scale 0.6 with horizontal scrolling on a 1900 px screen); `SIMPLE`
-keeps it near 2000 px, so the whole diagram fits the page. No post-compaction: it pulls every
+`layered`, direction `DOWN`, orthogonal edge routing, node placement `BRANDES_KOEPF`, node
+spacing 20. Measured on the live lab with the tiers: `BRANDES_KOEPF` keeps a card under its
+upstream and cables short and straight (about 3500 x 1800 px, total cable length about 30 000
+px); `SIMPLE` packed it to about 2000 px wide but made it taller and doubled both cable length
+and bends, so cables could not be followed. No post-compaction: it pulls every
 card up on its own and breaks the rows into stairs. Switch-like devices keep their port order (`FIXED_ORDER`, pitch 42 px, card width
 max(330, ports x 42 + 40)); one with at most one SOUTH port (an access point, a single-uplink
 switch) is as wide as an ordinary card (190 px). Other devices fix only the side
@@ -253,7 +254,9 @@ its opening (36 x 18), anything else as a plain rectangle (24 x 12); each is cen
 card edge, its notch or opening towards the cable, coloured like its cable. The jack band
 inside the card (half the tallest jack, a gap and the port name) is part of the card height.
 Cables are an SVG layer under absolutely positioned HTML cards; the diagram is scaled to the
-page width, never above 1 and not below 0.6 (it scrolls horizontally then).
+page width, never above 1 and not below 0.3 ("Whole", the default), or drawn at full size
+("Detail", the page scrolls); the button before the layer switches toggles the two and the
+choice is remembered in local storage.
 
 **Cards.** A stack of single-line rows of fixed height: icon and name, model (else role),
 primary IP. The state sits beside the name: as the full badge on cards wide enough for it
@@ -266,7 +269,9 @@ knows one of their MACs. The
 height given to ELK is computed from the same rows (`cardLines`, `CARD_LINE_HEIGHT`), so a card
 never overflows its box.
 
-**Hover trace.** Pointing at a card (mouse or pen; a tap only follows the link) or focusing it
+**Hover trace.** Pointing at a jack traces only its cable (a radio: its Wi-Fi lines): the cable,
+the devices at both ends and the jacks at both ends stand out; moving off the jack goes back to
+the device. Pointing at a card (mouse or pen; a tap only follows the link) or focusing it
 from the keyboard traces that device, one hop: its cables are drawn on top at full opacity with
 a soft glow in their own colour, the devices at their other ends get the same brighter border
 as the pointed card, the jacks at both ends glow and their port names stand out, and the speed

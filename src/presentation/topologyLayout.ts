@@ -204,7 +204,7 @@ export const LAYOUT_OPTIONS: Readonly<Record<string, string>> = {
   'elk.spacing.edgeNode': '26',
   'elk.layered.spacing.edgeEdgeBetweenLayers': '14',
   'elk.layered.spacing.edgeNodeBetweenLayers': '26',
-  'elk.layered.nodePlacement.strategy': 'SIMPLE',
+  'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF',
   // Rows come from the tiers (`layerRows`), handed over as each card's starting y.
   'elk.layered.layering.strategy': 'INTERACTIVE',
   'elk.layered.crossingMinimization.greedySwitch.type': 'TWO_SIDED',
@@ -634,10 +634,33 @@ export function styleColor(style: CableStyle): string {
   return 'var(--color-cable-unknown)'
 }
 
-export const MIN_SCALE = 0.6
+/** "Whole" view: the whole diagram on the page width, down to this (then it scrolls). */
+export const MIN_SCALE = 0.3
 
-/** Fit to the container width, never above 1 and not below 0.6 (then it scrolls). */
-export function fitScale(containerWidth: number, diagramWidth: number): number {
+/** "Whole": fitted to the page width; "detail": full size, the page scrolls. */
+export type ZoomMode = 'whole' | 'detail'
+
+/** Fit to the container width, never above 1 and not below `min` (then it scrolls). */
+export function fitScale(containerWidth: number, diagramWidth: number, min = MIN_SCALE): number {
   if (diagramWidth <= 0 || containerWidth <= 0) return 1
-  return Math.min(1, Math.max(MIN_SCALE, containerWidth / diagramWidth))
+  return Math.min(1, Math.max(min, containerWidth / diagramWidth))
+}
+
+export const ZOOM_STORAGE_KEY = 'lab-status.topology.zoom'
+
+/** The remembered view, "whole" by default; never throws (private mode). */
+export function loadZoomMode(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): ZoomMode {
+  try {
+    return storage?.getItem(ZOOM_STORAGE_KEY) === 'detail' ? 'detail' : 'whole'
+  } catch {
+    return 'whole'
+  }
+}
+
+export function saveZoomMode(mode: ZoomMode, storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage): void {
+  try {
+    storage?.setItem(ZOOM_STORAGE_KEY, mode)
+  } catch {
+    /* not remembered */
+  }
 }

@@ -4,12 +4,23 @@ import { computed, ref, watch } from 'vue'
 import type { ArpPresenceIndex } from '../domain/arp'
 import { arpObjectKey } from '../domain/arp'
 import type { DeviceRecord, Machine } from '../domain/model'
-import { buildTopologyGraph, traceOf, type TopologyNode } from '../domain/topology'
+import { buildTopologyGraph, traceOf, traceOfPort, type TopologyNode } from '../domain/topology'
 import { wifiLive, withWifi } from '../domain/wifiGraph'
 import { useWifiPlan } from '../composables/useWifiPlan'
 import type { RawTopology } from '../types/topology'
 import { useTopologyLayout } from '../composables/useTopologyLayout'
-import { JACK_SIZE, drawsJack, fitScale, packFrame, portShape, speedTag, type PlacedNode } from '../presentation/topologyLayout'
+import {
+  JACK_SIZE,
+  drawsJack,
+  fitScale,
+  loadZoomMode,
+  packFrame,
+  portShape,
+  saveZoomMode,
+  speedTag,
+  type PlacedNode,
+  type ZoomMode,
+} from '../presentation/topologyLayout'
 import LoadingSpinner from './LoadingSpinner.vue'
 import NoticeBanner from './NoticeBanner.vue'
 import TopologyCables from './TopologyCables.vue'
@@ -101,20 +112,36 @@ const { placement, phase, error } = useTopologyLayout(graph)
 
 const viewport = ref<HTMLElement | null>(null)
 const { width: viewportWidth } = useElementSize(viewport)
-const scale = computed(() => fitScale(viewportWidth.value, placement.value?.width ?? 0))
+/** "Whole": the diagram on the page width (small text); "detail": full size, scrolls. */
+const zoom = ref<ZoomMode>(loadZoomMode())
+const toggleZoom = () => {
+  zoom.value = zoom.value === 'whole' ? 'detail' : 'whole'
+  saveZoomMode(zoom.value)
+}
+const scale = computed(() => (zoom.value === 'whole' ? fitScale(viewportWidth.value, placement.value?.width ?? 0) : 1))
 
 /**
  * Hover trace: the one device being pointed at (or focused from the keyboard). Its cables and
  * Wi-Fi lines, neighbours and their ports are emphasised, the rest toned down.
  */
 const tracedId = ref<string | null>(null)
+/** A jack pointed at: only its cable (or a radio's lines) is traced. */
+const tracedPort = ref<string | null>(null)
 /** A Wi-Fi frame member pointed at: its frame is traced, and only this member stands out. */
 const tracedMember = ref<string | null>(null)
 const frameOfMember = computed(
   () => new Map((graph.value?.nodes ?? []).flatMap((n) => (n.members ?? []).map((m) => [m.id, n.id] as const))),
 )
-const trace = computed(() => (graph.value && tracedId.value ? traceOf(graph.value, tracedId.value) : null))
-const onTrace = (nodeId: string | null) => {
+const trace = computed(() => {
+  if (!graph.value || !tracedId.value) return null
+  if (tracedPort.value) {
+    const t = traceOfPort(graph.value, tracedPort.value)
+    if (t.edgeIds.size) return t
+  }
+  return traceOf(graph.value, tracedId.value)
+})
+const onTrace = (nodeId: string | null, portId: string | null = null) => {
+  tracedPort.value = nodeId ? portId : null
   const frame = nodeId ? frameOfMember.value.get(nodeId) : undefined
   tracedMember.value = frame ? nodeId : null
   tracedId.value = frame ?? nodeId
@@ -207,6 +234,15 @@ const tags = computed(() => {
 
     <template v-else-if="graph">
       <div class="topo-toolbar">
+        <button
+          type="button"
+          class="zoom-btn"
+          :aria-pressed="zoom === 'detail'"
+          :title="zoom === 'whole' ? 'Show the diagram at full size (the page scrolls)' : 'Fit the whole diagram to the page width'"
+          @click="toggleZoom"
+        >
+          {{ zoom === 'whole' ? 'Whole' : 'Detail' }}
+        </button>
         <TopologyLayerSwitch :states="layers" @change="onLayer" />
         <TopologyLegend
           :vlans="graph.vlans"
@@ -293,6 +329,28 @@ const tags = computed(() => {
   top: 0;
   left: 0;
   transform-origin: 0 0;
+}
+
+.zoom-btn {
+  padding: 4px 9px;
+  border: 1px solid var(--color-border-guest);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-slot);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+.zoom-btn:hover,
+.zoom-btn:focus-visible {
+  border-color: var(--color-border-btn-hover);
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zoom-btn {
+    transition: none;
+  }
 }
 
 /* Layer switches and legend: a strip above the diagram, never over it. */

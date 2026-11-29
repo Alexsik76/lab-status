@@ -193,7 +193,7 @@ describe('groups in the ELK input', () => {
   it('has no post-compaction (rows stay aligned) and takes its rows from the tiers', () => {
     const options = toElkGraph(graph).layoutOptions
     expect(options['elk.layered.compaction.postCompaction.strategy']).toBeUndefined()
-    expect(options['elk.layered.nodePlacement.strategy']).toBe('SIMPLE')
+    expect(options['elk.layered.nodePlacement.strategy']).toBe('BRANDES_KOEPF')
     expect(options['elk.layered.layering.strategy']).toBe('INTERACTIVE')
   })
 })
@@ -258,10 +258,46 @@ describe('drawing helpers', () => {
     expect(Math.min(gap, 360 - gap)).toBeGreaterThan(90)
   })
 
-  it('fits to the width, never above 1 nor below 0.6', () => {
+  it('fits to the width, never above 1 nor below the minimum (0.3 by default)', () => {
     expect(fitScale(1200, 1000)).toBe(1)
     expect(fitScale(800, 1000)).toBe(0.8)
-    expect(fitScale(300, 1000)).toBe(0.6)
+    expect(fitScale(300, 1000)).toBe(0.3)
+    expect(fitScale(300, 1000, 0.6)).toBe(0.6)
     expect(fitScale(0, 1000)).toBe(1)
+  })
+})
+
+describe('zoom mode storage', () => {
+  it('defaults to the whole diagram and remembers the detail view, never throwing', async () => {
+    const { loadZoomMode, saveZoomMode, ZOOM_STORAGE_KEY } = await import('./topologyLayout')
+    const store = new Map<string, string>()
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) }
+    expect(loadZoomMode(storage)).toBe('whole')
+    saveZoomMode('detail', storage)
+    expect(store.get(ZOOM_STORAGE_KEY)).toBe('detail')
+    expect(loadZoomMode(storage)).toBe('detail')
+    const broken = {
+      getItem: () => {
+        throw new Error('private')
+      },
+      setItem: () => {
+        throw new Error('private')
+      },
+    }
+    expect(loadZoomMode(broken)).toBe('whole')
+    expect(() => saveZoomMode('detail', broken)).not.toThrow()
+  })
+})
+
+describe('port trace', () => {
+  it('traces only the cable of one port, both ends', async () => {
+    const { traceOfPort } = await import('../domain/topology')
+    const e = graph.edges[0]
+    const t = traceOfPort(graph, e.source)
+    const sameSource = graph.edges.filter((x) => x.source === e.source || x.target === e.source)
+    expect([...t.edgeIds].sort()).toEqual(sameSource.map((x) => x.id).sort())
+    expect(t.nodeIds.has(e.sourceDevice) && t.nodeIds.has(e.targetDevice)).toBe(true)
+    expect(t.portIds.has(e.target)).toBe(true)
+    expect(traceOfPort(graph, 'no-such-port').edgeIds.size).toBe(0)
   })
 })
