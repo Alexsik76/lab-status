@@ -7,6 +7,16 @@ export interface MachineUnit {
   guest?: Guest
   apps?: Container[]
   est: number
+  /** Width in container-tile columns (1..MAX_UNIT_SPAN); the widest unit takes the whole row. */
+  span: number
+}
+
+/** Container tiles per full row of a machine; a unit that needs this many takes the whole row. */
+export const MAX_UNIT_SPAN = 6
+
+/** Tile columns a unit asks for: one per container, at least one, at most a full row. */
+export function unitSpan(containerCount: number): number {
+  return Math.min(MAX_UNIT_SPAN, Math.max(1, containerCount))
 }
 
 export function countGuestContainers(g: Guest): number {
@@ -14,8 +24,10 @@ export function countGuestContainers(g: Guest): number {
 }
 
 /**
- * Units of a machine (guests, then the group of apps attached straight to it), biggest first.
- * `est` is the estimated height; CSS wraps the units by their content.
+ * Units of a machine (guests, then the group of apps attached straight to it), widest first,
+ * then tallest. `span` sets the unit's share of a row and `est` is the estimated height; CSS
+ * wraps the units into rows, so a unit with a full row of containers stands alone and the
+ * smaller ones share the rows below it.
  */
 export function orderMachineUnits(guests: Guest[], apps: Container[]): MachineUnit[] {
   const sortedGuests = [...guests].sort((a, b) => {
@@ -45,6 +57,7 @@ export function orderMachineUnits(guests: Guest[], apps: Container[]): MachineUn
       isAppGroup: false,
       guest: g,
       est: Math.max(1.2, est),
+      span: unitSpan(countGuestContainers(g)),
     })
   }
 
@@ -55,9 +68,10 @@ export function orderMachineUnits(guests: Guest[], apps: Container[]): MachineUn
       isAppGroup: true,
       apps,
       est: Math.ceil(apps.length / 2) * 1.4,
+      span: unitSpan(apps.length),
     })
   }
 
-  // Stable sort: equal estimates keep the guests' order (container count, then name).
-  return units.sort((a, b) => b.est - a.est)
+  // Stable sort: equal sizes keep the guests' order (container count, then name).
+  return units.sort((a, b) => b.span - a.span || b.est - a.est)
 }
