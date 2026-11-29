@@ -166,7 +166,7 @@ pages are connected.
 ## Topology
 
 `#/topology` is a physical network diagram: devices are cards, the ports of routers, switches
-and access points are jacks, cables are orthogonal lines. Nothing is placed by hand; the page
+and access points are jacks, cables are smooth curves from port to port. Nothing is placed by hand; the page
 lays the graph out with [elkjs](https://github.com/kieler/elkjs). Guests, containers and
 services are not drawn: the Hosts page shows them. The page and elkjs load as a separate
 chunk on the first visit.
@@ -210,7 +210,10 @@ starting y with `elk.layered.layering.strategy: INTERACTIVE`, cards top-aligned 
 from a member of the row above holds each wrapped member in its row (no cable has its id,
 nothing is drawn). Each cable runs from the shallower device in a BFS over the cables from the
 router (port on its SOUTH side) to the deeper one (NORTH side). ELK `layered`, direction
-`DOWN`, orthogonal edge routing, node placement `BRANDES_KOEPF`, node spacing 20. Measured on
+`DOWN`, node placement `BRANDES_KOEPF`, node spacing 20. ELK's orthogonal routes are not
+drawn: every cable is one cubic curve from the port it leaves (downwards) to the port it enters
+(from above), handles half the drop and at least 24 px (`src/presentation/curves.ts`), so it
+may pass under a card on its way. Measured on
 the live lab: about 3350 x 1320 px (the earlier role tiers: about 3500 x 1800 px with a band of
 empty space under the access points; `SIMPLE` placement: twice the cable length and bends). No post-compaction: it pulls every
 card up on its own and breaks the rows into stairs. Switch-like devices keep their port order (`FIXED_ORDER`, pitch 42 px, card width
@@ -300,9 +303,8 @@ width by the port pitch, but do not make it a 330-wide jack-row card (that minim
 or more copper / SFP ports).
 
 Radio ports are a pill-shaped housing with a Wi-Fi glyph (same box as RJ45). Wi-Fi lines go
-through ELK with the cables; each straight segment of the route is drawn as a run of quadratic
-half-waves (amplitude 3.4, half-wavelength 7, stroke 1.5; a segment shorter than one half-wave
-stays straight), and where ELK merged the routes of one radio port a small dot marks the branch.
+through ELK with the cables and are drawn along the same smooth curve as a cable, as a run of
+quadratic half-waves (amplitude 3.4, half-wavelength 7, stroke 1.5).
 
 Stability: the layout is fed a *plan*, the radios plus every client seen since the page was
 opened, each on the radio it was laid out on (`useWifiPlan`). A client that disconnects keeps

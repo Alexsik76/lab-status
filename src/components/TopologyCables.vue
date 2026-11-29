@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { TopologyEdge } from '../domain/topology'
-import { cableWidth, roundedPath, styleColor, trunkWidths, type Point } from '../presentation/topologyLayout'
-import { branchPoints, wavyPath } from '../presentation/wavy'
+import { cableWidth, styleColor, trunkWidths, type Point } from '../presentation/topologyLayout'
+import { curvePath, curvePolyline } from '../presentation/curves'
+import { WAVE_HALF, wavyPath } from '../presentation/wavy'
 
-/** The cables under the cards: orthogonal ELK routes with rounded corners. */
+/** The cables under the cards: smooth curves from port to port (ELK places the cards). */
 const props = defineProps<{
   edges: readonly TopologyEdge[]
   routes: ReadonlyMap<string, Point[]>
@@ -27,34 +28,22 @@ const cables = computed(() =>
     const points = props.routes.get(edge.id)
     if (!points || props.hidden?.has(edge.id)) return []
     const route = points.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(' ')
+    const start = points[0]
+    const end = points[points.length - 1]
     if (edge.medium === 'wifi') {
-      return [{ edge, d: wavyPath(points), width: WIFI_WIDTH, core: 0, color: styleColor(edge.style), route }]
+      // The wave laid along the curve: one half-wave per step of the polyline.
+      const d = wavyPath(curvePolyline(start, end, WAVE_HALF * 1.001))
+      return [{ edge, d, width: WIFI_WIDTH, core: 0, color: styleColor(edge.style), route }]
     }
     if (edge.medium === 'zigbee') {
-      // Beads: round dots along the route (a dash of almost nothing, round caps).
-      return [{ edge, d: roundedPath(points), width: ZIGBEE_BEAD, core: 0, color: styleColor(edge.style), route }]
+      // Beads: round dots along the curve (a dash of almost nothing, round caps).
+      return [{ edge, d: curvePath(start, end), width: ZIGBEE_BEAD, core: 0, color: styleColor(edge.style), route }]
     }
     const trunk = edge.style.kind === 'trunk' ? trunkWidths(edge.speed) : null
     const width = trunk ? trunk.outer : cableWidth(edge.speed)
-    return [{ edge, d: roundedPath(points), width, core: trunk?.core ?? 0, color: styleColor(edge.style), route }]
+    return [{ edge, d: curvePath(start, end), width, core: trunk?.core ?? 0, color: styleColor(edge.style), route }]
   }),
 )
-
-/** Where the Wi-Fi lines of one radio port part ways after ELK merged them: a small dot. */
-const branches = computed(() => {
-  const bySource = new Map<string, { color: string; routes: Point[][] }>()
-  for (const edge of props.edges) {
-    if (edge.medium !== 'wifi' || props.hidden?.has(edge.id)) continue
-    const points = props.routes.get(edge.id)
-    if (!points) continue
-    const entry = bySource.get(edge.source) ?? { color: styleColor(edge.style), routes: [] }
-    entry.routes.push(points)
-    bySource.set(edge.source, entry)
-  }
-  return [...bySource.entries()].flatMap(([source, { color, routes }]) =>
-    branchPoints(routes).map((p, i) => ({ key: `${source}:${i}`, x: p.x, y: p.y, color })),
-  )
-})
 
 /** Traced cables after the others: SVG paints in document order. */
 const ordered = computed(() => {
@@ -90,7 +79,6 @@ const ordered = computed(() => {
       />
       <path v-if="c.edge.style.kind === 'trunk' && !c.edge.medium?.match(/wifi|zigbee/)" :d="c.d" class="core" :stroke-width="c.core" />
     </g>
-    <circle v-for="b in branches" :key="b.key" class="branch medium-wifi" :cx="b.x" :cy="b.y" r="2.4" :fill="b.color" />
   </svg>
 </template>
 
