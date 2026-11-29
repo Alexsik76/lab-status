@@ -359,8 +359,8 @@ const singleItems = computed<SingleItem[]>(() => {
 }
 
 .guest-stacks {
-  /* As many stack columns as fit; stacks never split, columns balance their height. */
-  columns: 460px;
+  /* As many stack columns (two tiles wide) as fit; stacks never split, columns balance height. */
+  columns: calc(2 * var(--tile-min, 230px));
   column-gap: 4px;
   padding: 0 2px 2px;
 }
@@ -406,7 +406,7 @@ const singleItems = computed<SingleItem[]>(() => {
 
 .containers-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile-min, 220px), 1fr));
   gap: 2px;
 }
 

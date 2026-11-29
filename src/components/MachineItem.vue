@@ -5,7 +5,7 @@ import { topologyDevicesKey } from '../injection'
 import { routeHash } from '../presentation/route'
 import { describeHardware, formatHardware } from '../presentation/hardware'
 import { resolveHostDomainUrl, urlHostLabel } from '../presentation/hostLinks'
-import { orderMachineUnits } from '../presentation/layout'
+import { MAX_UNIT_SPAN, orderMachineUnits } from '../presentation/layout'
 import { getNodePrimaryUrlAndPort } from '../presentation/url'
 import ContainerItem from './ContainerItem.vue'
 import GuestItem from './GuestItem.vue'
@@ -43,8 +43,14 @@ const ipTooltip = computed(() =>
   hostUrl.value ? `Direct: ${urlHostLabel(hostUrl.value)}` : undefined,
 )
 
-/** Units in one flow, biggest first: CSS wraps them by their content. */
+/** Units in one flow, widest first: each asks for a share of the row, CSS wraps them into rows. */
 const units = computed(() => orderMachineUnits(props.machine.guests, props.machine.apps))
+function unitStyle(span: number) {
+  return { '--span': span }
+}
+function unitClass(span: number) {
+  return { 'is-full-row': span >= MAX_UNIT_SPAN }
+}
 const isEmpty = computed(
   () => props.machine.guests.length === 0 && props.machine.apps.length === 0,
 )
@@ -184,14 +190,25 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
       </div>
     </div>
 
-    <!-- Right Content Area: 2 Columns Grid -->
+    <!-- Right Content Area: rows of units, each as wide as its containers ask -->
     <div class="machine-content">
       <template v-for="unit in units" :key="unit.id">
         <!-- Guest Unit -->
-        <GuestItem v-if="unit.isGuest && unit.guest" :guest="unit.guest" />
+        <GuestItem
+          v-if="unit.isGuest && unit.guest"
+          :guest="unit.guest"
+          class="machine-unit"
+          :class="unitClass(unit.span)"
+          :style="unitStyle(unit.span)"
+        />
 
         <!-- Host Apps Group -->
-        <div v-else-if="unit.isAppGroup && unit.apps" class="app-group-card">
+        <div
+          v-else-if="unit.isAppGroup && unit.apps"
+          class="app-group-card machine-unit"
+          :class="unitClass(unit.span)"
+          :style="unitStyle(unit.span)"
+        >
           <div class="apps-grid">
             <ContainerItem
               v-for="app in unit.apps"
@@ -459,24 +476,29 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
 
 /* Right Content Area */
 .machine-content {
+  /* Width of one container tile; a full row holds about MAX_UNIT_SPAN of them. */
+  --tile-min: 240px;
+  --unit-gap: 8px;
   flex: 1;
   min-width: 0;
   padding: 8px;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  align-items: flex-start;
+  gap: var(--unit-gap);
+  align-items: stretch;
   align-content: center;
 }
 
-/* Units wrap by content: an empty guest needs little room, one with containers more. */
-.machine-content > :deep(.guest-card),
-.machine-content > .app-group-card {
-  flex: 1 1 260px;
+/*
+ * Each unit asks for one tile column per container (--span) and grows in that proportion, so
+ * a guest with a full row of containers stands alone and the smaller ones share the rows below.
+ */
+.machine-content > .machine-unit {
+  flex: var(--span, 1) 1
+    calc(var(--span, 1) * var(--tile-min) + (var(--span, 1) - 1) * var(--unit-gap));
 }
-.machine-content > :deep(.guest-card:has(.container-node)),
-.machine-content > .app-group-card {
-  flex-basis: 480px;
+.machine-content > .machine-unit.is-full-row {
+  flex-basis: 100%;
 }
 
 .app-group-card {
@@ -488,7 +510,7 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
 
 .apps-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr));
   gap: 2px;
   padding: 3px;
   border-radius: var(--radius-sm);

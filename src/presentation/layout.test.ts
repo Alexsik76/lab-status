@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Container, Guest } from '../domain/model'
-import { countGuestContainers, orderMachineUnits } from './layout'
+import { MAX_UNIT_SPAN, countGuestContainers, orderMachineUnits, unitSpan } from './layout'
 
 function makeContainer(id: string, name: string): Container {
   return {
@@ -114,5 +114,34 @@ describe('layout: orderMachineUnits', () => {
     const g2Single1Std = makeGuest('g-2s1std', 'g-2s1std', 1, [1, 1])
     const [u5] = orderMachineUnits([g2Single1Std], [])
     expect(u5.est).toBeCloseTo(4.3)
+  })
+
+  it('gives each unit one tile column per container, capped at a full row', () => {
+    const big = makeGuest('big', 'big', 2, [3, 4])
+    const small = makeGuest('small', 'small', 1, [2])
+    const empty = makeGuest('empty', 'empty')
+    const units = orderMachineUnits([empty, small, big], [makeContainer('a', 'a')])
+    expect(units.map((u) => [u.isAppGroup ? 'apps' : u.guest?.name, u.span])).toEqual([
+      ['big', MAX_UNIT_SPAN],
+      ['small', 3],
+      ['apps', 1],
+      ['empty', 1],
+    ])
+  })
+
+  it('puts a wider unit before a taller but narrower one', () => {
+    // Three one-container stacks are taller (label lines) than three standalone containers,
+    // yet four standalone containers ask for a wider share of the row.
+    const tall = makeGuest('tall', 'tall', 0, [1, 1, 1])
+    const wide = makeGuest('wide', 'wide', 4)
+    expect(orderMachineUnits([tall, wide], []).map((u) => u.guest?.name)).toEqual(['wide', 'tall'])
+  })
+})
+
+describe('layout: unitSpan', () => {
+  it('clamps the container count to 1..MAX_UNIT_SPAN', () => {
+    expect(unitSpan(0)).toBe(1)
+    expect(unitSpan(4)).toBe(4)
+    expect(unitSpan(40)).toBe(MAX_UNIT_SPAN)
   })
 })
