@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { Container, Guest, Stack, TagItem } from '../domain/model'
 import { formatMemory } from '../format'
 import { urlHostLabel } from '../presentation/hostLinks'
+import { orderStacksBySize, stackGridRows } from '../presentation/layout'
 import { getNodePrimaryUrlAndPort, secondaryDirectUrl } from '../presentation/url'
 import ContainerItem from './ContainerItem.vue'
 import LinkOrPlain from './LinkOrPlain.vue'
@@ -40,7 +41,7 @@ const isEmpty = computed(
 const guestTags = computed<TagItem[]>(() => props.guest.tags ?? [])
 
 const multiStacks = computed(() =>
-  props.guest.stacks.filter((s) => s.containers.length > 1),
+  orderStacksBySize(props.guest.stacks.filter((s) => s.containers.length > 1)),
 )
 
 const singleStacks = computed(() =>
@@ -129,7 +130,8 @@ const singleItems = computed<SingleItem[]>(() => {
       <div
         v-for="stack in multiStacks"
         :key="stack.name"
-        class="stack-box is-labeled"
+        class="stack-box is-labeled is-multi"
+        :style="{ '--stack-rows': stackGridRows(stack.containers.length) }"
       >
         <div class="stack-label">
           {{ stack.name }}
@@ -143,7 +145,7 @@ const singleItems = computed<SingleItem[]>(() => {
         </div>
       </div>
 
-      <!-- Single-container stacks and standalone containers -->
+      <!-- Single-container stacks and standalone containers: cells of the same grid -->
       <div v-if="singleItems.length > 0" class="containers-grid singles-grid">
         <template v-for="item in singleItems" :key="item.key">
           <div v-if="item.isStack" class="stack-box is-labeled is-single">
@@ -359,12 +361,31 @@ const singleItems = computed<SingleItem[]>(() => {
 }
 
 .guest-stacks {
-  /* As many stack columns (two tiles wide) as fit; stacks never split, columns balance height. */
-  columns: calc(2 * var(--tile-min, 230px));
-  column-gap: 4px;
+  /*
+   * One grid of container tiles for the whole guest, at least two columns. A stack of several
+   * containers is two tiles wide and about as many rows tall as it needs (`stackGridRows`); single
+   * containers are one tile. Stacks come biggest first and `dense` lets the single ones fill
+   * the holes beside the short stacks, so the card has no empty corners.
+   */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--tile-min, 220px), calc(50% - 2px)), 1fr));
+  grid-auto-flow: row dense;
+  gap: 4px;
   padding: 0 2px 2px;
 }
-.guest-stacks > .stack-box {
+.guest-stacks > .stack-box.is-multi {
+  grid-column: span 2;
+  grid-row: span var(--stack-rows, 1);
+}
+.guest-stacks > .stack-box.is-multi > .containers-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+}
+.guest-stacks > .singles-grid {
+  display: contents;
+}
+
+.stack-box {
   break-inside: avoid;
   margin-bottom: 4px;
 }
@@ -411,8 +432,14 @@ const singleItems = computed<SingleItem[]>(() => {
 }
 
 @media (max-width: 600px) {
-  .containers-grid {
+  .guest-stacks,
+  .containers-grid,
+  .guest-stacks > .stack-box.is-multi > .containers-grid {
     grid-template-columns: 1fr;
+  }
+  .guest-stacks > .stack-box.is-multi {
+    grid-column: auto;
+    grid-row: auto;
   }
 }
 

@@ -1,4 +1,4 @@
-import type { Container, Guest } from '../domain/model'
+import type { Container, Guest, Stack } from '../domain/model'
 
 export interface MachineUnit {
   id: string
@@ -74,4 +74,25 @@ export function orderMachineUnits(guests: Guest[], apps: Container[]): MachineUn
 
   // Stable sort: equal sizes keep the guests' order (container count, then name).
   return units.sort((a, b) => b.span - a.span || b.est - a.est)
+}
+
+/**
+ * Multi-container stacks of a guest, biggest first (then by name): the stack columns of the
+ * guest card fill top to bottom and balance their height, so big stacks first leave the least
+ * empty room under the short columns.
+ */
+export function orderStacksBySize(stacks: readonly Stack[]): Stack[] {
+  return [...stacks].sort((a, b) => b.containers.length - a.containers.length || a.name.localeCompare(b.name))
+}
+
+/**
+ * Grid rows a multi-container stack spans in the guest's tile grid. The stack is two tiles
+ * wide, so its containers take ceil(n / 2) tile rows under one label, while a grid row is as
+ * tall as a single labelled container (label + tile, the label about 0.3 of that). Rounding
+ * (label + rows x tile) / (label + tile) leaves the least empty room in the frame; a stack a
+ * little taller than its rows stretches them slightly.
+ */
+export function stackGridRows(containerCount: number): number {
+  const tileRows = Math.ceil(containerCount / 2)
+  return Math.max(1, Math.round(0.3 + 0.7 * tileRows))
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Container, Guest } from '../domain/model'
-import { MAX_UNIT_SPAN, countGuestContainers, orderMachineUnits, unitSpan } from './layout'
+import { MAX_UNIT_SPAN, countGuestContainers, orderMachineUnits, orderStacksBySize, stackGridRows, unitSpan } from './layout'
 
 function makeContainer(id: string, name: string): Container {
   return {
@@ -143,5 +143,20 @@ describe('layout: unitSpan', () => {
     expect(unitSpan(0)).toBe(1)
     expect(unitSpan(4)).toBe(4)
     expect(unitSpan(40)).toBe(MAX_UNIT_SPAN)
+  })
+})
+
+describe('layout: orderStacksBySize', () => {
+  it('puts the bigger stacks first, equal sizes by name, without changing its input', () => {
+    const g = makeGuest('g', 'g', 0, [2, 5, 3, 2])
+    const renamed = g.stacks.map((s, i) => ({ ...s, name: ['n8n', 'netbox', 'grid', 'lab'][i] }))
+    expect(orderStacksBySize(renamed).map((s) => s.name)).toEqual(['netbox', 'grid', 'lab', 'n8n'])
+    expect(renamed.map((s) => s.name)).toEqual(['n8n', 'netbox', 'grid', 'lab'])
+  })
+})
+
+describe('layout: stackGridRows', () => {
+  it('spans about as many grid rows as the stack is tall under its one label', () => {
+    expect([2, 3, 4, 5, 6, 8, 10].map(stackGridRows)).toEqual([1, 2, 2, 2, 2, 3, 4])
   })
 })
