@@ -119,7 +119,7 @@ export function useInventory(stream: EventStream = useEventStream()) {
     inventoryTimeText,
     errorMessage: message,
     status: readonly(status),
-    /** The backend re-reads NetBox and NPM at once; the result arrives over the stream. */
+    /** The backend re-reads NetBox at once; the result arrives over the stream. */
     refresh: () => requestRefresh(),
   }
 }

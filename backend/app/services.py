@@ -2,7 +2,7 @@
 
 It keeps the latest result per target and publishes the whole list, in the shape the former
 `GET /api/service-status` returned (name, url, up, code, error, service_id, public_url), only
-when something changed. Checks run:
+when something changed. `public_url` is the service's NetBox `public_url` field (null when unset). Checks run:
 
 - as a full round of every target every `period_s` (180 s), when the inventory cycle brings a
   different target list, and on `refresh()`;
@@ -26,7 +26,7 @@ from datetime import datetime
 from typing import Any
 from urllib.parse import urlsplit
 
-from .checks import ServiceChecker, public_url_for
+from .checks import ServiceChecker
 from .hub import Event, Source
 from .inventory import InventoryParts, InventorySource, InventoryUnavailable
 from .netbox import Target
@@ -188,7 +188,7 @@ class ServicesSource(Source):
         self._set_status(LIVE, None, force=True)
 
     async def _run_checks(self, targets: list[Target]) -> list[Json]:
-        return await self._checker.check(targets, self._inventory.parts.public_urls or {})
+        return await self._checker.check(targets)
 
     # ---- triggers ----
 
@@ -269,10 +269,9 @@ class ServicesSource(Source):
                 del self._scheduled[key]
 
     def _mark_down(self, targets: list[Target], error: str) -> None:
-        public = self._inventory.parts.public_urls or {}
         self._merge([
             {"name": t.name, "url": t.url, "up": False, "code": 0, "error": error,
-             "service_id": t.service_id, "public_url": public_url_for(t, public)}
+             "service_id": t.service_id, "public_url": t.public_url}
             for t in targets
         ])
 

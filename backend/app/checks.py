@@ -1,18 +1,17 @@
 """HTTP checks of NetBox services (replaces the n8n `service-status` webhook).
 
-Targets and public URLs come from the `inventory` source's cycle; the `services` source decides
+Targets (with their public URLs, the NetBox `public_url` field) come from the `inventory`
+source's cycle; the `services` source decides
 when to check what."""
 
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
-from urllib.parse import urlsplit
 
 import httpx
 
 from .netbox import Target
-from .npm import PublicUrlMap
 
 log = logging.getLogger(__name__)
 
@@ -67,31 +66,17 @@ async def check_target(client: httpx.AsyncClient, target: Target) -> dict[str, A
     }
 
 
-def _ip_port(url: str) -> tuple[str, int] | None:
-    parts = urlsplit(url)
-    if not parts.hostname:
-        return None
-    return parts.hostname, parts.port or (443 if parts.scheme == "https" else 80)
-
-
-def public_url_for(target: Target, public: PublicUrlMap) -> str | None:
-    key = _ip_port(target.url)
-    return public.get(key) if key else None
-
-
 class ServiceChecker:
     def __init__(
         self,
         load_targets: Callable[[], Awaitable[list[Target]]],
         client: httpx.AsyncClient,
         exclude: frozenset[str] = frozenset(),
-        public_urls: Callable[[], Awaitable[PublicUrlMap]] | None = None,
         concurrency: int = CONCURRENCY,
     ) -> None:
         self._load_targets = load_targets
         self._client = client
         self._exclude = exclude
-        self._public_urls = public_urls
         self._semaphore = asyncio.Semaphore(concurrency)
         #: Checks started so far (each is one target, with its own retry).
         self.checks = 0
@@ -103,22 +88,18 @@ class ServiceChecker:
     async def targets(self) -> list[Target]:
         return self.allowed(await self._load_targets())
 
-    async def public_url_map(self) -> PublicUrlMap:
-        return await self._public_urls() if self._public_urls else {}
-
-    async def check(self, targets: list[Target], public: PublicUrlMap) -> list[dict[str, Any]]:
+    async def check(self, targets: list[Target]) -> list[dict[str, Any]]:
         """Checks the targets, at most `concurrency` at a time; results in target order."""
 
         async def one(target: Target) -> dict[str, Any]:
             async with self._semaphore:
                 self.checks += 1
                 result = await check_target(self._client, target)
-            result["public_url"] = public_url_for(target, public)
+            result["public_url"] = target.public_url
             return result
 
         return list(await asyncio.gather(*(one(t) for t in targets)))
 
     async def run(self) -> list[dict[str, Any]]:
-        """One round of every target (targets and public URLs loaded first)."""
-        targets = await self.targets()
-        return await self.check(targets, await self.public_url_map())
+        """One round of every target (targets loaded first)."""
+        return await self.check(await self.targets())

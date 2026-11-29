@@ -17,7 +17,6 @@ from .containers import ContainersSource, containers_sources
 from .hub import Message, StreamHub
 from .inventory import InventorySource, InventoryUnavailable
 from .netbox import NetBoxClient
-from .npm import NpmClient
 from .polling import PollingSource
 from .proxmox import proxmox_sources
 from .routeros import RouterOsConnection
@@ -36,10 +35,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     netbox_http = httpx.AsyncClient()
     checks_http = httpx.AsyncClient(verify=False)
     netbox = NetBoxClient(settings, netbox_http)
-    npm_http = httpx.AsyncClient()
     proxmox_http = httpx.AsyncClient(verify=False)
     portainer_http = httpx.AsyncClient(verify=False)
-    npm = NpmClient(settings, npm_http) if settings.npm_enabled else None
 
     async def connect() -> RouterOsConnection:
         return await RouterOsConnection.open(
@@ -51,16 +48,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     app.state.settings = settings
     arp = ArpSource(connect)
-    inventory = InventorySource(netbox, npm, settings.netbox_public_url, settings.inventory_period_s)
+    inventory = InventorySource(netbox, settings.netbox_public_url, settings.inventory_period_s)
     inventory.on_macs_changed.append(arp.set_macs)
     wifi = WifiSource(connect, arp.hints)
     inventory.on_macs_changed.append(wifi.set_macs)
     inventory.on_cycle.append(lambda parts: wifi.set_device_ids(parts.device_ids))
     zigbee = ZigbeeSource(settings.ha_url, settings.ha_token)
     inventory.on_cycle.append(lambda parts: zigbee.set_services(parts.services))
-    checker = ServiceChecker(
-        inventory.load_targets, checks_http, settings.service_check_exclude, inventory.load_public_urls
-    )
+    checker = ServiceChecker(inventory.load_targets, checks_http, settings.service_check_exclude)
     services = ServicesSource(inventory, checker, settings.services_period_s)
     inventory.on_cycle.append(services.on_inventory)
     arp.on_transition.append(services.on_arp)
@@ -78,7 +73,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await app.state.hub.aclose()
         await netbox_http.aclose()
         await checks_http.aclose()
-        await npm_http.aclose()
         await proxmox_http.aclose()
         await portainer_http.aclose()
 

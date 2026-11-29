@@ -230,7 +230,7 @@ describe('useInventory & storage persistence', () => {
     try {
       // A status repeating the time, and one that only reports an error: nothing to store.
       FakeEventSource.latest().emit('inventory', status('live', null, '2026-11-16T12:00:00Z'))
-      FakeEventSource.latest().emit('inventory', status('live', 'Nginx Proxy Manager is unreachable.', '2026-11-16T12:00:00Z'))
+      FakeEventSource.latest().emit('inventory', status('live', 'NetBox is unreachable.', '2026-11-16T12:00:00Z'))
       await nextTick()
       expect(getItem).not.toHaveBeenCalled()
       expect(setItem).not.toHaveBeenCalled()
@@ -268,7 +268,7 @@ describe('useInventory & storage persistence', () => {
     deliver()
     FakeEventSource.latest().emit(
       'inventory',
-      status('live', 'Nginx Proxy Manager is unreachable.', '2026-11-16T12:05:00Z'),
+      status('live', 'NetBox is unreachable.', '2026-11-16T12:05:00Z'),
     )
     expect(inv.errorMessage.value).toBeNull()
   })

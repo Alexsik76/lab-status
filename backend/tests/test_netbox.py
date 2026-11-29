@@ -46,6 +46,28 @@ def test_targets_follow_n8n_rules() -> None:
     ]
 
 
+def test_targets_carry_the_netbox_public_url() -> None:
+    def with_url(service, url):
+        service["custom_fields"]["public_url"] = url
+        return service
+
+    services = [
+        with_url(_service(100, "web", "dcim.device", 1, "srv-a", 443, "https"), "https://web.example.com"),
+        with_url(_service(102, "app", "virtualization.virtualmachine", 11, "app", 8080), "https://app.example.com/"),
+        with_url(_service(103, "api", "virtualization.virtualmachine", 10, "vm-a", 9000), ""),
+        _service(109, "logs", "virtualization.virtualmachine", 10, "vm-a", 9428),  # field absent
+        with_url(_service(110, "db", "virtualization.virtualmachine", 10, "vm-a", 8086), None),
+    ]
+    targets = build_targets(services, VMS, DEVICES)
+    assert [(t.name, t.public_url) for t in targets] == [
+        ("srv-a/web", "https://web.example.com"),
+        ("app", "https://app.example.com"),  # trailing / removed
+        ("vm-a/api", None),
+        ("vm-a/logs", None),
+        ("vm-a/db", None),
+    ]
+
+
 def test_mac_directory_resolves_devices_and_vms() -> None:
     macs = [
         {"mac_address": "02:00:00:00:00:aa", "assigned_object_type": "dcim.interface",
