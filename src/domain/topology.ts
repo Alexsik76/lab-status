@@ -486,3 +486,22 @@ export function traceOf(graph: Pick<TopologyGraph, 'nodes' | 'edges'>, deviceId:
   }
   return { edgeIds, nodeIds, portIds }
 }
+
+/**
+ * The trace of one port: the cables and Wi-Fi lines plugged into it (one cable, or every client
+ * of a radio), the devices at both ends and their ports. Empty when no line uses the port.
+ */
+export function traceOfPort(graph: Pick<TopologyGraph, 'edges'>, portId: string): Trace {
+  const edgeIds = new Set<string>()
+  const nodeIds = new Set<string>()
+  const portIds = new Set<string>()
+  for (const e of graph.edges) {
+    if (e.source !== portId && e.target !== portId) continue
+    edgeIds.add(e.id)
+    nodeIds.add(e.sourceDevice)
+    nodeIds.add(e.targetDevice)
+    portIds.add(e.source)
+    portIds.add(e.target)
+  }
+  return { edgeIds, nodeIds, portIds }
+}

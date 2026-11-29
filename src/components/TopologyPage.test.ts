@@ -44,6 +44,32 @@ describe('TopologyPage hover trace', () => {
     expect(tracedCards(w)).toEqual([])
   })
 
+  it('narrows the trace to one cable while a jack is pointed at, back to the device after', async () => {
+    const w = await mountPage()
+    const sw = card(w, '2')
+    await sw.trigger('pointerenter', { pointerType: 'mouse' })
+    const all = tracedCables(w)
+    expect(all.length).toBeGreaterThan(1)
+    const jack = sw.findAll('.jack').find((j) => j.text() === 'port5')!
+    await jack.trigger('pointerenter', { pointerType: 'mouse' })
+    expect(tracedCables(w)).toEqual(['5'])
+    expect(tracedCards(w)).toEqual(['10', '2'])
+    expect(sw.findAll('.jack.is-traced').map((j) => j.text())).toEqual(['port5'])
+    await jack.trigger('pointerleave', { pointerType: 'mouse' })
+    expect(tracedCables(w)).toEqual(all)
+  })
+
+  it('switches between the whole diagram and full size', async () => {
+    const w = await mountPage()
+    const btn = w.find('.zoom-btn')
+    expect(btn.attributes('aria-pressed')).toBe('false')
+    await btn.trigger('click')
+    expect(btn.attributes('aria-pressed')).toBe('true')
+    expect(w.find('.topo-canvas').attributes('style')).toContain('scale(1)')
+    await btn.trigger('click')
+    expect(btn.attributes('aria-pressed')).toBe('false')
+  })
+
   it('keeps the speed tag of a traced cable, one hop only, and clears on mouseleave', async () => {
     const w = await mountPage()
     await card(w, '1').trigger('pointerenter', { pointerType: 'mouse' }) // the router

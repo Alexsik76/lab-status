@@ -45,8 +45,15 @@ const props = defineProps<{
  * Hover trace: pointing at the card (mouse or pen, not touch) or focusing it from the keyboard
  * asks the page to trace this device; leaving or blurring ends it. A tap only follows the link.
  */
-const emit = defineEmits<{ trace: [deviceId: string | null] }>()
+const emit = defineEmits<{ trace: [deviceId: string | null, portId?: string | null] }>()
 const onPointerEnter = (e: PointerEvent) => {
+  if (e.pointerType !== 'touch') emit('trace', props.node.id)
+}
+/** Pointing at a jack narrows the trace to its cable; leaving it goes back to the device. */
+const onJackEnter = (e: PointerEvent, portId: string) => {
+  if (e.pointerType !== 'touch') emit('trace', props.node.id, portId)
+}
+const onJackLeave = (e: PointerEvent) => {
   if (e.pointerType !== 'touch') emit('trace', props.node.id)
 }
 const onFocusIn = (e: FocusEvent) => {
@@ -187,6 +194,8 @@ const jacks = computed(() =>
         }"
         :title="j.label"
         :data-port="j.port.id"
+        @pointerenter="onJackEnter($event, j.port.id)"
+        @pointerleave="onJackLeave"
       >
         <TopologyJack :shape="j.shape" :kind="j.kind" :north="j.north" />
         <span v-if="!j.port.compact" class="jack-name" :class="{ 'is-radio': j.radio }" :style="{ maxWidth: `${JACK_NAME_MAX}px` }">
