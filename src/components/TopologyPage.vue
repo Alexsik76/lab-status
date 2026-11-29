@@ -206,7 +206,7 @@ const tags = computed(() => {
     </div>
 
     <template v-else-if="graph">
-      <div class="topo-legend-corner">
+      <div class="topo-toolbar">
         <TopologyLayerSwitch :states="layers" @change="onLayer" />
         <TopologyLegend
           :vlans="graph.vlans"
@@ -295,15 +295,13 @@ const tags = computed(() => {
   transform-origin: 0 0;
 }
 
-.topo-legend-corner {
-  position: absolute;
-  top: 0;
-  right: 0;
-  z-index: 2;
+/* Layer switches and legend: a strip above the diagram, never over it. */
+.topo-toolbar {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  align-items: flex-end;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px 12px;
 }
 
 /*
@@ -340,14 +338,6 @@ const tags = computed(() => {
 .layer-wired-hidden :deep(.group-label),
 .layer-wired-hidden .speed-tag {
   visibility: hidden;
-}
-
-/* Narrow screens: the legend takes its own row instead of covering the diagram. */
-@media (max-width: 900px) {
-  .topo-legend-corner {
-    position: static;
-    align-self: flex-end;
-  }
 }
 
 /*

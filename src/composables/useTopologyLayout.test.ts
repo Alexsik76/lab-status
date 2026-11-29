@@ -5,6 +5,7 @@ import { topologyPayload } from '../__fixtures__/topology'
 import { normalizeInventory } from '../domain/normalize'
 import { buildTopologyGraph, type TopologyGraph } from '../domain/topology'
 import { layoutTopology, useTopologyLayout } from './useTopologyLayout'
+import { layerRows } from '../presentation/topologyLayout'
 
 const devices = normalizeInventory(rawInventory).devices
 const graph = buildTopologyGraph(topologyPayload, devices, new Set(['10', '11', '12', '13', '14']))
@@ -77,14 +78,18 @@ describe('layout with groups (ELK, hierarchical)', () => {
 })
 
 describe('row alignment (no groups)', () => {
-  it('puts all cards of one layer at the same height', async () => {
+  it('puts all cards of one row at the same height, rows top to bottom', async () => {
     const p = await layoutTopology(graph)
+    const { rows } = layerRows(graph)
     const ys = new Map<number, Set<number>>()
     for (const node of graph.nodes) {
       const y = Math.round(p.nodes.get(node.id)!.y)
-      ys.set(node.depth, (ys.get(node.depth) ?? new Set()).add(y))
+      const row = rows.get(`d${node.id}`)!
+      ys.set(row, (ys.get(row) ?? new Set()).add(y))
     }
     for (const [, set] of ys) expect(set.size).toBe(1)
+    const tops = [...ys.entries()].sort((a, b) => a[0] - b[0]).map(([, set]) => [...set][0])
+    expect(tops).toEqual([...tops].sort((a, b) => a - b))
   })
 })
 

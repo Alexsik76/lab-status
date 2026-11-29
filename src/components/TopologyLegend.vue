@@ -88,9 +88,10 @@ const unknown = styleColor({ kind: 'unknown', vlan: null })
 <style scoped>
 .topo-legend {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  padding: 5px 10px;
   border: 1px solid var(--color-border-tile);
   border-radius: var(--radius-md);
   background: color-mix(in oklch, var(--color-bg-tile) 92%, transparent);
@@ -98,17 +99,23 @@ const unknown = styleColor({ kind: 'unknown', vlan: null })
   font-size: 11px;
   color: var(--color-text-muted);
 }
+/* One line of groups, each a run of entries; they wrap as whole groups on a narrow page. */
 .legend-group {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 0 12px;
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+}
+.legend-group:first-child {
+  padding-left: 0;
+}
+.legend-group:last-child {
+  padding-right: 0;
 }
 .legend-group + .legend-group {
-  padding-top: 6px;
-  border-top: 1px solid var(--color-border-tile);
+  border-left: 1px solid var(--color-border-tile);
 }
 li {
   display: flex;

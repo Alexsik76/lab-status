@@ -193,16 +193,30 @@ of either end, otherwise grey ("no VLAN data"). A VLAN is never guessed from add
 takes the lower speed of its two ends. VLAN colours are tokens `--color-vlan-<vid>` in
 `tokens.css` for vids 1, 10, 20 … 100 and 61; any other vid gets a colour derived from its
 number (hue stepped by the golden angle, one of three lightness levels), stable and different
-for every vid. The legend lists only what the diagram shows.
+for every vid. The legend lists only what the diagram shows, in one strip above the diagram
+(groups of entries wrap on a narrow page), so it never covers a card.
 
-**Layout.** Root: the device with role `router` (a part of the network the router does not
-reach starts from its own switch-like device, else the device with most cables). A BFS over
-the cables gives every device a depth; each cable runs from the shallower device (port on its
-SOUTH side) to the deeper one (NORTH side). ELK `layered`, direction `DOWN`, orthogonal edge
-routing, node placement `BRANDES_KOEPF`, node spacing 20. No post-compaction: it pulls every
-card up on its own and breaks the rows into stairs; without it the cards of a row are
-top-aligned (next to a group they may sit lower, since ELK pads the group's rectangle).
-Switch-like devices keep their port order (`FIXED_ORDER`, pitch 42 px, card width
+**Layout.** The diagram is drawn in tiers, top to bottom, by NetBox role (`TIER_BY_ROLE` in
+`src/domain/topology.ts`): 0 the network edge (`router`, `media-converter`, `modem`), 1 switches
+and access points (`switch`, `access-point`), 2 servers (`server`), 3 client devices (`client`,
+and any role not listed), 4 cameras, recorders, hubs, coordinators and IoT (`camera`, `nvr`,
+`hub`, `coordinator`, `iot`). A Wi-Fi client card takes its NetBox device's role (no device:
+tier 3), a Wi-Fi client frame its highest member, the Zigbee frame tier 4. A group sits in the
+tier of its highest member. A tier can hold several rows: a device goes one row below every
+device of its own tier cabled above it (a switch behind a switch, a server behind a server),
+and a row wider than 2200 px (`MAX_ROW_WIDTH`) wraps onto the next row of the tier, siblings
+kept together in cable order; inside a group the members wrap at four cards
+(`MAX_GROUP_ROW_WIDTH`). The rows (`layerRows` in `src/presentation/topologyLayout.ts`) reach
+ELK as each top-level card's starting y with `elk.layered.layering.strategy: INTERACTIVE`;
+ELK ignores starting positions inside a group, so an invisible link from a member of the row
+above holds each wrapped member in its row (no cable has its id, nothing is drawn). Each cable
+runs from the device in the higher tier (in one tier: the shallower one in a BFS over the
+cables from the router) with its port on the SOUTH side, to the other one (NORTH side). ELK
+`layered`, direction `DOWN`, orthogonal edge routing, node placement `SIMPLE`, node spacing 20.
+Measured on the live lab: `BRANDES_KOEPF` lined every card up under its upstream and spread the
+diagram to about 3500 px (scale 0.6 with horizontal scrolling on a 1900 px screen); `SIMPLE`
+keeps it near 2000 px, so the whole diagram fits the page. No post-compaction: it pulls every
+card up on its own and breaks the rows into stairs. Switch-like devices keep their port order (`FIXED_ORDER`, pitch 42 px, card width
 max(330, ports x 42 + 40)); one with at most one SOUTH port (an access point, a single-uplink
 switch) is as wide as an ordinary card (190 px). Other devices fix only the side
 (`FIXED_SIDE`). Port names longer than the pitch are cut, the full name is in the tooltip. The
@@ -304,7 +318,7 @@ the SSID, band and "VLAN <id> <name>" at their head; a cell is empty, "radio dis
 channel in MHz (marked "down") with client chips (tooltip: MAC, IP, signal, uptime; a Hosts
 machine links to its tile) or "no clients".
 
-**Layers.** Next to the legend, one button per layer (`LAYERS` in `src/presentation/layers.ts`;
+**Layers.** In the strip above the diagram, before the legend, one button per layer (`LAYERS` in `src/presentation/layers.ts`;
 a new layer is one entry), each cycling shown -> grey -> hidden, remembered in local storage
 (default: all shown). Grey is 20 % opacity and greyscale.
 - Wired: cables, copper jacks and wired-only devices. While it is grey, cards with a radio port
