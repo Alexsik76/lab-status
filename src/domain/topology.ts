@@ -11,6 +11,43 @@ import { drawnLinks, type Link } from './topologyLinks'
 export const SWITCH_LIKE_ROLES: ReadonlySet<string> = new Set(['router', 'switch', 'access-point'])
 const ROOT_ROLE = 'router'
 
+/**
+ * Vertical tiers of the diagram, top to bottom: 0 the network edge (router, media converter),
+ * 1 switches and access points, 2 servers, 3 client devices, 4 cameras, coordinators, hubs and
+ * IoT. A role not listed is a client device; a card without a NetBox device (a Wi-Fi client
+ * the directory does not know) too.
+ */
+export type Tier = 0 | 1 | 2 | 3 | 4
+
+export const TIER_BY_ROLE: Readonly<Record<string, Tier>> = {
+  router: 0,
+  'media-converter': 0,
+  modem: 0,
+  switch: 1,
+  'access-point': 1,
+  server: 2,
+  client: 3,
+  camera: 4,
+  nvr: 4,
+  iot: 4,
+  hub: 4,
+  coordinator: 4,
+}
+
+const DEFAULT_TIER: Tier = 3
+/** Zigbee devices and their frame are IoT. */
+const ZIGBEE_TIER: Tier = 4
+
+export const roleTier = (roleSlug: string | null | undefined): Tier =>
+  (roleSlug ? TIER_BY_ROLE[roleSlug] : undefined) ?? DEFAULT_TIER
+
+/** The tier a card is drawn in: set by its builder (Wi-Fi, Zigbee), else from its role. */
+export function nodeTier(node: Pick<TopologyNode, 'tier' | 'roleSlug' | 'kind'>): Tier {
+  if (node.tier !== undefined) return node.tier
+  if (node.kind === 'zigbee-device' || node.kind === 'zigbee-group') return ZIGBEE_TIER
+  return roleTier(node.roleSlug)
+}
+
 export type CableKind = 'trunk' | 'access' | 'unknown' | 'zigbee'
 
 export interface CableStyle {
@@ -68,6 +105,11 @@ export interface TopologyNode {
   hasMetrics: boolean
   /** Cables away from the root (0 for a root). */
   depth: number
+  /**
+   * The diagram tier, when it does not follow from `roleSlug` (`nodeTier`): a Wi-Fi client
+   * takes its NetBox device's role, a client frame its highest member.
+   */
+  tier?: Tier
   /** NORTH ports, then SOUTH ports, each in NetBox order. */
   ports: TopologyPort[]
   /**
@@ -260,8 +302,15 @@ export function buildTopologyGraph(
   for (const l of links) for (const d of [l.a.deviceId, l.b.deviceId]) degree.set(d, (degree.get(d) ?? 0) + 1)
   const isSwitchLike = (id: string) => SWITCH_LIKE_ROLES.has(byId.get(id)?.roleSlug ?? '')
 
-  /** Whether `a` is the upper end: shallower; at equal depth switch-like, more cables, then by name. */
+  /**
+   * Whether `a` is the upper end: in a higher tier; in the same tier shallower, then
+   * switch-like, more cables, then by name.
+   */
+  const tierOf = (id: string) => roleTier(byId.get(id)?.roleSlug)
   const aIsUpper = (a: string, b: string) => {
+    const ta = tierOf(a)
+    const tb = tierOf(b)
+    if (ta !== tb) return ta < tb
     const da = depth.get(a)!
     const db = depth.get(b)!
     if (da !== db) return da < db

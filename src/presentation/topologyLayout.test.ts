@@ -190,9 +190,11 @@ describe('groups in the ELK input', () => {
     expect(layoutKey(fewer)).not.toBe(layoutKey(g))
   })
 
-  it('has no post-compaction (rows stay aligned)', () => {
-    expect(toElkGraph(graph).layoutOptions['elk.layered.compaction.postCompaction.strategy']).toBeUndefined()
-    expect(toElkGraph(graph).layoutOptions['elk.layered.nodePlacement.strategy']).toBe('BRANDES_KOEPF')
+  it('has no post-compaction (rows stay aligned) and takes its rows from the tiers', () => {
+    const options = toElkGraph(graph).layoutOptions
+    expect(options['elk.layered.compaction.postCompaction.strategy']).toBeUndefined()
+    expect(options['elk.layered.nodePlacement.strategy']).toBe('SIMPLE')
+    expect(options['elk.layered.layering.strategy']).toBe('INTERACTIVE')
   })
 })
 

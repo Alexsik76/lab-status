@@ -1,5 +1,5 @@
 import type { DeviceRecord } from './model'
-import { groupVlan, type CableStyle, type TopologyEdge, type TopologyGraph, type TopologyNode, type TopologyPort } from './topology'
+import { groupVlan, nodeTier, roleTier, type CableStyle, type Tier, type TopologyEdge, type TopologyGraph, type TopologyNode, type TopologyPort } from './topology'
 import type { WifiBand, WifiData } from '../types/wifi'
 
 /**
@@ -265,6 +265,7 @@ export function withWifi(
       isMachine: c.deviceId !== null && machineIds.has(c.deviceId),
       hasMetrics: false,
       depth: ap.depth + 1,
+      tier: roleTier(record?.roleSlug),
       ports: [port],
       kind: 'wifi-client',
       deviceId: c.deviceId,
@@ -315,6 +316,7 @@ export function withWifi(
         },
       ],
       kind: 'wifi-group',
+      tier: Math.min(...members.map((m) => nodeTier(m))) as Tier,
       members,
       label: `${radioPort} · ${members.length}`,
     })

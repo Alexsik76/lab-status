@@ -329,3 +329,13 @@ describe('traceOf', () => {
     expect(none.nodeIds.size + none.edgeIds.size + none.portIds.size).toBe(0)
   })
 })
+
+describe('tiers', () => {
+  it('maps roles to tiers, unknown roles and missing devices to client devices', async () => {
+    const { nodeTier, roleTier } = await import('./topology')
+    expect([roleTier('router'), roleTier('switch'), roleTier('access-point'), roleTier('server')]).toEqual([0, 1, 1, 2])
+    expect([roleTier('client'), roleTier('camera'), roleTier('iot'), roleTier('something'), roleTier(null)]).toEqual([3, 4, 4, 3, 3])
+    expect(nodeTier({ roleSlug: null, kind: 'zigbee-group' })).toBe(4)
+    expect(nodeTier({ roleSlug: 'server', kind: 'device', tier: 1 })).toBe(1)
+  })
+})

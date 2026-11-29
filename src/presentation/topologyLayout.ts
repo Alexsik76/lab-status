@@ -1,4 +1,4 @@
-import type { CableStyle, SpeedBucket, TopologyGraph, TopologyGroup, TopologyNode, TopologyPort } from '../domain/topology'
+import { nodeTier, type CableStyle, type SpeedBucket, type TopologyGraph, type TopologyGroup, type TopologyNode, type TopologyPort } from '../domain/topology'
 
 /**
  * The ELK input for a topology graph, the mapping of ELK's result to what the page draws,
@@ -204,7 +204,9 @@ export const LAYOUT_OPTIONS: Readonly<Record<string, string>> = {
   'elk.spacing.edgeNode': '26',
   'elk.layered.spacing.edgeEdgeBetweenLayers': '14',
   'elk.layered.spacing.edgeNodeBetweenLayers': '26',
-  'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF',
+  'elk.layered.nodePlacement.strategy': 'SIMPLE',
+  // Rows come from the tiers (`layerRows`), handed over as each card's starting y.
+  'elk.layered.layering.strategy': 'INTERACTIVE',
   'elk.layered.crossingMinimization.greedySwitch.type': 'TWO_SIDED',
   'elk.layered.thoroughness': '40',
   'elk.padding': '[top=28,left=28,bottom=28,right=28]',
@@ -219,6 +221,9 @@ export interface ElkPortInput {
 
 export interface ElkNodeInput {
   id: string
+  /** Top-level cards and groups only: the starting position that sets the row (`layerRows`). */
+  x?: number
+  y?: number
   width: number
   height: number
   layoutOptions: Record<string, string>
@@ -227,6 +232,8 @@ export interface ElkNodeInput {
 
 export interface ElkGroupInput {
   id: string
+  x?: number
+  y?: number
   layoutOptions: Record<string, string>
   children: ElkNodeInput[]
 }
@@ -245,6 +252,139 @@ export const nodeKey = (deviceId: string) => `d${deviceId}`
 export const portKey = (portId: string) => `p${portId}`
 export const edgeKey = (cableId: string) => `c${cableId}`
 export const groupKey = (groupId: string) => `g${groupId}`
+
+// ---- rows ----
+
+/** Distance between the starting y of two rows: more than any card or group is tall. */
+export const ROW_STEP = 10000
+/** A row of the diagram wider than this wraps onto the next row of the same tier. */
+export const MAX_ROW_WIDTH = 2200
+/** The same inside a group: about four ordinary cards side by side. */
+export const MAX_GROUP_ROW_WIDTH = 4 * CARD_WIDTH + 3 * 20
+const NODE_SPACING = 20
+const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
+
+interface RowUnit {
+  key: string
+  tier: number
+  width: number
+  /** Wrapping order inside a row: siblings (cabled to neighbouring ports) stay together. */
+  order: number
+  name: string
+}
+
+/**
+ * Rows of a set of units, top to bottom: tiers one below the other; inside a tier a unit goes
+ * one row below every unit of the same tier linked above it (`links`: upper, lower), so a tier
+ * holds as many rows as its longest chain. A row wider than `maxWidth` wraps onto extra rows
+ * of the same tier, in `order`; a unit wider than that keeps a row of its own.
+ */
+export function assignRows(units: readonly RowUnit[], links: readonly (readonly [string, string])[], maxWidth: number): Map<string, number> {
+  const byKey = new Map(units.map((u) => [u.key, u]))
+  const above = new Map<string, Set<string>>()
+  for (const [a, b] of links) {
+    if (a === b || !byKey.has(a) || !byKey.has(b) || byKey.get(a)!.tier !== byKey.get(b)!.tier) continue
+    if (!above.has(b)) above.set(b, new Set())
+    above.get(b)!.add(a)
+  }
+  // Longest chain inside the tier; a cycle (two groups cabled both ways) is cut where it closes.
+  const depth = new Map<string, number>()
+  const visiting = new Set<string>()
+  const depthOf = (k: string): number => {
+    const known = depth.get(k)
+    if (known !== undefined) return known
+    if (visiting.has(k)) return 0
+    visiting.add(k)
+    let d = 0
+    for (const a of above.get(k) ?? []) d = Math.max(d, depthOf(a) + 1)
+    visiting.delete(k)
+    depth.set(k, d)
+    return d
+  }
+  const buckets = new Map<string, RowUnit[]>()
+  for (const u of units) {
+    const id = `${u.tier}:${depthOf(u.key)}`
+    if (!buckets.has(id)) buckets.set(id, [])
+    buckets.get(id)!.push(u)
+  }
+  const ordered = [...buckets.values()].sort((p, q) => p[0].tier - q[0].tier || depthOf(p[0].key) - depthOf(q[0].key))
+  const rows = new Map<string, number>()
+  let row = 0
+  for (const bucket of ordered) {
+    bucket.sort((p, q) => p.order - q.order || collator.compare(p.name, q.name))
+    let used = 0
+    for (const u of bucket) {
+      const need = used === 0 ? u.width : used + NODE_SPACING + u.width
+      if (used > 0 && need > maxWidth) {
+        row++
+        used = u.width
+      } else used = need
+      rows.set(u.key, row)
+    }
+    row++
+  }
+  return rows
+}
+
+
+export interface RowPlan {
+  /** Row of every top-level unit (`nodeKey` of a card outside a group, `groupKey` of a group). */
+  rows: Map<string, number>
+  /** Row of every group member inside its group, by `nodeKey`. */
+  inner: Map<string, number>
+}
+
+/**
+ * The rows of the diagram (see `assignRows`). Top level: cards outside groups and the groups,
+ * a group in the tier of its highest member and as wide as its widest inner row. Inside a
+ * group: its members, all in one tier, wrapped at `MAX_GROUP_ROW_WIDTH`.
+ */
+export function layerRows(graph: Pick<TopologyGraph, 'nodes' | 'edges' | 'groups'>): RowPlan {
+  const nodeById = new Map(graph.nodes.map((n) => [n.id, n]))
+  // Wrapping order: the first cable into a unit, in edge order (by upstream depth and port).
+  const order = new Map<string, number>()
+  graph.edges.forEach((e, i) => {
+    if (!order.has(e.targetDevice)) order.set(e.targetDevice, i)
+  })
+  const orderOf = (id: string) => order.get(id) ?? Number.MAX_SAFE_INTEGER
+  const unitOf = new Map<string, string>()
+  for (const n of graph.nodes) unitOf.set(n.id, nodeKey(n.id))
+  for (const g of graph.groups) for (const id of g.memberIds) unitOf.set(id, groupKey(g.id))
+  const deviceLinks = graph.edges.map((e) => [e.sourceDevice, e.targetDevice] as const)
+
+  const inner = new Map<string, number>()
+  const units: RowUnit[] = []
+  const grouped = new Set<string>()
+  for (const g of graph.groups) {
+    const members = g.memberIds.map((id) => nodeById.get(id)).filter((n): n is TopologyNode => !!n)
+    members.forEach((m) => grouped.add(m.id))
+    const memberRows = assignRows(
+      members.map((m) => ({ key: m.id, tier: 0, width: cardSize(m).width, order: orderOf(m.id), name: m.name })),
+      deviceLinks,
+      MAX_GROUP_ROW_WIDTH,
+    )
+    const rowWidths = new Map<number, number>()
+    for (const m of members) {
+      const r = memberRows.get(m.id)!
+      inner.set(nodeKey(m.id), r)
+      const w = rowWidths.get(r)
+      rowWidths.set(r, w === undefined ? cardSize(m).width : w + NODE_SPACING + cardSize(m).width)
+    }
+    units.push({
+      key: groupKey(g.id),
+      tier: Math.min(...members.map((m) => nodeTier(m))),
+      width: GROUP_PADDING.left + GROUP_PADDING.right + Math.max(0, ...rowWidths.values()),
+      order: Math.min(...members.map((m) => orderOf(m.id))),
+      name: g.label,
+    })
+  }
+  for (const n of graph.nodes) {
+    if (grouped.has(n.id)) continue
+    units.push({ key: nodeKey(n.id), tier: nodeTier(n), width: cardSize(n).width, order: orderOf(n.id), name: n.name })
+  }
+  const unitLinks = deviceLinks.map(([a, b]) => [unitOf.get(a) ?? '', unitOf.get(b) ?? ''] as const)
+  return { rows: assignRows(units, unitLinks, MAX_ROW_WIDTH), inner }
+}
 
 /**
  * Switch-like devices keep their ports in NetBox order (FIXED_ORDER). ELK counts
@@ -279,6 +419,8 @@ export function toElkGraph(graph: TopologyGraph): ElkGraphInput {
   const byId = new Map(graph.nodes.map((n, i) => [n.id, nodes[i]]))
   const grouped = new Set(graph.groups.flatMap((g) => g.memberIds))
   const { top, left, bottom, right } = GROUP_PADDING
+  // Each unit starts at its row's y; ELK's interactive layering keeps that order.
+  const { rows, inner } = layerRows(graph)
   const groups = graph.groups.map(
     (g): ElkGroupInput => ({
       id: groupKey(g.id),
@@ -286,12 +428,34 @@ export function toElkGraph(graph: TopologyGraph): ElkGraphInput {
       children: g.memberIds.map((id) => byId.get(id)!),
     }),
   )
-  const children = [...nodes.filter((_, i) => !grouped.has(graph.nodes[i].id)), ...groups]
+  // ELK ignores starting positions inside a group: an invisible link from a member of the row
+  // above holds each wrapped member in its row (not drawn: no cable has its id).
+  const rowLinks: ElkGraphInput['edges'] = []
+  for (const g of graph.groups) {
+    const byRow = new Map<number, string[]>()
+    for (const id of g.memberIds) {
+      const r = inner.get(nodeKey(id)) ?? 0
+      byRow.set(r, [...(byRow.get(r) ?? []), nodeKey(id)])
+    }
+    for (const [r, keys] of byRow) {
+      const upper = byRow.get(r - 1)
+      if (!upper) continue
+      keys.forEach((k, i) => rowLinks.push({ id: `w${k}`, sources: [upper[i % upper.length]], targets: [k] }))
+    }
+  }
+  const children = [...nodes.filter((_, i) => !grouped.has(graph.nodes[i].id)), ...groups].map((c) => ({
+    ...c,
+    x: 0,
+    y: (rows.get(c.id) ?? 0) * ROW_STEP,
+  }))
   return {
     id: 'root',
     layoutOptions: { ...LAYOUT_OPTIONS, ...(groups.length ? { 'elk.hierarchyHandling': 'INCLUDE_CHILDREN' } : {}) },
     children,
-    edges: graph.edges.map((e) => ({ id: edgeKey(e.id), sources: [portKey(e.source)], targets: [portKey(e.target)] })),
+    edges: [
+      ...graph.edges.map((e) => ({ id: edgeKey(e.id), sources: [portKey(e.source)], targets: [portKey(e.target)] })),
+      ...rowLinks,
+    ],
   }
 }
 
