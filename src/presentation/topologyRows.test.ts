@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TopologyEdge, TopologyGroup, TopologyNode } from '../domain/topology'
-import { CARD_WIDTH, MAX_GROUP_ROW_WIDTH, ROW_STEP, assignRows, layerRows, toElkGraph, type ElkGroupInput } from './topologyLayout'
+import { CARD_WIDTH, MAX_BLOCK_WIDTH, MAX_GROUP_ROW_WIDTH, ROW_STEP, assignRows, layerRows, toElkGraph, type ElkGroupInput } from './topologyLayout'
 
 function node(id: string, roleSlug: string | null, extra: Partial<TopologyNode> = {}): TopologyNode {
   return {
@@ -68,13 +68,43 @@ describe('assignRows', () => {
 })
 
 describe('layerRows', () => {
-  it('places a group in the tier of its highest member', () => {
-    const nodes = [node('r', 'router'), node('cam', 'camera'), node('hub', 'iot'), node('pc', 'client'), node('nvr', 'server')]
-    const { rows } = layerRows({ nodes, edges: [], groups: [group('cams', ['cam', 'nvr'])] })
+  it('puts each device one band below the one it hangs from, a group under its common upstream', () => {
+    const nodes = [
+      node('r', 'router', { switchLike: true, depth: 0 }),
+      node('sw', 'switch', { switchLike: true, depth: 1 }),
+      node('ap', 'access-point', { switchLike: true, depth: 1 }),
+      node('srv', 'server', { depth: 2 }),
+      node('cam1', 'camera', { depth: 2 }),
+      node('cam2', 'camera', { depth: 1 }), // on Wi-Fi from the AP: shallower than its group
+      node('pc', 'client', { depth: 2 }),
+    ]
+    const edges = [edge('a', 'r', 'sw'), edge('b', 'r', 'ap'), edge('c', 'sw', 'srv'), edge('d', 'sw', 'cam1'), edge('e', 'ap', 'pc'), edge('f', 'ap', 'cam2')]
+    const groups = [{ ...group('cams', ['cam1', 'cam2']), upstreamId: 'sw' }]
+    const { rows } = layerRows({ nodes, edges, groups })
     expect(rows.get('dr')).toBe(0)
-    expect(rows.get('gcams')).toBe(1)
+    expect(rows.get('dsw')).toBe(1)
+    expect(rows.get('dap')).toBe(1)
+    expect(rows.get('dsrv')).toBe(2)
     expect(rows.get('dpc')).toBe(2)
-    expect(rows.get('dhub')).toBe(3)
+    expect(rows.get('gcams')).toBe(2)
+  })
+
+  it('wraps a block wider than its parent onto more rows of the band, servers first', () => {
+    const kids = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7']
+    const nodes = [
+      node('ap', 'access-point', { switchLike: true, depth: 0 }),
+      node('srv', 'server', { depth: 1, name: 'zz-server' }),
+      ...kids.map((id) => node(id, 'client', { depth: 1 })),
+      node('deep', 'switch', { switchLike: true, depth: 2 }),
+    ]
+    const edges = [...kids.map((id) => edge(`e${id}`, 'ap', id)), edge('es', 'ap', 'srv'), edge('ed', 'k1', 'deep')]
+    const { rows } = layerRows({ nodes, edges, groups: [] })
+    const perRow = Math.floor((MAX_BLOCK_WIDTH + 20) / (CARD_WIDTH + 20))
+    expect(rows.get('dsrv')).toBe(1)
+    const kidRows = kids.map((id) => rows.get(`d${id}`)!)
+    expect(Math.max(...kidRows)).toBe(1 + Math.floor(kids.length / perRow))
+    // The next band starts below the whole block.
+    expect(rows.get('ddeep')).toBe(Math.max(...kidRows) + 1)
   })
 
   it('wraps the members of a wide group and holds the rows with invisible links', () => {
@@ -95,23 +125,17 @@ describe('layerRows', () => {
     expect(cams.y).toBe(ROW_STEP)
   })
 
-  it('takes a Wi-Fi card tier from its builder', () => {
-    const nodes = [node('ap', 'access-point'), node('cam', null, { kind: 'wifi-client', tier: 4 }), node('phone', null, { kind: 'wifi-client' })]
-    const { rows } = layerRows({ nodes, edges: [], groups: [] })
-    expect(rows.get('dphone')).toBe(1)
-    expect(rows.get('dcam')).toBe(2)
-  })
 })
 
 describe('cable direction', () => {
-  it('runs every cable from the higher tier down (fixture)', async () => {
+  it('runs every cable from the shallower device down (fixture)', async () => {
     const { rawInventory } = await import('../__fixtures__')
     const { topologyPayload } = await import('../__fixtures__/topology')
     const { normalizeInventory } = await import('../domain/normalize')
-    const { buildTopologyGraph, nodeTier } = await import('../domain/topology')
+    const { buildTopologyGraph } = await import('../domain/topology')
     const g = buildTopologyGraph(topologyPayload, normalizeInventory(rawInventory).devices)
-    const tier = new Map(g.nodes.map((n) => [n.id, nodeTier(n)]))
+    const depth = new Map(g.nodes.map((n) => [n.id, n.depth]))
     expect(g.edges.length).toBeGreaterThan(0)
-    for (const e of g.edges) expect(tier.get(e.sourceDevice)!).toBeLessThanOrEqual(tier.get(e.targetDevice)!)
+    for (const e of g.edges) expect(depth.get(e.sourceDevice)!).toBeLessThanOrEqual(depth.get(e.targetDevice)!)
   })
 })
