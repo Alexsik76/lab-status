@@ -22,7 +22,7 @@ import type { Machine } from './domain/model'
 import { buildSparkline } from './domain/proxmox'
 import { statusPhaseKey, topologyDevicesKey } from './injection'
 import { parseRoute, routeHash, type Page } from './presentation/route'
-import { proxmoxSummary, type TileLiveContext } from './presentation/tileLive'
+import { nasStorage, proxmoxSummary, type TileLiveContext } from './presentation/tileLive'
 
 /** The Topology page and elkjs come in their own chunk, loaded on the first visit. */
 const TopologyPage = defineAsyncComponent({
@@ -79,6 +79,7 @@ const tileLive = computed<TileLiveContext>(() => {
     zigbee: zigbee.data.value ? zigbee.data.value.devices.length : null,
     wifi: wifi.data.value ? wifi.data.value.clients.length : null,
     lab: counts ? { machines: counts.machines, guests: counts.guests, containers: counts.containers } : null,
+    nas: proxmox ? nasStorage(proxmox.resources) : null,
     sources: statuses.length ? { live: statuses.filter((s) => s?.state === 'live').length, total: statuses.length } : null,
   }
 })

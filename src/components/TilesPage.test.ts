@@ -8,7 +8,7 @@ const tile = (id: string, name: string, col: number, row: number, extra: Partial
   id, name, url: `https://${id}.example.test/`, icon: null, col, row, clicks: 0, pinned: false, check: true, widget: null, ...extra,
 })
 const live: TileLiveContext = {
-  online: true, containers: { running: 3, total: 3 }, proxmox: null, zigbee: null, wifi: null, lab: null, sources: null,
+  online: true, containers: { running: 3, total: 3 }, proxmox: null, zigbee: null, wifi: null, lab: null, sources: null, nas: null,
 }
 const tiles = [tile('a', 'Portainer', 0, 0), tile('b', 'Recipes', 1, 0), tile('c', 'Wiki', 0, 1, { check: false })]
 const props = {
@@ -35,7 +35,8 @@ describe('TilesPage', () => {
     expect(links[1].text()).toContain('недоступна')
     expect(links[1].find('.tile-body').classes()).toContain('is-down')
     expect(links[2].find('.tile-dot').exists()).toBe(false)
-    expect(links[2].text()).toContain('c.example.test')
+    expect(links[2].find('.tile-sub').exists()).toBe(false)
+    expect(links.every((a) => a.attributes('target') === '_blank')).toBe(true)
   })
 
   it('counts an opening', async () => {

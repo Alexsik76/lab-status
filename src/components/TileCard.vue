@@ -43,7 +43,7 @@ watch(
     >{{ letter.letter }}</span>
     <span class="tile-text">
       <span class="tile-name">{{ name }}</span>
-      <span class="tile-sub">
+      <span v-if="view.text || view.spark" class="tile-sub">
         <span class="tile-sub-text">{{ view.text }}</span>
         <svg v-if="view.spark" class="tile-spark" width="54" height="16" viewBox="0 0 54 16" aria-hidden="true">
           <path :d="view.spark.line" class="spark-line" />

@@ -68,6 +68,7 @@ const WIDGET_LABELS: Record<Exclude<TileWidget, 'none'>, string> = {
   homeassistant: 'Home Assistant: Zigbee і Wi-Fi',
   netbox: 'NetBox: машини й гостьові ВМ',
   labstatus: 'lab-status: джерела даних',
+  truenas: 'TrueNAS: заповненість (сховище Proxmox)',
 }
 
 const preview = computed(() => ({
@@ -75,7 +76,7 @@ const preview = computed(() => ({
   view: {
     dot: draft.check ? ('up' as const) : null,
     down: false,
-    text: draft.check ? 'доступна · 12 мс' : draft.url.replace(/^https?:\/\//, '').split('/')[0] || '—',
+    text: '',
     spark: null,
     title: '',
   },

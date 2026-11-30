@@ -1,5 +1,4 @@
 import type { SparklineData } from '../domain/model'
-import { hostOf } from '../domain/tiles'
 import type { Tile, TileCheck, TileWidget } from '../types/tiles'
 
 /**
@@ -18,6 +17,8 @@ export interface TileLiveContext {
   wifi: number | null
   lab: { machines: number; guests: number; containers: number } | null
   sources: { live: number; total: number } | null
+  /** The largest NFS / SMB storage Proxmox reports (the NAS share), bytes. */
+  nas: { used: number; total: number } | null
 }
 
 export type TileDot = 'up' | 'down' | 'unknown'
@@ -103,9 +104,44 @@ export function widgetText(
       const forms = ['джерело', 'джерела', 'джерел'] as const
       return { text: s.live === s.total ? count(s.total, forms) : `${s.live} із ${count(s.total, forms)}`, spark: null }
     }
+    case 'truenas': {
+      const n = ctx.nas
+      if (!n || n.total <= 0) return null
+      const pct = Math.round((n.used / n.total) * 100)
+      return { text: `${pct}% з ${sizeText(n.total)}`, spark: null }
+    }
     default:
       return null
   }
+}
+
+/** Binary size, one decimal with a comma: `6,5 ТБ`, `512 ГБ`. */
+export function sizeText(bytes: number): string {
+  const units = ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ', 'ПБ']
+  let value = bytes
+  let unit = 0
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024
+    unit++
+  }
+  const digits = value >= 100 || unit === 0 ? 0 : 1
+  return `${value.toFixed(digits).replace('.', ',')} ${units[unit]}`
+}
+
+/**
+ * The NAS share as Proxmox sees it: the largest NFS / SMB (CIFS) storage of the cluster
+ * resources (a shared storage is listed once per node; the largest entry is kept).
+ */
+export function nasStorage(resources: readonly { type: string }[]): { used: number; total: number } | null {
+  let best: { used: number; total: number } | null = null
+  for (const r of resources) {
+    const s = r as { type: string; plugintype?: unknown; disk?: unknown; maxdisk?: unknown; status?: unknown }
+    if (s.type !== 'storage' || (s.plugintype !== 'nfs' && s.plugintype !== 'cifs')) continue
+    if (s.status !== undefined && s.status !== 'available') continue
+    if (typeof s.disk !== 'number' || typeof s.maxdisk !== 'number' || s.maxdisk <= 0) continue
+    if (!best || s.maxdisk > best.total) best = { used: s.disk, total: s.maxdisk }
+  }
+  return best
 }
 
 export function tileView(
@@ -116,16 +152,15 @@ export function tileView(
   now: Date,
 ): TileView {
   const special = widgetText(widget, ctx)
-  const host = hostOf(tile.url)
   if (!tile.check) {
-    return { dot: null, down: false, text: special?.text ?? host, spark: special?.spark ?? null, title: tile.url }
+    return { dot: null, down: false, text: special?.text ?? '', spark: special?.spark ?? null, title: tile.url }
   }
   if (!ctx.online) {
     return { dot: 'unknown', down: false, text: 'стан невідомий', spark: null, title: `${tile.url}\nНемає зв'язку із сервером дашборда.` }
   }
   // A check of an earlier address does not describe this one.
   if (!check || check.url !== tile.url) {
-    return { dot: 'unknown', down: false, text: 'перевірка…', spark: null, title: tile.url }
+    return { dot: 'unknown', down: false, text: special?.text ?? '', spark: special?.spark ?? null, title: tile.url }
   }
   if (!check.up) {
     const ago = agoText(check.since, now)
@@ -140,7 +175,7 @@ export function tileView(
   const timing = check.ms !== null ? `${check.ms} мс` : ''
   const title = `${tile.url}\nДоступна: HTTP ${check.code}${timing ? `, ${timing}` : ''}`
   if (special) return { dot: 'up', down: false, text: special.text, spark: special.spark, title }
-  return { dot: 'up', down: false, text: timing ? `доступна · ${timing}` : 'доступна', spark: null, title }
+  return { dot: 'up', down: false, text: '', spark: null, title }
 }
 
 /**

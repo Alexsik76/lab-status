@@ -566,7 +566,7 @@ file can be edited by hand; the backend reloads it when its modification time ch
   later ordering by use, which is not implemented. Counting changes neither the revision nor the
   stream. `pinned` marks tiles such an ordering must leave in place.
 - `check`: the backend checks the address. `widget`: the special live line (`portainer`,
-  `proxmox`, `homeassistant`, `netbox`, `labstatus`, or `none`; null: chosen from the icon).
+  `proxmox`, `homeassistant`, `netbox`, `labstatus`, `truenas`, or `none`; null: chosen from the icon).
 
 **API.** `GET /api/tiles`; `PUT /api/tiles` with `{revision, tiles}` replaces the whole list
 (409 with the current list when `revision` is stale; 422 for an invalid list; 503 with the
@@ -581,11 +581,14 @@ Refresh (3 s timeout, one retry, at most 8 at a time; any answer below HTTP 500 
 the time to the response headers; `since` is when `up` last changed); a new or changed address
 is checked as soon as the list is saved.
 
-**Live line.** Unchecked tiles show their host. Checked tiles show `доступна · 41 мс`, or
-`недоступна · 14 хв` on a red tile (the reason in the tooltip). Five kinds show data the page
-already has instead while reachable: Portainer (containers running), Proxmox (cluster CPU with
-the last hour's line), Home Assistant (Zigbee devices, Wi-Fi clients), NetBox (machines and
-VMs), lab-status (live sources). While the stream is down the dot is unknown.
+**Live line.** A tile shows its name and status dot only. A checked tile that does not answer
+turns red with `недоступна · 14 хв` (the reason in the tooltip; the response time of a
+reachable tile is in the tooltip too). Six kinds show data the page already has as a second
+line: Portainer (containers running), Proxmox (cluster CPU with the last hour's line), Home
+Assistant (Zigbee devices, Wi-Fi clients), NetBox (machines and VMs), lab-status (live
+sources), TrueNAS (fill of the largest NFS / SMB storage in the Proxmox cluster resources,
+`64% з 7,0 ТБ`; nothing when Proxmox has no such storage). While the stream is down the dot is
+unknown. Tiles open in a new tab.
 
 **Editing.** `Змінити` turns on edit mode: tiles are dragged to any cell (a tile already there
 swaps places) or moved with the arrow keys; a click opens the tile's form (name, address,

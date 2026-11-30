@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildSparkline } from '../domain/proxmox'
 import type { TileCheck } from '../types/tiles'
-import { agoText, plural, proxmoxSummary, tileView, widgetText, type TileLiveContext } from './tileLive'
+import { agoText, nasStorage, plural, proxmoxSummary, sizeText, tileView, widgetText, type TileLiveContext } from './tileLive'
 
 const NOW = new Date('2026-11-29T12:00:00Z')
 const ctx: TileLiveContext = {
@@ -12,6 +12,7 @@ const ctx: TileLiveContext = {
   wifi: 9,
   lab: { machines: 5, guests: 8, containers: 21 },
   sources: { live: 8, total: 8 },
+  nas: { used: 4.5 * 2 ** 40, total: 7 * 2 ** 40 },
 }
 const tile = { url: 'https://app.example.test/', check: true }
 const check = (extra: Partial<TileCheck> = {}): TileCheck => ({
@@ -40,8 +41,10 @@ describe('tile live line', () => {
     expect(agoText(null, NOW)).toBe('')
   })
 
-  it('shows reachability and response time', () => {
-    expect(tileView(tile, check(), null, ctx, NOW)).toMatchObject({ dot: 'up', down: false, text: 'доступна · 41 мс' })
+  it('shows only the dot while reachable, the response time in the tooltip', () => {
+    const view = tileView(tile, check(), null, ctx, NOW)
+    expect(view).toMatchObject({ dot: 'up', down: false, text: '' })
+    expect(view.title).toContain('HTTP 200, 41 мс')
   })
 
   it('shows since when a tile does not answer, with the reason in the tooltip', () => {
@@ -58,17 +61,18 @@ describe('tile live line', () => {
     expect(tileView(tile, check(), 'netbox', ctx, NOW).text).toBe('5 машин · 8 ВМ')
     expect(tileView(tile, check(), 'proxmox', ctx, NOW).text).toBe('CPU 6%')
     // No data from the source yet: the general status.
-    expect(tileView(tile, check(), 'portainer', { ...ctx, containers: null }, NOW).text).toBe('доступна · 41 мс')
+    expect(tileView(tile, check(), 'truenas', ctx, NOW).text).toBe('64% з 7,0 ТБ')
+    expect(tileView(tile, check(), 'portainer', { ...ctx, containers: null }, NOW).text).toBe('')
   })
 
-  it('unchecked tiles show the host (or their special data) and no dot', () => {
-    expect(tileView({ ...tile, check: false }, undefined, null, ctx, NOW)).toMatchObject({ dot: null, text: 'app.example.test' })
+  it('unchecked tiles show no dot and no line, or their special data', () => {
+    expect(tileView({ ...tile, check: false }, undefined, null, ctx, NOW)).toMatchObject({ dot: null, text: '' })
     expect(tileView({ ...tile, check: false }, undefined, 'homeassistant', ctx, NOW).text).toBe('Zigbee 6 · Wi-Fi 9')
   })
 
   it('is unknown while the stream is down, before the first check, or for a changed address', () => {
     expect(tileView(tile, check(), null, { ...ctx, online: false }, NOW)).toMatchObject({ dot: 'unknown', text: 'стан невідомий' })
-    expect(tileView(tile, undefined, null, ctx, NOW)).toMatchObject({ dot: 'unknown', text: 'перевірка…' })
+    expect(tileView(tile, undefined, null, ctx, NOW)).toMatchObject({ dot: 'unknown', text: '' })
     expect(tileView(tile, check({ url: 'https://old.example.test/' }), null, ctx, NOW).dot).toBe('unknown')
   })
 
@@ -91,5 +95,26 @@ describe('proxmoxSummary', () => {
     expect(summary?.cpuPct).toBe(33)
     expect(summary?.spark?.line).toMatch(/^M0\.0 /)
     expect(proxmoxSummary([], {}, buildSparkline)).toBeNull()
+  })
+})
+
+describe('nasStorage', () => {
+  it('takes the largest available NFS / SMB storage', () => {
+    const resources = [
+      { type: 'storage', storage: 'local-lvm', plugintype: 'lvmthin', disk: 1, maxdisk: 9e15, status: 'available' },
+      { type: 'storage', storage: 'nas-a', plugintype: 'nfs', disk: 100, maxdisk: 400, status: 'available' },
+      { type: 'storage', storage: 'nas-b', plugintype: 'cifs', disk: 300, maxdisk: 1000, status: 'available' },
+      { type: 'storage', storage: 'nas-c', plugintype: 'nfs', disk: 0, maxdisk: 5000, status: 'unavailable' },
+      { type: 'node', node: 'pve-a' },
+    ]
+    expect(nasStorage(resources)).toEqual({ used: 300, total: 1000 })
+    expect(nasStorage([])).toBeNull()
+  })
+
+  it('formats binary sizes', () => {
+    expect(sizeText(512)).toBe('512 Б')
+    expect(sizeText(1.5 * 2 ** 30)).toBe('1,5 ГБ')
+    expect(sizeText(512 * 2 ** 30)).toBe('512 ГБ')
+    expect(sizeText(6.5 * 2 ** 40)).toBe('6,5 ТБ')
   })
 })

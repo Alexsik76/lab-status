@@ -52,7 +52,7 @@ GRID_ROWS = 200
 
 #: Special live data a tile can show (from sources the dashboard already reads); `none` turns
 #: it off, a missing value lets the page pick one from the tile's icon.
-WIDGETS = ("none", "portainer", "proxmox", "homeassistant", "netbox", "labstatus")
+WIDGETS = ("none", "portainer", "proxmox", "homeassistant", "netbox", "labstatus", "truenas")
 
 #: File systems accepted as a network share (from /proc/self/mountinfo); `fuse.*` too.
 NETWORK_FS = frozenset({"nfs", "nfs4", "cifs", "smb3", "smbfs", "9p", "ceph", "glusterfs", "virtiofs"})
