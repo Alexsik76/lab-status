@@ -26,12 +26,12 @@ import { countViews, type ArpPresenceIndex } from './domain/arp'
 import type { Machine } from './domain/model'
 import { buildSparkline } from './domain/proxmox'
 import { statusPhaseKey, topologyDevicesKey } from './injection'
-import { parseRoute, routeHash, type Page } from './presentation/route'
+import { parseHandoff, parseRoute, routeHash, withoutHandoff, type Page } from './presentation/route'
 import { nasStorage, proxmoxSummary, truenasFill, type TileLiveContext } from './presentation/tileLive'
 import { datacenterSummary, isPowerData, isWanData, powerView, proxmoxView, truenasView, wanView } from './presentation/panels'
 import type { SourceStatus } from './types/stream'
 import { fetchSite, NO_SITE, type SiteLinks } from './site'
-import { t } from './i18n'
+import { setLang, t } from './i18n'
 
 /** The Topology page and elkjs come in their own chunk, loaded on the first visit. */
 const TopologyPage = defineAsyncComponent({
@@ -57,7 +57,27 @@ useEventListener('hashchange', () => {
   hash.value = window.location.hash
 })
 const route = computed(() => parseRoute(hash.value))
+/** A link from the public page's lab view: its language, and "Edit" opens the tiles in edit mode. */
+const editRequested = ref(false)
+watch(
+  hash,
+  (value) => {
+    const handoff = parseHandoff(value)
+    if (!handoff.lang && !handoff.edit) return
+    if (handoff.lang) setLang(handoff.lang)
+    if (handoff.edit) editRequested.value = true
+    // Acted on once: a reload or a copied address does not repeat it.
+    const clean = withoutHandoff(value)
+    window.history.replaceState(null, '', clean || window.location.pathname)
+    hash.value = clean
+  },
+  { immediate: true },
+)
 const page = computed<Page>(() => route.value.page)
+// The request holds for the Home page it opened, not for a later return to it.
+watch(page, () => {
+  editRequested.value = false
+})
 const arpDisconnected = computed(() => countViews(arp.rows.value.values()).disconnected)
 
 watchEffect(() => {
@@ -223,6 +243,7 @@ function blockDeadLinks(event: MouseEvent) {
         :writable="tiles.writable.value"
         :storage-message="tiles.storageMessage.value"
         :save-error="tiles.saveError.value"
+        :start-editing="editRequested"
         @save="tiles.save"
         @open="tiles.countClick"
         @dismiss-error="tiles.dismissError"

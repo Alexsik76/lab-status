@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useElementSize, useEventListener, useIntervalFn } from '@vueuse/core'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import {
   cellKey,
   exportDocument,
@@ -33,6 +33,8 @@ const props = defineProps<{
   writable: boolean
   storageMessage: string | null
   saveError: string | null
+  /** Open in edit mode (the public page's "Edit" link). */
+  startEditing?: boolean
 }>()
 const emit = defineEmits<{ save: [tiles: Tile[]]; open: [id: string]; dismissError: [] }>()
 
@@ -49,7 +51,13 @@ const extent = computed(() => gridExtent(props.tiles))
 /** The saved layout fits the screen: tiles stand in their cells; otherwise they flow in reading order. */
 const placed = computed(() => extent.value.cols <= fitColumns.value)
 
-const editing = ref(false)
+const editing = ref(props.startEditing === true)
+watch(
+  () => props.startEditing,
+  (on) => {
+    if (on) editing.value = true
+  },
+)
 const canArrange = computed(() => editing.value && placed.value && props.writable)
 const rows = computed(() => Math.max(1, extent.value.rows + (canArrange.value ? 1 : 0)))
 

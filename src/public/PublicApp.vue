@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import LangSwitch from '../components/LangSwitch.vue'
 import ViewSwitch from '../components/ViewSwitch.vue'
-import { t } from '../i18n'
+import { lang, t } from '../i18n'
+import { handoffQuery } from '../presentation/route'
 import { useElementSize, useIntervalFn } from '@vueuse/core'
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import TileCard from '../components/TileCard.vue'
@@ -88,15 +89,15 @@ const labTiles = shallowRef<LabTile[] | null>(null)
 const switchKey = ref(0)
 const available = computed(() => !!SITE.fullUrl && (atHome.value || reachedDirectly.value))
 const lab = computed(() => mode.value === 'lab' && labTiles.value !== null)
-/** The full page's address for a page of it (`#/hosts`, ...). */
+/** The full page's address for a page of it (`#/hosts`, ...), with this page's language handed over. */
 const fullBase = computed(() => (SITE.fullUrl ? (SITE.fullUrl.endsWith('/') ? SITE.fullUrl : `${SITE.fullUrl}/`) : ''))
 /** The lab view's page switch, as on the full page: Home is this page, the others open there. */
 const labPages = computed(() => {
   const pages = t().header.pages
   return [
-    { href: `${fullBase.value}#/hosts`, text: pages.hosts },
-    { href: `${fullBase.value}#/topology`, text: pages.topology },
-    { href: `${fullBase.value}#/arp`, text: pages.arp },
+    { href: `${fullBase.value}#/hosts${handoffQuery(lang.value)}`, text: pages.hosts },
+    { href: `${fullBase.value}#/topology${handoffQuery(lang.value)}`, text: pages.topology },
+    { href: `${fullBase.value}#/arp${handoffQuery(lang.value)}`, text: pages.arp },
   ]
 })
 
@@ -302,7 +303,7 @@ const cards = computed(() =>
     <div ref="gridWrap" class="tiles-wrap">
       <!-- Always in place, so the grid does not move when the lab view comes or goes. -->
       <div class="lab-toolbar">
-        <a v-if="lab" class="tb-btn lab-edit" :href="`${fullBase}#/`" :title="t().publicPage.lab.edit">{{ t().tiles.edit }}</a>
+        <a v-if="lab" class="tb-btn lab-edit" :href="`${fullBase}#/${handoffQuery(lang, true)}`" :title="t().publicPage.lab.edit">{{ t().tiles.edit }}</a>
       </div>
       <p v-if="failed && !doc" class="notice">{{ t().publicPage.unavailable }}</p>
       <p v-else-if="doc && cards.length === 0" class="notice">{{ t().publicPage.noTiles }}</p>

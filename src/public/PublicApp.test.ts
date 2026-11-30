@@ -190,11 +190,11 @@ describe('PublicApp view switch', () => {
     expect(links[1].find('.tile-dot').classes()).toContain('dot-unknown')
     expect(wrapper.find('.lab-page.is-active').text()).toBe('Головна')
     expect(wrapper.findAll('a.lab-page').map((a) => a.attributes('href'))).toEqual([
-      'https://status.example.net/#/hosts',
-      'https://status.example.net/#/topology',
-      'https://status.example.net/#/arp',
+      'https://status.example.net/#/hosts?lang=uk',
+      'https://status.example.net/#/topology?lang=uk',
+      'https://status.example.net/#/arp?lang=uk',
     ])
-    expect(wrapper.find('a.lab-edit').attributes('href')).toBe('https://status.example.net/#/')
+    expect(wrapper.find('a.lab-edit').attributes('href')).toBe('https://status.example.net/#/?edit=1&lang=uk')
     expect(localStorage.getItem('lab-status.lab')).toBe('1')
     // Back to public: the addresses are gone from the page.
     await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })

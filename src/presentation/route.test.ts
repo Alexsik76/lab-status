@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseRoute, routeHash } from './route'
+import { handoffQuery, parseHandoff, parseRoute, routeHash, withoutHandoff } from './route'
 
 describe('parseRoute', () => {
   it('reads the three pages', () => {
@@ -34,5 +34,30 @@ describe('parseRoute', () => {
     expect(routeHash('topology', '12')).toBe('#/topology?focus=12')
     expect(routeHash('arp')).toBe('#/arp')
     expect(parseRoute(routeHash('hosts', '5'))).toEqual({ page: 'hosts', focus: '5' })
+  })
+})
+
+describe('handoff from the public page', () => {
+  it('reads the language and the edit request', () => {
+    expect(parseHandoff('#/?edit=1&lang=uk')).toEqual({ lang: 'uk', edit: true })
+    expect(parseHandoff('#/hosts?lang=en')).toEqual({ lang: 'en', edit: false })
+    expect(parseHandoff('#/?lang=de&edit=yes')).toEqual({ lang: null, edit: false })
+    expect(parseHandoff('#/')).toEqual({ lang: null, edit: false })
+  })
+
+  it('leaves the page and the focus as they are', () => {
+    expect(parseRoute('#/?edit=1&lang=uk')).toEqual({ page: 'home', focus: null })
+    expect(parseRoute('#/hosts?lang=uk')).toEqual({ page: 'hosts', focus: null })
+  })
+
+  it('is removed from the address, other parameters kept', () => {
+    expect(withoutHandoff('#/?edit=1&lang=uk')).toBe('#/')
+    expect(withoutHandoff('#/hosts?focus=12&lang=en')).toBe('#/hosts?focus=12')
+    expect(withoutHandoff('#/arp')).toBe('#/arp')
+  })
+
+  it('builds the query of a link', () => {
+    expect(handoffQuery('uk')).toBe('?lang=uk')
+    expect(handoffQuery('en', true)).toBe('?edit=1&lang=en')
   })
 })
