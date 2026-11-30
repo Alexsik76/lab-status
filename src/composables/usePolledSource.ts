@@ -4,14 +4,8 @@ import { t } from '../i18n'
 import type { LivePhase, PolledEvent, SourceStatus } from '../types/stream'
 import { useEventStream, type EventStream } from './useEventStream'
 
-/**
- * Turns the `data` of a source's event into the value kept on the page: `undefined` ignores the
- * event (the last value stays), a thrown error is shown as the source's error until the next
- * good event.
- */
 export type SourceReader<T> = (data: unknown) => T | undefined
 
-/** A reader that keeps the data as it came when it passes the check. */
 export const whenValid =
   <T>(isData: (data: unknown) => data is T): SourceReader<T> =>
   (data) =>
@@ -19,11 +13,8 @@ export const whenValid =
 
 export interface PolledSourceOptions<T> {
   stream?: EventStream
-  /** The value shown before the first data (e.g. one kept in local storage). */
   initial?: T | null
-  /** The message for a backend error that came without text. */
   failure?: () => string
-  /** A lost stream is not an error while there is data to show. */
   keepDataOffline?: boolean
 }
 
