@@ -32,3 +32,15 @@ The repository and its pull requests are public.
 - Screenshots of live data are not attached to PRs or committed. Keep them outside the
   repository and say in the PR where they are (e.g. `~/work/.playwright/<name>.png` on the
   agent VM).
+
+## One branch per task, deleted after merge
+
+- Start every task on a new branch from the current `main`; do not reuse a branch whose PR
+  has already been merged.
+- After a PR is merged, delete its branch on GitHub (the repository deletes head branches
+  automatically) and locally: `git switch main && git pull && git branch -d <branch>`;
+  run `git fetch --prune` to drop stale remote-tracking branches.
+- A PR closed without merging: delete its branch too, unless the PR description says the
+  work is kept for later; then say so in a comment on the PR.
+- Never push screenshots or other assets to side branches; keep them outside the
+  repository, as described above.
