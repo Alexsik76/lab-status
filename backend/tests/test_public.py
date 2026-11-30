@@ -46,8 +46,9 @@ CHECKS = {
 
 def test_tiles_are_read_only_and_reduced() -> None:
     doc = build_public(INVENTORY, TILES, CHECKS, "2026-01-02T10:00:00Z")
+    # Grafana has no icon of its own: its host names the bundled logo.
     assert doc["tiles"] == [
-        {"id": "a1", "name": "Grafana", "icon": None, "col": 0, "row": 0,
+        {"id": "a1", "name": "Grafana", "icon": "grafana", "col": 0, "row": 0,
          "check": True, "status": {"up": True, "ms": 26, "since": "2026-01-02T09:00:00Z"}},
         {"id": "b2", "name": "Recipes", "icon": "data:image/png;base64,AAAA",
          "col": 1, "row": 0, "check": True, "status": {"up": False, "ms": None, "since": "2026-01-02T09:58:00Z"}},
@@ -60,6 +61,19 @@ def test_tiles_are_read_only_and_reduced() -> None:
 def test_icon_urls_are_left_out() -> None:
     tile = {**TILES[0], "icon": "http://192.0.2.9/favicon.png"}
     assert build_public(None, [tile], {}, None)["tiles"][0]["icon"] is None
+
+
+def test_icon_from_host_without_own_icon() -> None:
+    cam = {**TILES[0], "name": "yard", "icon": None, "url": "https://dahua.example.org/"}
+    plain = {**TILES[0], "name": "yard", "icon": None, "url": "https://yard.example.org/"}
+    tiles = build_public(None, [cam, plain], {}, None)["tiles"]
+    assert [t["icon"] for t in tiles] == ["dahua", None]
+    assert "example" not in json.dumps(tiles)
+
+
+def test_own_icon_wins_over_host() -> None:
+    tile = {**TILES[0], "icon": "grafana", "url": "https://dahua.example.org/"}
+    assert build_public(None, [tile], {}, None)["tiles"][0]["icon"] == "grafana"
 
 
 def test_only_public_tiles() -> None:

@@ -3,7 +3,8 @@
 The document is built from an allow-list, never by filtering the full data:
 
 - `tiles`: the Home page's tiles marked public (the tile's `public` flag, on by default),
-  read-only: name, icon (a bundled icon's slug or an uploaded image), grid cell, whether the
+  read-only: name, icon (a bundled icon's slug or an uploaded image; for a tile without one,
+  the slug of the logo its host names, never the host itself), grid cell, whether the
   address is checked, and the check's result reduced to `up`, the response time and since when
   the state holds. No address of any kind: not the tile's, not an image URL, no HTTP code or
   error text (the page shows the tiles without links);
@@ -15,6 +16,8 @@ Portainer, Zigbee, Wi-Fi...), NetBox names and addresses never enter the documen
 
 import re
 from typing import Any
+
+from .tile_icons import icon_from_host
 
 Json = dict[str, Any]
 
@@ -64,7 +67,8 @@ def public_icon(icon: Any) -> str | None:
 def public_tile(tile: Json, checks: dict[str, Json]) -> Json:
     entry = {key: tile.get(key) for key in TILE_FIELDS}
     entry["check"] = bool(entry["check"])
-    entry["icon"] = public_icon(tile.get("icon"))
+    # A tile without its own icon: the logo its address names, as the full page shows it.
+    entry["icon"] = public_icon(tile.get("icon")) if tile.get("icon") else icon_from_host(tile.get("url"))
     result = checks.get(str(tile.get("id"))) if entry["check"] else None
     # A result for an earlier address does not describe this one.
     if result is not None and result.get("url") == tile.get("url"):
