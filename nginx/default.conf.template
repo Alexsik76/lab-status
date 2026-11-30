@@ -1,9 +1,17 @@
+# The page itself is revalidated on every visit (see public.conf.template); hashed assets never change.
+map $uri $lab_cache_control {
+    ~^/assets/  "public, max-age=31536000, immutable";
+    /index.html "no-cache";
+    default     "";
+}
+
 server {
     listen 80;
     server_name _;
 
     root /usr/share/nginx/html;
     index index.html;
+    add_header Cache-Control $lab_cache_control always;
 
     # Run the backend's polling sources at once (Refresh button): POST only.
     location = /api/refresh {
@@ -36,6 +44,15 @@ server {
         # Uploaded icons travel inline (data: URLs) with the list.
         client_max_body_size 8m;
         proxy_pass http://api:8000;
+    }
+
+    # The public page's data, here too: a public page the browser kept for this origin (the
+    # public and the internal entrance share one name) still works after the switch.
+    location = /api/public {
+        limit_except GET {
+            deny all;
+        }
+        proxy_pass http://api:8000/api/public;
     }
 
     location / {

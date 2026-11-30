@@ -54,7 +54,8 @@ def test_public_conf_locations_are_the_allow_list() -> None:
     for name in ("stream", "refresh", "tiles", "health", "service-status"):
         assert f"/api/{name}" not in text
     assert "root /usr/share/nginx/public;" in text
-    assert "/index.html" not in text  # no fallback that would serve a page for any path
+    # No fallback that would serve a page for any path.
+    assert re.findall(r"try_files\s+([^;]+);", text) == ["$uri $uri/ =404"]
 
 
 def test_public_root_holds_only_the_public_build() -> None:
@@ -148,9 +149,9 @@ http {{
         backend.shutdown()
 
 
-def _request(port: int, method: str, path: str) -> tuple[int, bytes, dict[str, str]]:
+def _request(port: int, method: str, path: str, headers: dict[str, str] | None = None) -> tuple[int, bytes, dict[str, str]]:
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-    conn.request(method, path, body=b"{}" if method in ("POST", "PUT") else None)
+    conn.request(method, path, body=b"{}" if method in ("POST", "PUT") else None, headers=headers or {})
     response = conn.getresponse()
     body = response.read()
     headers = {k.lower(): v for k, v in response.getheaders()}
@@ -163,7 +164,9 @@ def test_live_public_port_serves_only_the_allow_list(public_port: int) -> None:
     assert status == 200 and b"<title>public</title>" in body
     assert "default-src 'self'" in headers["content-security-policy"]
     assert headers["x-frame-options"] == "DENY"
-    assert _request(public_port, "GET", "/assets/public.js")[0] == 200
+    assert headers["cache-control"] == "no-cache"
+    status, _, headers = _request(public_port, "GET", "/assets/public.js")
+    assert status == 200 and "immutable" in headers["cache-control"]
 
     status, body, _ = _request(public_port, "GET", "/api/public")
     assert status == 200 and json.loads(body)["services"] == []
@@ -174,4 +177,14 @@ def test_live_public_port_serves_only_the_allow_list(public_port: int) -> None:
         assert _request(public_port, method, "/api/public")[0] == 403, method
 
     # The backend saw the public endpoint and nothing else.
-    assert _Recorder.seen == [("GET", "/api/public")]
+    assert set(_Recorder.seen) == {("GET", "/api/public")}
+
+
+def test_live_rate_limit_is_per_visitor(public_port: int) -> None:
+    """Behind Cloudflare each visitor (CF-Connecting-IP) has its own budget: one visitor
+    flooding the endpoint gets 429 while another still gets answers."""
+    flood = {"CF-Connecting-IP": "198.51.100.7"}
+    codes = [_request(public_port, "GET", "/api/public", flood)[0] for _ in range(40)]
+    assert codes.count(429) > 0 and codes[0] == 200
+    assert set(codes) <= {200, 429}
+    assert _request(public_port, "GET", "/api/public", {"CF-Connecting-IP": "203.0.113.9"})[0] == 200

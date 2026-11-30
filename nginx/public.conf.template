@@ -3,7 +3,23 @@
 # The event stream, refresh, tiles and every other backend route do not exist here: anything
 # not listed below is 404. tests/test_public_port.py (backend/) checks this file.
 
-limit_req_zone $server_port zone=public_api:1m rate=10r/s;
+# Rate limits of /api/public: per visitor (behind Cloudflare the visitor is CF-Connecting-IP;
+# a request without it, from inside the network, by its address) and a ceiling for everyone.
+map $http_cf_connecting_ip $public_client {
+    ""      $binary_remote_addr;
+    default $http_cf_connecting_ip;
+}
+limit_req_zone $public_client zone=public_client:10m rate=5r/s;
+limit_req_zone $server_port zone=public_all:1m rate=50r/s;
+
+# The page itself is revalidated on every visit (a new deployment shows at once, and a page
+# cached by the browser on this origin never outlives a switch between the public and the
+# internal entrance); hashed assets never change. /api/public sets its own header.
+map $uri $public_cache_control {
+    ~^/assets/  "public, max-age=31536000, immutable";
+    /index.html "no-cache";
+    default     "";
+}
 
 server {
     listen 8082;
@@ -13,17 +29,20 @@ server {
     root /usr/share/nginx/public;
     index index.html;
 
+    add_header Cache-Control $public_cache_control always;
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy no-referrer always;
     add_header X-Frame-Options DENY always;
     add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" always;
 
-    # The public data: GET only, rate-limited (behind the tunnel every visitor shares one address).
+    # The public data: GET only, rate-limited.
     location = /api/public {
         limit_except GET {
             deny all;
         }
-        limit_req zone=public_api burst=40 nodelay;
+        limit_req zone=public_client burst=20 nodelay;
+        limit_req zone=public_all burst=100 nodelay;
+        limit_req_status 429;
         proxy_pass http://api:8000/api/public;
     }
 

@@ -33,8 +33,9 @@ independent sources:
 A second page, `#/topology`, draws the physical network from NetBox cabling (see
 [Topology](#topology)).
 
-A Home page, `#/home`, shows link tiles in place of a browser's bookmark folder (see
-[Home page (tiles)](#home-page-tiles)).
+The Home page, `#/` (the default; `#/home` still opens it), shows link tiles in place of a
+browser's bookmark folder (see [Home page (tiles)](#home-page-tiles)). The Hosts tree is
+`#/hosts` (it was `#/` before; an earlier `#/?focus=<id>` link still opens Hosts).
 
 A third page, `#/arp`, lists the router's ARP table live, each entry matched to the
 NetBox object owning its MAC, with three views: unknown (no NetBox match), active, and
@@ -501,7 +502,7 @@ The environment variables have no `VITE_` prefix: they are never bundled into cl
 
 ## Information panels
 
-The Home page (`#/home`) shows a band of four panels above the tiles; each appears only when
+The Home page (`#/`) shows a band of four panels above the tiles; each appears only when
 its source runs. The public page shows the same panels, read-only (see [Public view](#public-view)).
 
 | Panel | Source | Shows |
@@ -585,12 +586,19 @@ It serves:
 - `/` and its static files: the public page, a separate build (`src/public/`, built into
   `dist-public/` and served from its own root `/usr/share/nginx/public`), so none of the full
   page's code is there;
-- `GET /api/public` (rate-limited; other methods 403).
+- `GET /api/public` (other methods 403), rate-limited per visitor (`CF-Connecting-IP` behind
+  Cloudflare, else the client address) to 5 requests/s with a burst of 20, and to 50/s with a
+  burst of 100 for everyone; over the limit nginx answers 429.
 
 Everything else is 404 on that port: the event stream, refresh, tiles, health and every other
 backend route are not proxied, and there is no fallback that answers an unknown path with a
-page. `backend/tests/test_public_port.py` runs nginx with that file and checks it. Port
-`8081` is unchanged.
+page. `backend/tests/test_public_port.py` runs nginx with that file and checks it.
+
+Caching, on both ports: `index.html` is sent with `Cache-Control: no-cache` (revalidated on
+every visit) and the hashed `assets/` as immutable for a year. The two entrances can share one
+name (outside it leads to the public port, inside to the full page), so a page kept by the
+browser must never outlive the switch; port `8081` also answers `GET /api/public` for the same
+reason.
 
 **What is public.** The Home page's tiles whose "Публічна" flag is set in the tile editor
 (the tile field `public`; tiles saved before the flag existed count as public), for viewing
@@ -626,7 +634,7 @@ local DNS to the internal reverse proxy, which forwards to `8081` (the full page
 
 ## Home page (tiles)
 
-`#/home` (first in the page switch; `#/` stays the Hosts page) shows link tiles on a grid of
+`#/` (the default page, first in the page switch; `#/home` is an alias) shows link tiles on a grid of
 214 x 84 px cells. Each tile has a logo, a name, a status dot and one live line.
 
 **Storage.** One file, `tiles.json`, in `TILES_DIR` (inside the container `/data/tiles`). In
