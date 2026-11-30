@@ -5,8 +5,7 @@ import PageSwitch from '../components/PageSwitch.vue'
 import ViewSwitch from '../components/ViewSwitch.vue'
 import { lang, t } from '../i18n'
 import { handoffQuery } from '../presentation/route'
-import { useIntervalFn } from '@vueuse/core'
-import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed } from 'vue'
 import TileCard from '../components/TileCard.vue'
 import { useTileClock, useTileGrid } from '../composables/useTileGrid'
 import { flowOrder } from '../domain/tiles'
@@ -15,10 +14,11 @@ import { powerView, proxmoxView, truenasView, wanView } from '../presentation/pa
 import { resolveIcon } from '../presentation/tileIcons'
 import { tileView, type TileLiveContext } from '../presentation/tileLive'
 import type { TileCheck } from '../types/tiles'
-import type { PublicDocument, PublicTile } from '../types/public'
-import { countsLine, fetchPublic } from './api'
-import { createLiveFeed, liveUrl, LIVE_STALE_MS } from './live'
-import { fetchLabTiles, labCards, labSeen, rememberLab, type LabCard, type LabTile } from './lab'
+import type { PublicTile } from '../types/public'
+import { countsLine } from './api'
+import { labCards, type LabCard } from './lab'
+import { useLabView } from './useLabView'
+import { usePublicFeed } from './usePublicFeed'
 
 /**
  * The public page: the Home page's tiles marked public, for viewing only: not links, and no
@@ -26,184 +26,12 @@ import { fetchLabTiles, labCards, labSeen, rememberLab, type LabCard, type LabTi
  * Totals without names in the header. The data comes live from this site's own service
  * (`/live`, a WebSocket relayed from home); GET /api/public only when the feed cannot open.
  */
-const doc = ref<PublicDocument | null>(null)
-const failed = ref(false)
-
-/* Home's state as the service reports it, and the time of home's last message. */
-const homeOnline = ref<boolean | null>(null)
-const offlineSince = ref<Date | null>(null)
-const lastFromHome = ref<Date | null>(null)
-const lastHeardAt = ref<number | null>(null)
-const clock = ref(Date.now())
-useIntervalFn(() => {
-  clock.value = Date.now()
-}, 5_000)
-
-/** "Дім не на зв'язку з HH:MM": the service says so, or home has been silent too long. */
-const homeLost = computed(() => {
-  if (homeOnline.value === false) return true
-  return homeOnline.value === true && lastHeardAt.value !== null && clock.value - lastHeardAt.value > LIVE_STALE_MS
+const { doc, failed, homeLost, lostSince, atHome, clock } = usePublicFeed({
+  away: () => void labView.tryFallback(),
+  slow: () => void labView.tryFallback(),
 })
-const lostSince = computed(() => {
-  const since = homeOnline.value === false ? offlineSince.value : null
-  const at = since ?? lastFromHome.value
-  if (!at) return ''
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const sameDay = at.toDateString() === new Date(clock.value).toDateString()
-  const hm = `${pad(at.getHours())}:${pad(at.getMinutes())}`
-  return sameDay ? hm : `${pad(at.getDate())}.${pad(at.getMonth() + 1)} ${hm}`
-})
-
-let feed: { close(): void } | null = null
-let fallback: AbortController | null = null
-
-async function loadOnce(): Promise<void> {
-  fallback?.abort()
-  fallback = new AbortController()
-  try {
-    doc.value = await fetchPublic(fallback.signal)
-    failed.value = false
-  } catch (exc) {
-    if ((exc as Error).name !== 'AbortError' && !doc.value) failed.value = true
-  }
-}
-
-/*
- * The view switch "public · lab". The lab view stays on this page: it reads the tile list with
- * addresses from the full page's backend (src/public/lab.ts) and shows every tile as a link,
- * with links to the full page's other pages in the header. Back to "public", the addresses are
- * dropped. Nothing is reloaded either way.
- *
- * The switch is shown while
- * - the service says this browser is at home (its public address is home's own; see
- *   cloudflare/src/network.ts): no request to home is needed for that, so away from home
- *   nothing fails and nothing is logged; or
- * - the tile list was read directly in this page (a VPN that routes only the home subnets).
- *   A browser that once opened the lab view tries that once on load, when the service says it
- *   is not at home; there are no periodic checks.
- * A failed read hides the switch (and leaves the lab view); so do `offline` and losing both.
- */
-const SITE = typeof __PUBLIC_SITE__ === 'undefined' ? { fullUrl: null } : __PUBLIC_SITE__
-const atHome = ref(false)
-const reachedDirectly = ref(false)
-const mode = ref<'public' | 'lab'>('public')
-const labTiles = shallowRef<LabTile[] | null>(null)
-/** Re-created after a failed switch, so its thumb returns to "public". */
-const switchKey = ref(0)
-const available = computed(() => !!SITE.fullUrl && (atHome.value || reachedDirectly.value))
-const lab = computed(() => mode.value === 'lab' && labTiles.value !== null)
-/** The full page's address for a page of it (`#/hosts`, ...), with this page's language handed over. */
-const fullBase = computed(() => (SITE.fullUrl ? (SITE.fullUrl.endsWith('/') ? SITE.fullUrl : `${SITE.fullUrl}/`) : ''))
-/** The lab view's page switch, as on the full page: Home is this page, the others open there. */
-const labPages = computed(() => ({
-  hosts: `${fullBase.value}#/hosts${handoffQuery(lang.value)}`,
-  topology: `${fullBase.value}#/topology${handoffQuery(lang.value)}`,
-  arp: `${fullBase.value}#/arp${handoffQuery(lang.value)}`,
-}))
-
-function leaveLab(): void {
-  mode.value = 'public'
-  labTiles.value = null
-}
-
-/** The switch was moved, but the full page's backend did not answer: said in a notice with a direct link. */
-const labFailed = ref(false)
-/** A switch moved by hand waits longer than the silent check on load (a phone just joined Wi-Fi). */
-const LAB_MANUAL_TIMEOUT_MS = 8_000
-
-let labRound = 0
-async function enterLab(): Promise<void> {
-  if (!SITE.fullUrl) return
-  const mine = ++labRound
-  labFailed.value = false
-  try {
-    const tiles = await fetchLabTiles(SITE.fullUrl, fetch, LAB_MANUAL_TIMEOUT_MS)
-    if (mine !== labRound) return
-    labTiles.value = tiles
-    mode.value = 'lab'
-    reachedDirectly.value = true
-    rememberLab()
-  } catch {
-    if (mine !== labRound) return
-    reachedDirectly.value = false
-    labFailed.value = true
-    switchKey.value++
-  }
-}
-
-function toggleView(): void {
-  labFailed.value = false
-  if (mode.value === 'lab') {
-    labRound++
-    leaveLab()
-  } else void enterLab()
-}
-
-/** The fallback for a browser that once opened the lab view: one read on load, data dropped. */
-let fallbackTried = false
-async function tryFallback(): Promise<void> {
-  if (fallbackTried || !SITE.fullUrl || !labSeen()) return
-  fallbackTried = true
-  try {
-    await fetchLabTiles(SITE.fullUrl)
-    reachedDirectly.value = true
-  } catch {
-    // Not reachable from here: no switch.
-  }
-}
-
-watch(available, (yes) => {
-  if (!yes) leaveLab()
-})
-
-function onOffline(): void {
-  atHome.value = false
-  reachedDirectly.value = false
-}
-
-onMounted(() => {
-  let opened = false
-  feed = createLiveFeed({
-    url: liveUrl(),
-    handlers: {
-      doc(next) {
-        doc.value = next
-        failed.value = false
-      },
-      home(online, since) {
-        homeOnline.value = online
-        offlineSince.value = since
-        if (online) lastHeardAt.value = Date.now()
-      },
-      here(home) {
-        atHome.value = home
-        if (!home) void tryFallback()
-      },
-      alive(sentAt) {
-        lastHeardAt.value = Date.now()
-        if (sentAt) lastFromHome.value = sentAt
-      },
-      connected(open) {
-        if (open) opened = true
-        else {
-          homeOnline.value = null
-          atHome.value = false
-        }
-      },
-    },
-  })
-  // The feed did not open soon: show what the service last had, once.
-  setTimeout(() => {
-    if (!opened && !doc.value) void loadOnce()
-    if (!opened) void tryFallback()
-  }, 3_000)
-  window.addEventListener('offline', onOffline)
-})
-onUnmounted(() => {
-  feed?.close()
-  fallback?.abort()
-  window.removeEventListener('offline', onOffline)
-})
+const labView = useLabView(atHome)
+const { fullUrl, available, lab, labTiles, switchKey, labFailed, fullBase, labPages, toggleView } = labView
 
 /* The information panels, read-only. */
 const panels = computed(() => {
@@ -266,7 +94,7 @@ const cards = computed(() =>
   <main class="page-frame public-app">
     <header class="public-header">
       <HeaderTitle :summary="summary || null">
-        <ViewSwitch v-if="available" :key="switchKey" :current="lab ? 'lab' : 'public'" :href="SITE.fullUrl ?? ''" @go="toggleView" />
+        <ViewSwitch v-if="available" :key="switchKey" :current="lab ? 'lab' : 'public'" :href="fullUrl ?? ''" @go="toggleView" />
       </HeaderTitle>
       <Transition name="lab-fade">
         <PageSwitch v-if="lab" class="lab-pages" current="home" :hrefs="labPages" :aria-label="t().publicPage.lab.label" />
