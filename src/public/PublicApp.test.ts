@@ -188,8 +188,8 @@ describe('PublicApp view switch', () => {
     expect(links[0].find('.tile-body').classes()).not.toContain('is-down')
     expect(links[0].find('.tile-dot').classes()).toContain('dot-up')
     expect(links[1].find('.tile-dot').classes()).toContain('dot-unknown')
-    expect(wrapper.find('.lab-page.is-active').text()).toBe('Головна')
-    expect(wrapper.findAll('a.lab-page').map((a) => a.attributes('href'))).toEqual([
+    expect(wrapper.find('.lab-pages .switch-item.is-active').text()).toBe('Головна')
+    expect(wrapper.findAll('.lab-pages a.switch-item').map((a) => a.attributes('href'))).toEqual([
       'https://status.example.net/#/hosts?lang=uk',
       'https://status.example.net/#/topology?lang=uk',
       'https://status.example.net/#/arp?lang=uk',

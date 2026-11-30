@@ -210,7 +210,7 @@ function blockDeadLinks(event: MouseEvent) {
 <template>
   <main
     ref="appRoot"
-    class="homelab-app"
+    class="page-frame homelab-app"
     :class="{ 'is-offline': !!lab.offlineSince, 'links-off': linksOff }"
     @click.capture="blockDeadLinks"
     @auxclick.capture="blockDeadLinks"
@@ -341,10 +341,6 @@ function blockDeadLinks(event: MouseEvent) {
 </template>
 
 <style>
-*, *::before, *::after {
-  box-sizing: border-box;
-}
-
 /* No connection: links to lab services are inactive (see blockDeadLinks). */
 .links-off a[href]:not([href^='#']):not([data-keep-link]) {
   pointer-events: none;
@@ -353,32 +349,7 @@ function blockDeadLinks(event: MouseEvent) {
   filter: grayscale(1);
 }
 
-body {
-  margin: 0;
-  padding: 0;
-  background: var(--color-bg-page);
-  font-family: var(--font-sans);
-  color: var(--color-text-primary);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-a {
-  color: inherit;
-  text-decoration: none;
-}
-a:hover {
-  color: inherit;
-}
-
 .homelab-app {
-  width: 100%;
-  min-height: 100vh;
-  box-sizing: border-box;
-  background: var(--color-bg-page);
-  padding: 18px 28px 24px;
-  display: flex;
-  flex-direction: column;
   gap: 12px;
 }
 
