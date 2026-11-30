@@ -63,12 +63,12 @@ const title = (node: TopologyNode) => (node.kind === 'zigbee-group' ? t().topolo
   position: absolute;
   z-index: 2;
   transform: translateY(-50%);
-  padding: 2px 4px;
+  padding: var(--space-3xs) var(--space-2xs);
   border-radius: var(--radius-xs);
   background: var(--color-bg-page);
   pointer-events: none;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 1;
   letter-spacing: 0.03em;
   white-space: nowrap;
@@ -78,11 +78,5 @@ const title = (node: TopologyNode) => (node.kind === 'zigbee-group' ? t().topolo
 .wifi-frame-label.frame-zigbee-group {
   pointer-events: auto;
   cursor: help;
-}
-@media (prefers-reduced-motion: reduce) {
-  .wifi-frame,
-  .wifi-frame-label {
-    transition: none;
-  }
 }
 </style>

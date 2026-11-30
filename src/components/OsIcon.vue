@@ -46,8 +46,8 @@ const THEMES = {
   server: { bg: 'oklch(0.27 0.01 250)', fg: 'oklch(0.70 0.012 250)' },
 }
 
-const bg = computed(() => (props.dim ? 'var(--color-icon-dim-bg)' : THEMES[kind.value].bg))
-const fg = computed(() => (props.dim ? 'var(--color-icon-dim-fg)' : THEMES[kind.value].fg))
+const bg = computed(() => (props.dim ? 'var(--color-bg-muted)' : THEMES[kind.value].bg))
+const fg = computed(() => (props.dim ? 'var(--color-text-dim)' : THEMES[kind.value].fg))
 const borderRadius = computed(() => `${Math.max(3, Math.round(props.size / 4))}px`)
 </script>
 

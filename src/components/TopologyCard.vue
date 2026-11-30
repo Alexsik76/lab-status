@@ -197,7 +197,7 @@ const jacks = computed(() =>
         @pointerleave="onJackLeave"
       >
         <TopologyJack :shape="j.shape" :kind="j.kind" :north="j.north" />
-        <span v-if="!j.port.compact" class="jack-name" :class="{ 'is-radio': j.radio }" :style="{ maxWidth: `${JACK_NAME_MAX}px` }">
+        <span v-if="!j.port.compact" class="jack-name truncate" :class="{ 'is-radio': j.radio }" :style="{ maxWidth: `${JACK_NAME_MAX}px` }">
           <template v-for="(text, k) in j.lines" :key="k"><span class="jack-name-line">{{ text }}</span></template>
         </span>
       </span>
@@ -246,7 +246,7 @@ const jacks = computed(() =>
   position: absolute;
   top: 1px;
   right: 4px;
-  font-size: 10px;
+  font-size: var(--text-2xs);
   line-height: 1;
   color: var(--color-text-dim);
   pointer-events: none;
@@ -313,8 +313,8 @@ const jacks = computed(() =>
 .card-body {
   box-sizing: border-box;
   height: 100%;
-  padding-left: 12px;
-  padding-right: 12px;
+  padding-left: var(--space-lg);
+  padding-right: var(--space-lg);
   display: flex;
   flex-direction: column;
 }
@@ -323,13 +323,13 @@ const jacks = computed(() =>
 .card-line {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-sm);
   min-width: 0;
   flex: none;
   overflow: hidden;
   white-space: nowrap;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 1;
 }
 .card-text {
@@ -362,19 +362,19 @@ const jacks = computed(() =>
   overflow: hidden;
   text-overflow: ellipsis;
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: var(--text-2xl);
   font-weight: 600;
   color: var(--color-text-host);
   transition: color 0.12s ease;
 }
 .line-sub {
-  color: var(--color-text-model);
+  color: var(--color-text-muted);
 }
 .line-ip {
   color: var(--color-text-secondary);
 }
 .line-summary {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   color: var(--color-text-muted);
 }
 .badge-full .card-state {
@@ -383,17 +383,17 @@ const jacks = computed(() =>
 /* Ordinary cards: the state is a dot; a slightly smaller name, tighter gaps and side padding
    leave room for a 16-character name (see FULL_BADGE_MIN_WIDTH). Heights are unchanged. */
 .body-dot {
-  padding-left: 10px;
-  padding-right: 10px;
+  padding-left: var(--space-md);
+  padding-right: var(--space-md);
 }
 .badge-dot {
   gap: 5px;
 }
 .badge-dot .card-name {
-  font-size: 15px;
+  font-size: var(--text-xl);
 }
 .line-load {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   color: var(--color-text-pct);
 }
 
@@ -405,13 +405,10 @@ const jacks = computed(() =>
 .jack-name {
   position: absolute;
   left: 50%;
-  overflow: hidden;
-  text-overflow: ellipsis;
   transform: translateX(-50%);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--text-3xs);
   line-height: 1;
-  white-space: nowrap;
   color: var(--color-text-dim);
   pointer-events: none;
 }
@@ -453,20 +450,9 @@ const jacks = computed(() =>
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .topo-card,
-  .card-name,
-  .jack,
-  .entry,
-  .link-mark {
-    transition: none;
-  }
   .topo-card.is-link:hover,
   .topo-card.is-link:focus-visible {
     transform: none;
-  }
-  .topo-card.is-link:hover .link-mark,
-  .topo-card.is-link:focus-visible .link-mark {
-    animation: none;
   }
 }
 </style>

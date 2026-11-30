@@ -27,7 +27,7 @@ const ROWS = [0, 1, 2]
 .skeleton {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-sm);
   width: 100%;
 }
 
@@ -45,10 +45,10 @@ const ROWS = [0, 1, 2]
   flex: none;
   width: 250px;
   box-sizing: border-box;
-  padding: 12px 16px;
+  padding: var(--space-lg) var(--space-xl);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-sm);
   background: var(--color-bg-spine);
   border-right: 1px solid var(--color-border-spine);
 }
@@ -57,24 +57,24 @@ const ROWS = [0, 1, 2]
   flex: 1;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  padding: 8px;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
 }
 
 .skeleton-card {
-  background: var(--color-bg-guest);
+  background: var(--color-bg-spine);
   border: 1px solid var(--color-border-guest);
   border-radius: var(--radius-md);
-  padding: 8px;
+  padding: var(--space-sm);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-xs);
 }
 
 .shimmer-block {
-  background: var(--color-bg-shimmer);
+  background: var(--color-bg-muted);
   border-radius: var(--radius-sm);
-  animation: pulse 1.2s ease-in-out infinite;
+  animation: blink 1.2s ease-in-out infinite;
 }
 
 .title-shimmer {
@@ -98,12 +98,6 @@ const ROWS = [0, 1, 2]
 .container-shimmer {
   width: 90%;
   height: 12px;
-}
-
-@keyframes pulse {
-  50% {
-    opacity: 0.4;
-  }
 }
 
 @media (max-width: 900px) {

@@ -8,12 +8,12 @@ defineProps<{ kind?: 'warning' | 'error' }>()
 
 <style scoped>
 .notice {
-  margin: 8px 0;
-  padding: 8px 12px;
+  margin: var(--space-sm) 0;
+  padding: var(--space-sm) var(--space-lg);
   border-radius: var(--radius-sm);
   border-left: 3px solid;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
   line-height: 1.4;
   box-sizing: border-box;
 }
@@ -25,7 +25,7 @@ defineProps<{ kind?: 'warning' | 'error' }>()
 }
 
 .error {
-  border-color: var(--color-notice-err-border);
+  border-color: var(--color-state-down);
   background: var(--color-notice-err-bg);
   color: var(--color-notice-err-text);
 }

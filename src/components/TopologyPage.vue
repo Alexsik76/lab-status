@@ -313,7 +313,7 @@ const tags = computed(() => {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-lg);
 }
 
 .topo-viewport {
@@ -333,12 +333,12 @@ const tags = computed(() => {
 }
 
 .zoom-btn {
-  padding: 4px 9px;
+  padding: var(--space-2xs) 9px;
   border: 1px solid var(--color-border-guest);
   border-radius: var(--radius-md);
   background: var(--color-bg-slot);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-secondary);
   cursor: pointer;
   transition: border-color 0.15s ease;
@@ -348,11 +348,6 @@ const tags = computed(() => {
   border-color: var(--color-border-btn-hover);
   outline: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .zoom-btn {
-    transition: none;
-  }
-}
 
 /* Layer switches and legend: a strip above the diagram, never over it. */
 .topo-toolbar {
@@ -360,7 +355,7 @@ const tags = computed(() => {
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
-  gap: 8px 12px;
+  gap: var(--space-sm) var(--space-lg);
 }
 
 /*
@@ -418,38 +413,32 @@ const tags = computed(() => {
   transition: opacity 0.15s ease;
   position: absolute;
   transform: translateY(-100%);
-  padding: 0 4px;
+  padding: 0 var(--space-2xs);
   border-radius: var(--radius-xs);
   background: var(--color-bg-page);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: var(--text-3xs);
   line-height: 13px;
   color: var(--color-text-secondary);
   pointer-events: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .speed-tag {
-    transition: none;
-  }
 }
 
 .topo-loading {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 48px 24px;
+  gap: var(--space-md);
+  padding: 48px var(--space-3xl);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-md);
   color: var(--color-text-dim);
 }
 
 .empty-state {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-md);
   color: var(--color-text-dim);
-  padding: 24px;
+  padding: var(--space-3xl);
   text-align: center;
   background: var(--color-bg-tile);
   border: 1px dashed var(--color-border-dashed);

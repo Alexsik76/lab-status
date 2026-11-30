@@ -91,23 +91,23 @@ const unknown = styleColor({ kind: 'unknown', vlan: null })
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 0;
-  padding: 5px 10px;
+  gap: var(--space-2xs) 0;
+  padding: var(--space-xs) var(--space-md);
   border: 1px solid var(--color-border-tile);
   border-radius: var(--radius-md);
   background: color-mix(in oklch, var(--color-bg-tile) 92%, transparent);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-muted);
 }
 /* One line of groups, each a run of entries; they wrap as whole groups on a narrow page. */
 .legend-group {
   list-style: none;
   margin: 0;
-  padding: 0 12px;
+  padding: 0 var(--space-lg);
   display: flex;
   flex-wrap: wrap;
-  gap: 3px 12px;
+  gap: var(--space-2xs) var(--space-lg);
 }
 .legend-group:first-child {
   padding-left: 0;
@@ -121,7 +121,7 @@ const unknown = styleColor({ kind: 'unknown', vlan: null })
 li {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-sm);
   white-space: nowrap;
 }
 svg {

@@ -129,27 +129,22 @@ function key(event: KeyboardEvent): void {
   position: relative;
   display: inline-grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2px;
+  gap: var(--space-3xs);
   flex: none;
   align-self: center;
   box-sizing: border-box;
   height: 24px;
-  padding: 2px;
+  padding: var(--space-3xs);
   border: 1px solid var(--color-border-guest);
   border-radius: var(--radius-md);
   background: var(--color-bg-slot);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   letter-spacing: 0.04em;
   cursor: pointer;
   user-select: none;
   touch-action: none;
 }
-.slide-switch:focus-visible {
-  outline: 1px solid var(--color-border-btn-hover);
-  outline-offset: 2px;
-}
-
 .label {
   position: relative;
   z-index: 1;
@@ -162,10 +157,10 @@ function key(event: KeyboardEvent): void {
 }
 /* Room for the grip at the thumb's outer edge. */
 .label:first-of-type {
-  padding-right: 8px;
+  padding-right: var(--space-sm);
 }
 .label:nth-of-type(2) {
-  padding-left: 8px;
+  padding-left: var(--space-sm);
 }
 .label.on {
   color: var(--color-text-host);

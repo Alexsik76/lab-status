@@ -29,19 +29,19 @@ const emit = defineEmits<{ change: [id: LayerId, state: LayerStates[LayerId]] }>
 <style scoped>
 .layer-switch {
   display: flex;
-  gap: 4px;
+  gap: var(--space-2xs);
   justify-content: flex-end;
 }
 .layer-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 9px;
+  gap: var(--space-xs);
+  padding: var(--space-2xs) 9px;
   border: 1px solid var(--color-border-guest);
   border-radius: var(--radius-md);
   background: var(--color-bg-slot);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-secondary);
   cursor: pointer;
   transition: color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
@@ -70,10 +70,5 @@ const emit = defineEmits<{ change: [id: LayerId, state: LayerStates[LayerId]] }>
 .is-hidden .layer-mark {
   background: transparent;
   border: 1.5px dashed var(--color-text-empty);
-}
-@media (prefers-reduced-motion: reduce) {
-  .layer-btn {
-    transition: none;
-  }
 }
 </style>

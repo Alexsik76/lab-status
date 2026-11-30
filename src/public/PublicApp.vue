@@ -135,7 +135,7 @@ const cards = computed(() =>
 
 <style scoped>
 .public-app {
-  gap: 22px;
+  gap: var(--space-3xl);
 }
 
 /* The language buttons at the right end of the header. */
@@ -147,10 +147,10 @@ const cards = computed(() =>
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  gap: var(--space-2xs) var(--space-xl);
   min-height: var(--header-control-height);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-md);
   color: var(--color-text-dim);
 }
 .tiles-wrap {
@@ -159,12 +159,12 @@ const cards = computed(() =>
 .notice {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 
 .home-lost {
-  padding: 8px 12px;
+  padding: var(--space-sm) var(--space-lg);
   border-left: 3px solid var(--color-notice-warn-border);
   border-radius: var(--radius-sm);
   background: var(--color-notice-warn-bg);
@@ -178,7 +178,7 @@ const cards = computed(() =>
 
 .tiles-grid {
   display: grid;
-  gap: 12px;
+  gap: var(--space-lg);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -191,12 +191,6 @@ const cards = computed(() =>
   height: 100%;
   border-radius: var(--radius-lg);
 }
-/* The lab view: tiles are links, raised as on the full page's Home (styles/raised.css). */
-.tile.is-link:focus-visible {
-  outline: 1px solid var(--color-text-accent);
-  outline-offset: 2px;
-}
-
 /* The lab view: the full page's page switch (Home is this page), at the right before the language switch. */
 .lab-pages {
   margin-left: auto;
@@ -218,9 +212,9 @@ const cards = computed(() =>
   display: flex;
   justify-content: flex-end;
   min-height: 26px;
-  margin-bottom: 10px;
+  margin-bottom: var(--space-md);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 @media (max-width: 1100px) {
   .lab-pages + .public-lang {
@@ -232,13 +226,13 @@ const cards = computed(() =>
   }
   .lab-pages :deep(.switch-item) {
     min-width: 0;
-    padding: 5px 4px;
+    padding: var(--space-xs) var(--space-2xs);
   }
 }
 
 @media (max-width: 560px) {
   .public-app {
-    padding: 14px 16px 20px;
+    padding: var(--space-xl) var(--space-xl) var(--space-2xl);
   }
 }
 </style>

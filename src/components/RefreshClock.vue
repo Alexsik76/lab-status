@@ -157,10 +157,10 @@ const tipId = useId()
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: var(--space-2xs);
   box-sizing: border-box;
   height: var(--header-control-height);
-  padding: 0 10px;
+  padding: 0 var(--space-md);
   background: var(--color-bg-slot);
   border: 1px solid var(--color-border-guest);
   border-radius: var(--radius-md);
@@ -170,10 +170,6 @@ const tipId = useId()
 .refresh-btn:hover:not(:disabled) {
   background: var(--color-bg-control-hover);
 }
-.refresh-btn:focus-visible {
-  outline: 1px solid var(--color-border-btn-hover);
-  outline-offset: 1px;
-}
 .refresh-btn:disabled {
   opacity: 0.6;
   cursor: progress;
@@ -182,7 +178,7 @@ const tipId = useId()
 .updated-time {
   display: block;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 11px;
   letter-spacing: 0.02em;
   color: var(--color-text-dim);
@@ -199,7 +195,7 @@ const tipId = useId()
   transition: fill 0.3s ease, stroke 0.3s ease;
 }
 .bit:not(.lit) {
-  stroke: var(--color-state-unknown-dot);
+  stroke: var(--color-state-ring);
 }
 
 .tip {
@@ -209,17 +205,17 @@ const tipId = useId()
   z-index: 10;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-3xs);
   width: max-content;
   max-width: 360px;
-  padding: 6px 9px;
+  padding: var(--space-xs) var(--space-sm);
   border: 1px solid var(--color-border-btn-hover);
   border-radius: var(--radius-sm);
   background: var(--color-bg-spine);
   box-shadow: 0 4px 14px oklch(0 0 0 / 0.35);
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 1.4;
   text-align: left;
   pointer-events: none;
@@ -235,14 +231,6 @@ const tipId = useId()
   color: var(--color-text-title);
 }
 .tip-when {
-  margin-bottom: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .refresh-btn,
-  .bit,
-  .tip {
-    transition: none;
-  }
+  margin-bottom: var(--space-3xs);
 }
 </style>

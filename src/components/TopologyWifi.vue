@@ -130,13 +130,13 @@ const gridStyle = computed(() => ({ gridTemplateColumns: `minmax(150px, max-cont
 .topo-wifi {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-sm);
   transition: opacity 0.15s ease, filter 0.15s ease;
 }
 .wifi-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-xs);
   padding: 0;
   border: none;
   background: none;
@@ -144,13 +144,9 @@ const gridStyle = computed(() => ({ gridTemplateColumns: `minmax(150px, max-cont
   color: inherit;
   cursor: pointer;
 }
-.wifi-toggle:focus-visible {
-  outline: 1px solid var(--color-border-btn-hover);
-  outline-offset: 2px;
-}
 .chevron {
   display: inline-block;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-dim);
   transition: transform 0.15s ease;
 }
@@ -160,7 +156,7 @@ const gridStyle = computed(() => ({ gridTemplateColumns: `minmax(150px, max-cont
 .wifi-title {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: var(--text-xl);
   font-weight: 600;
   color: var(--color-text-title);
 }
@@ -170,13 +166,13 @@ const gridStyle = computed(() => ({ gridTemplateColumns: `minmax(150px, max-cont
 }
 .wifi-grid {
   display: grid;
-  gap: 2px;
+  gap: var(--space-3xs);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .ap-head {
-  padding: 6px 10px;
+  padding: var(--space-xs) var(--space-md);
   border: 1px solid var(--color-border-guest);
   border-radius: var(--radius-md);
   background: var(--color-bg-tile);
@@ -185,27 +181,27 @@ const gridStyle = computed(() => ({ gridTemplateColumns: `minmax(150px, max-cont
 }
 .ap-name {
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--text-lg);
   font-weight: 600;
   color: var(--color-text-host);
 }
 
 .row-head,
 .cell {
-  padding: 6px 10px;
+  padding: var(--space-xs) var(--space-md);
   background: color-mix(in oklch, var(--row-color) 9%, var(--color-bg-page));
   transition: opacity 0.15s ease, box-shadow 0.15s ease;
 }
 .row-head {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-3xs);
   border-left: 3px solid var(--row-color);
   border-radius: var(--radius-sm) 0 0 var(--radius-sm);
 }
 .ssid {
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--color-text-primary);
 }
@@ -216,7 +212,7 @@ const gridStyle = computed(() => ({ gridTemplateColumns: `minmax(150px, max-cont
 .cell {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-2xs);
   min-width: 0;
 }
 .cell-none {
@@ -247,7 +243,7 @@ const gridStyle = computed(() => ({ gridTemplateColumns: `minmax(150px, max-cont
   gap: 3px;
 }
 .chip {
-  padding: 1px 6px;
+  padding: 1px var(--space-xs);
   border: 1px solid color-mix(in oklch, var(--row-color) 45%, transparent);
   border-radius: var(--radius-pill);
   background: var(--color-bg-tile);
@@ -264,10 +260,9 @@ a.chip:focus-visible {
   outline: none;
 }
 
-
 .empty-state {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-md);
   color: var(--color-text-dim);
   padding: 18px;
   margin: 0;
@@ -275,15 +270,5 @@ a.chip:focus-visible {
   background: var(--color-bg-tile);
   border: 1px dashed var(--color-border-dashed);
   border-radius: var(--radius-lg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .chevron,
-  .topo-wifi,
-  .ap-head,
-  .row-head,
-  .cell {
-    transition: none;
-  }
 }
 </style>

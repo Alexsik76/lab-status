@@ -44,7 +44,7 @@ const titleText = computed(() => {
       {
         'is-clickable': !!url,
         'has-image': !!container.image,
-        'is-blinking': !!container.blinking,
+        blinking: !!container.blinking,
       },
     ]"
     :title="titleText"
@@ -61,7 +61,7 @@ const titleText = computed(() => {
         :size="14"
         :dim="container.state === 'stopped' || container.state === 'unknown'"
       />
-      <LinkOrPlain :href="url" as="span" class="container-name container-link" :title="titleText">
+      <LinkOrPlain :href="url" as="span" class="container-name container-link truncate" :title="titleText">
         {{ container.name }}
       </LinkOrPlain>
       <span v-if="container.tags?.length" class="container-tags">
@@ -80,7 +80,7 @@ const titleText = computed(() => {
       </LinkOrPlain>
       <span v-if="url" class="container-arrow">↗</span>
     </div>
-    <span v-if="container.image" class="container-image">
+    <span v-if="container.image" class="container-image truncate">
       {{ container.image }}
     </span>
   </div>
@@ -93,7 +93,7 @@ const titleText = computed(() => {
   flex-direction: column;
   justify-content: center;
   gap: 1px;
-  padding: 4px 7px;
+  padding: var(--space-2xs) var(--space-sm);
   border-radius: var(--radius-sm);
   box-sizing: border-box;
   text-decoration: none;
@@ -128,25 +128,22 @@ const titleText = computed(() => {
 .container-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-xs);
   min-width: 0;
 }
 
 .container-name {
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--text-md);
   line-height: 1.3;
   letter-spacing: -0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   color: var(--color-text-primary);
 }
 
 .container-tags {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-2xs);
   flex: none;
 }
 
@@ -155,8 +152,8 @@ const titleText = computed(() => {
 }
 
 .container-port {
-  font-size: 11px;
-  color: var(--color-text-port);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
   flex: none;
 }
 /* Direct ip:port: secondary link that bypasses the reverse proxy, above the stretched one */
@@ -171,19 +168,16 @@ const titleText = computed(() => {
 }
 
 .container-arrow {
-  font-size: 13px;
+  font-size: var(--text-md);
   color: var(--color-text-muted);
   flex: none;
 }
 
 .container-image {
   padding-left: 31px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 1.25;
   color: var(--color-text-image);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* Down state styling */
@@ -203,28 +197,9 @@ const titleText = computed(() => {
 
 /* Stopped / unknown styling */
 .state-stopped .container-name {
-  color: var(--color-text-stopped);
+  color: var(--color-state-stopped);
 }
 .state-unknown .container-name {
-  color: var(--color-text-unknown);
-}
-
-.is-blinking {
-  animation: blink-container 1.2s ease-in-out infinite;
-}
-
-@keyframes blink-container {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .is-blinking {
-    animation: none;
-  }
+  color: var(--color-state-unknown);
 }
 </style>

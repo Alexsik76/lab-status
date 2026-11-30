@@ -38,11 +38,11 @@ defineEmits<{ retry: [] }>()
   background: var(--color-bg-tile);
   border: 1px solid var(--color-border-guest);
   border-radius: var(--radius-lg);
-  padding: 28px 24px;
+  padding: var(--space-3xl) var(--space-3xl);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-lg);
 }
 
 .error-icon {
@@ -57,13 +57,13 @@ defineEmits<{ retry: [] }>()
   justify-content: center;
   font-family: var(--font-mono);
   font-weight: 700;
-  font-size: 18px;
+  font-size: var(--text-3xl);
 }
 
 .error-title {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 18px;
+  font-size: var(--text-3xl);
   font-weight: 600;
   color: var(--color-text-primary);
 }
@@ -71,23 +71,23 @@ defineEmits<{ retry: [] }>()
 .error-message {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-md);
   color: var(--color-text-muted);
   line-height: 1.4;
 }
 
 .retry-btn {
-  margin-top: 8px;
+  margin-top: var(--space-sm);
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-sm);
   background: var(--color-bg-spine-hover);
   border: 1px solid var(--color-border-slot);
   border-radius: var(--radius-sm);
-  padding: 6px 16px;
+  padding: var(--space-xs) var(--space-xl);
   color: var(--color-text-primary);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-md);
   cursor: pointer;
   transition: all 0.12s ease;
 }

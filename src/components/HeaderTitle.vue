@@ -12,7 +12,7 @@ defineProps<{ summary: string | null }>()
 <style scoped>
 .homelab-title {
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: var(--text-xl);
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--color-text-title);
@@ -29,6 +29,6 @@ defineProps<{ summary: string | null }>()
 
 .homelab-counts {
   color: var(--color-text-muted);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 </style>

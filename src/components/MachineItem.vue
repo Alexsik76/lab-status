@@ -121,7 +121,7 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
       </div>
 
       <div class="host-meta">
-        <span v-if="modelText" class="host-model">{{ modelText }}</span>
+        <span v-if="modelText" class="host-model truncate">{{ modelText }}</span>
         <div class="host-network">
           <LinkOrPlain
             :href="hostUrl"
@@ -250,11 +250,11 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
   flex: none;
   width: 250px;
   box-sizing: border-box;
-  padding: 8px 14px 8px 16px;
+  padding: var(--space-sm) var(--space-xl) var(--space-sm) var(--space-xl);
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  gap: 6px;
+  gap: var(--space-xs);
   background: var(--color-bg-spine);
   border-right: 1px solid var(--color-border-spine);
   color: inherit;
@@ -265,7 +265,7 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
 .host-title {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-sm);
   min-width: 0;
   text-decoration: none;
   color: inherit;
@@ -284,7 +284,7 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
 .host-header {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-sm);
 }
 
 .drag-handle {
@@ -311,7 +311,7 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
 
 .host-name {
   font-family: var(--font-sans);
-  font-size: 28px;
+  font-size: var(--text-display);
   line-height: 1.05;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -339,27 +339,19 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
   background: var(--color-bg-control-hover);
   outline: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .topology-link {
-    transition: none;
-  }
-}
 
 .host-meta {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-3xs);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
   line-height: 1.3;
   color: var(--color-text-muted);
 }
 
 .host-model {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--color-text-model);
+  color: var(--color-text-muted);
 }
 
 .host-network {
@@ -370,7 +362,7 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
 }
 
 .host-port {
-  color: var(--color-text-port);
+  color: var(--color-text-muted);
 }
 
 /* Raw ip:port ↗: secondary link that bypasses the reverse proxy */
@@ -384,7 +376,7 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
   transition: color 0.12s ease;
 }
 .host-arrow {
-  font-size: 13px;
+  font-size: var(--text-md);
   color: var(--color-text-muted);
 }
 .host-ip.is-clickable {
@@ -407,24 +399,24 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
 .host-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 2px;
+  gap: var(--space-2xs);
+  margin-top: var(--space-3xs);
 }
 
 .host-metrics {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  padding-top: 2px;
+  gap: var(--space-md);
+  padding-top: var(--space-3xs);
 }
 
 .metric-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-xs);
   font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--color-text-port);
+  font-size: var(--text-2xs);
+  color: var(--color-text-muted);
 }
 
 .metric-label {
@@ -472,17 +464,17 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
 .metric-pct {
   color: var(--color-text-pct);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 /* Right Content Area */
 .machine-content {
   /* Width of one container tile; a full row holds about MAX_UNIT_SPAN of them. */
   --tile-min: 240px;
-  --unit-gap: 8px;
+  --unit-gap: var(--space-sm);
   flex: 1;
   min-width: 0;
-  padding: 8px;
+  padding: var(--space-sm);
   display: flex;
   flex-wrap: wrap;
   gap: var(--unit-gap);
@@ -506,14 +498,14 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
   min-width: 0;
   box-sizing: border-box;
   border: 1px solid transparent;
-  padding: 3px;
+  padding: var(--space-2xs);
 }
 
 .apps-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr));
-  gap: 2px;
-  padding: 3px;
+  gap: var(--space-3xs);
+  padding: var(--space-2xs);
   border-radius: var(--radius-sm);
   box-shadow: inset 0 0 0 1px var(--color-border-apps);
 }
@@ -521,9 +513,9 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
 .empty {
   grid-column: 1 / -1;
   align-self: center;
-  padding: 0 12px;
+  padding: 0 var(--space-lg);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-md);
   color: var(--color-text-empty);
 }
 

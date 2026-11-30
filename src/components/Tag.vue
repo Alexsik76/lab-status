@@ -51,26 +51,14 @@ const tagStyle = computed(() => {
 }
 
 .tag-sm {
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .tag-md {
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 
 .lab-tag:hover {
   filter: brightness(1.2);
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border-width: 0;
 }
 </style>

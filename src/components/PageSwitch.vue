@@ -39,10 +39,10 @@ const items = computed(() =>
   position: relative;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 2px;
+  gap: var(--space-3xs);
   box-sizing: border-box;
   height: var(--header-control-height);
-  padding: 3px;
+  padding: var(--space-2xs);
   border: 1px solid var(--color-border-guest);
   border-radius: var(--radius-md);
   background: var(--color-bg-slot);
@@ -76,11 +76,11 @@ const items = computed(() =>
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-xs);
   min-width: 92px;
-  padding: 5px 16px;
+  padding: var(--space-xs) var(--space-xl);
   border-radius: var(--radius-sm);
-  font-size: 13px;
+  font-size: var(--text-md);
   letter-spacing: 0.03em;
   color: var(--color-text-muted);
   transition: color 0.18s ease, background-color 0.18s ease;
@@ -93,22 +93,10 @@ const items = computed(() =>
 .switch-item.is-active:hover {
   color: var(--color-text-host);
 }
-.switch-item:focus-visible {
-  outline: 1px solid var(--color-border-btn-hover);
-  outline-offset: 1px;
-}
-
 @media (max-width: 900px) {
   .switch-item {
     min-width: 0;
-    padding: 5px 4px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .switch-thumb,
-  .switch-item {
-    transition: none;
+    padding: var(--space-xs) var(--space-2xs);
   }
 }
 </style>

@@ -81,7 +81,10 @@ const liveText = computed(() => {
         />
       </template>
       <span v-else class="arp-live" :class="`phase-${arpPhase}`">
-        <span class="live-dot"></span>{{ liveText }}
+        <span
+          class="state-dot"
+          :class="{ 'dot-up': arpPhase === 'live', 'dot-down': arpPhase === 'failed' }"
+        ></span>{{ liveText }}
       </span>
       <!-- Last, at the right edge: the same place on every page, and on the public page. -->
       <LangSwitch />
@@ -95,9 +98,9 @@ const liveText = computed(() => {
   grid-template-columns: 1fr auto 1fr;
   grid-template-areas: 'left switch right';
   align-items: center;
-  gap: 10px 16px;
+  gap: var(--space-md) var(--space-xl);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-md);
   color: var(--color-text-dim);
 }
 
@@ -106,7 +109,7 @@ const liveText = computed(() => {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  gap: var(--space-2xs) var(--space-xl);
   min-width: 0;
 }
 
@@ -116,9 +119,9 @@ const liveText = computed(() => {
 
 .switch-badge {
   min-width: 16px;
-  padding: 0 5px;
+  padding: 0 var(--space-xs);
   border-radius: var(--radius-pill);
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 16px;
   text-align: center;
   background: oklch(0.62 0.22 27 / 0.2);
@@ -141,32 +144,22 @@ const liveText = computed(() => {
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
-  gap: 6px 14px;
+  gap: var(--space-xs) var(--space-xl);
   min-width: 0;
 }
 
 .arp-live {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 10px;
+  gap: var(--space-xs);
+  font-size: var(--text-2xs);
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--color-text-dim);
 }
-.live-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-pill);
-  box-sizing: border-box;
-  border: 1.5px dashed var(--color-state-unknown-dot);
-}
 .phase-live { color: var(--color-state-up); }
-.phase-live .live-dot { background: var(--color-state-up); border: none; }
 .phase-failed { color: var(--color-state-down); }
-.phase-failed .live-dot { background: var(--color-state-down); border: none; }
 
 /* Narrow screens: the switch takes its own full-width row. */
 @media (max-width: 900px) {
@@ -178,13 +171,6 @@ const liveText = computed(() => {
   }
   .app-pages {
     width: 100%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .badge-enter-active,
-  .badge-leave-active {
-    transition: none;
   }
 }
 </style>
