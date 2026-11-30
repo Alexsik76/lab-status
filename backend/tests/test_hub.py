@@ -276,3 +276,17 @@ async def test_stream_sends_a_named_ping_while_quiet(monkeypatch) -> None:
     await events.aclose()
     assert hub.subscriber_count == 0
     await hub.aclose()
+
+
+async def test_stream_asks_for_a_reconnect_after_its_lifetime(monkeypatch) -> None:
+    from app import main as main_module
+
+    monkeypatch.setattr(main_module, "PING_S", 0.01)
+    monkeypatch.setattr(main_module, "STREAM_MAX_S", 0.05)
+    hub = StreamHub([], grace_s=0.01)
+    events = [e async for e in main_module._stream_events(hub)]
+    assert events[0] == "retry: 5000\n\n"
+    assert events[-1] == "event: reconnect\ndata: {}\n\n"
+    assert set(events[1:-1]) == {"event: ping\ndata: {}\n\n"}
+    assert hub.subscriber_count == 0
+    await hub.aclose()

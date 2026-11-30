@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -26,6 +27,7 @@ from .routeros import RouterOsConnection
 from .services import ServicesSource
 from .truenas import TrueNasSource
 from .tiles import RevisionConflict, StoreUnavailable, TileList, TileStore, TilesSource, UnknownTile
+from .relay import PublicRelay, websocket_connect
 from .wan import WanSource
 from .wifi import WifiSource
 from .zigbee import ZigbeeSource
@@ -36,6 +38,11 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 #: notices a lost connection within two missed beats (~5 s) instead of waiting for TCP.
 PING_S = 2.0
 PING = "event: ping\ndata: {}\n\n"
+#: One stream lives at most this long: then it asks the page to reconnect (`reconnect` event)
+#: and ends. The page opens a new one at once, unnoticed; a connection nobody watches any more
+#: (a forgotten tab, a half-open socket) cannot hold the sources running for longer.
+STREAM_MAX_S = 120.0
+RECONNECT = "event: reconnect\ndata: {}\n\n"
 
 
 @asynccontextmanager
@@ -98,12 +105,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         [arp, inventory, services, wifi, zigbee, tiles, *extra, *proxmox_sources(settings, proxmox_http), *containers],
         grace_s=settings.stream_grace_s,
     )
+    app.state.relay = None
+    relay_task = None
+    if settings.relay_url and settings.relay_key:
+        relay = PublicRelay(
+            websocket_connect(settings.relay_url, settings.relay_key),
+            app.state.hub,
+            public_document,
+            period_s=settings.relay_period_s,
+        )
+        app.state.relay = relay
+        relay_task = asyncio.create_task(relay.run(), name="public-relay")
     try:
         yield
     finally:
-        if wan_task is not None:
-            wan_task.cancel()
-            await asyncio.gather(wan_task, return_exceptions=True)
+        for task in (wan_task, relay_task):
+            if task is not None:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
         await app.state.hub.aclose()
         await netbox_http.aclose()
         await checks_http.aclose()
@@ -118,7 +137,8 @@ app = FastAPI(title="lab-status-api", lifespan=lifespan, docs_url=None, redoc_ur
 @app.get("/api/health")
 async def health() -> dict[str, object]:
     hub: StreamHub = app.state.hub
-    return {"ok": True, "stream": hub.health()}
+    relay: PublicRelay | None = getattr(app.state, "relay", None)
+    return {"ok": True, "stream": hub.health(), "relay": relay.health() if relay else None}
 
 
 @app.get("/api/service-status")
@@ -131,28 +151,21 @@ async def service_status() -> list[dict[str, object]]:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
-@app.get("/api/public")
-async def public() -> JSONResponse:
-    """The public view's data, built from an allow-list (see app/public.py). The only backend
-    route the public port exposes. Upstream reads happen at most once per source period
-    (cached otherwise), so visitors cannot multiply NetBox reads or tile checks."""
+async def public_document() -> dict[str, object]:
+    """The public view's data, built from an allow-list (see app/public.py): what the relay
+    sends to the public page's service, and what GET /api/public answers on the internal
+    port. Upstream reads happen at most once per source period (cached otherwise)."""
     inventory: InventorySource = app.state.inventory
     tiles_source: TilesSource = app.state.tiles_source
     _, (tiles, checks) = await asyncio.gather(inventory.ensure_fresh(), tiles_source.latest())
     document = build_public(inventory.parts.inventory, tiles, checks, iso(tiles_source.updated_at))
     document["panels"] = await _public_panels(app.state.hub)
-    return JSONResponse(
-        document,
-        headers={
-            "Cache-Control": "public, max-age=30",
-            # Read cross-origin by the full page to tell whether the public entrance answers.
-            "Access-Control-Allow-Origin": "*",
-        },
-    )
+    return document
 
 
-#: Sources of the information panels, by stream name.
-PANEL_SOURCES = ("wan", "proxmox", "metrics", "truenas", "power")
+@app.get("/api/public")
+async def public() -> JSONResponse:
+    return JSONResponse(await public_document(), headers={"Cache-Control": "no-cache"})
 
 
 async def _public_panels(hub: StreamHub) -> dict[str, object]:
@@ -233,11 +246,16 @@ def format_sse(message: Message) -> str:
 
 async def _stream_events(hub: StreamHub) -> AsyncIterator[str]:
     queue = hub.subscribe()
+    deadline = time.monotonic() + STREAM_MAX_S
     try:
         yield "retry: 5000\n\n"
         while True:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                yield RECONNECT
+                return
             try:
-                message = await asyncio.wait_for(queue.get(), PING_S)
+                message = await asyncio.wait_for(queue.get(), min(PING_S, left))
             except TimeoutError:
                 yield PING
                 continue

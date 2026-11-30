@@ -171,9 +171,8 @@ def test_panels_copy_only_allowed_fields() -> None:
     assert build_panels(None, None, None, None, None) == {"wan": None, "proxmox": None, "truenas": None, "power": None}
 
 
-async def test_public_endpoint_is_readable_cross_origin() -> None:
-    """The full page reads the public entrance's /api/public from its own origin to tell
-    whether the public entrance answers: the answer allows any origin (it holds no secrets)."""
+async def test_public_endpoint_answers_the_document() -> None:
+    """The internal port's GET /api/public: the same document the relay sends, never cached."""
     from types import SimpleNamespace
 
     from app import main as main_module
@@ -191,7 +190,7 @@ async def test_public_endpoint_is_readable_cross_origin() -> None:
     state.hub = StreamHub([])
     transport = httpx.ASGITransport(app=main_module.app)
     async with httpx.AsyncClient(transport=transport, base_url="http://api") as api:
-        response = await api.get("/api/public", headers={"Origin": "https://status.example.net"})
+        response = await api.get("/api/public")
     assert response.status_code == 200
-    assert response.headers["access-control-allow-origin"] == "*"
+    assert response.headers["cache-control"] == "no-cache"
     assert response.json()["tiles"] == []

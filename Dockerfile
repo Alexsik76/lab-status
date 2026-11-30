@@ -3,11 +3,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build
+# The full page only; the public page is built and served by Cloudflare (cloudflare/).
+RUN npm run build:full
 
 FROM nginx:alpine
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
-COPY nginx/public.conf.template /etc/nginx/templates/public.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
-# The public entrance's page: its own build, nothing of the full page.
-COPY --from=build /app/dist-public /usr/share/nginx/public

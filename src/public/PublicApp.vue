@@ -9,76 +9,120 @@ import { resolveIcon } from '../presentation/tileIcons'
 import { tileView, type TileLiveContext } from '../presentation/tileLive'
 import type { TileCheck } from '../types/tiles'
 import type { PublicDocument, PublicTile } from '../types/public'
-import { countsLine, fetchPublic, PUBLIC_PERIOD_MS } from './api'
+import { countsLine, fetchPublic } from './api'
+import { createLiveFeed, liveUrl, LIVE_STALE_MS } from './live'
 import { PROBE_TIMEOUT_MS } from '../config'
-import { answers, fetchSite, type SiteLinks } from '../site'
+import { answers } from '../site'
 
 /**
  * The public page: the Home page's tiles marked public, for viewing only: not links, and no
  * address anywhere (the data carries none); no editing, import or export, no other pages.
- * Totals without names in the header. It reads only GET /api/public, once a minute while the
- * tab is visible.
+ * Totals without names in the header. The data comes live from this site's own service
+ * (`/live`, a WebSocket relayed from home); GET /api/public only when the feed cannot open.
  */
 const doc = ref<PublicDocument | null>(null)
 const failed = ref(false)
-let timer: ReturnType<typeof setInterval> | undefined
-let controller: AbortController | null = null
 
-async function load(): Promise<void> {
-  controller?.abort()
-  controller = new AbortController()
+/* Home's state as the service reports it, and the time of home's last message. */
+const homeOnline = ref<boolean | null>(null)
+const offlineSince = ref<Date | null>(null)
+const lastFromHome = ref<Date | null>(null)
+const lastHeardAt = ref<number | null>(null)
+const clock = ref(Date.now())
+useIntervalFn(() => {
+  clock.value = Date.now()
+}, 5_000)
+
+/** "Дім не на зв'язку з HH:MM": the service says so, or home has been silent too long. */
+const homeLost = computed(() => {
+  if (homeOnline.value === false) return true
+  return homeOnline.value === true && lastHeardAt.value !== null && clock.value - lastHeardAt.value > LIVE_STALE_MS
+})
+const lostSince = computed(() => {
+  const since = homeOnline.value === false ? offlineSince.value : null
+  const at = since ?? lastFromHome.value
+  if (!at) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const sameDay = at.toDateString() === new Date(clock.value).toDateString()
+  const hm = `${pad(at.getHours())}:${pad(at.getMinutes())}`
+  return sameDay ? hm : `${pad(at.getDate())}.${pad(at.getMonth() + 1)} ${hm}`
+})
+
+let feed: { close(): void } | null = null
+let fallback: AbortController | null = null
+
+async function loadOnce(): Promise<void> {
+  fallback?.abort()
+  fallback = new AbortController()
   try {
-    doc.value = await fetchPublic(controller.signal)
-    loadedAt.value = new Date()
+    doc.value = await fetchPublic(fallback.signal)
     failed.value = false
   } catch (exc) {
-    if ((exc as Error).name !== 'AbortError') failed.value = true
+    if ((exc as Error).name !== 'AbortError' && !doc.value) failed.value = true
   }
 }
 
 /*
  * The "Повна версія" button exists only while this browser reaches the home network: the
- * probe address (stack settings) answers only there, within PROBE_TIMEOUT_MS. Checked on
+ * probe address (a build setting) answers only there, within PROBE_TIMEOUT_MS. Checked on
  * load, when the tab is shown again and when the browser comes online; never a redirect.
  */
+const SITE = typeof __PUBLIC_SITE__ === 'undefined' ? { fullUrl: null, probeUrl: null } : __PUBLIC_SITE__
 const fullUrl = ref<string | null>(null)
-let site: SiteLinks | null = null
 async function probe(): Promise<void> {
-  site ??= await fetchSite()
-  if (!site.fullUrl || !site.probeUrl) return
-  fullUrl.value = (await answers(site.probeUrl, PROBE_TIMEOUT_MS)) ? site.fullUrl : null
+  if (!SITE.fullUrl || !SITE.probeUrl) return
+  fullUrl.value = (await answers(SITE.probeUrl, PROBE_TIMEOUT_MS)) ? SITE.fullUrl : null
 }
 function onOnline(): void {
   void probe()
 }
-
 function onVisibility(): void {
-  if (document.visibilityState !== 'visible') return
-  void load()
-  void probe()
+  if (document.visibilityState === 'visible') void probe()
 }
 
 onMounted(() => {
-  void load()
+  let opened = false
+  feed = createLiveFeed({
+    url: liveUrl(),
+    handlers: {
+      doc(next) {
+        doc.value = next
+        failed.value = false
+      },
+      home(online, since) {
+        homeOnline.value = online
+        offlineSince.value = since
+        if (online) lastHeardAt.value = Date.now()
+      },
+      alive(sentAt) {
+        lastHeardAt.value = Date.now()
+        if (sentAt) lastFromHome.value = sentAt
+      },
+      connected(open) {
+        if (open) opened = true
+        else homeOnline.value = null
+      },
+    },
+  })
+  // The feed did not open soon: show what the service last had, once.
+  setTimeout(() => {
+    if (!opened && !doc.value) void loadOnce()
+  }, 3_000)
   void probe()
   window.addEventListener('online', onOnline)
-  timer = setInterval(() => {
-    if (document.visibilityState === 'visible') void load()
-  }, PUBLIC_PERIOD_MS)
   document.addEventListener('visibilitychange', onVisibility)
 })
 onUnmounted(() => {
-  clearInterval(timer)
-  controller?.abort()
+  feed?.close()
+  fallback?.abort()
   document.removeEventListener('visibilitychange', onVisibility)
   window.removeEventListener('online', onOnline)
 })
 
-/* The information panels, read-only; their clock moves with each load. */
-const loadedAt = ref(new Date())
+/* The information panels, read-only. */
 const panels = computed(() => {
   const p = doc.value?.panels
-  const now = loadedAt.value
+  const now = new Date(clock.value)
   return {
     wan: p?.wan ? wanView(p.wan, null, true, now) : null,
     proxmox: p?.proxmox ? proxmoxView(p.proxmox, null, true) : null,
@@ -151,6 +195,10 @@ const cards = computed(() =>
       <span v-if="summary" class="homelab-counts">{{ summary }}</span>
       <a v-if="fullUrl" :href="fullUrl" class="full-view" rel="noreferrer">Повна версія</a>
     </header>
+
+    <p v-if="homeLost" class="notice home-lost" role="status">
+      Дім не на зв'язку<template v-if="lostSince"> з {{ lostSince }}</template>. Показано останні отримані дані.
+    </p>
 
     <InfoPanels v-bind="panels" />
 
@@ -241,6 +289,14 @@ a {
   font-family: var(--font-mono);
   font-size: 12px;
   color: var(--color-text-muted);
+}
+
+.home-lost {
+  padding: 8px 12px;
+  border-left: 3px solid var(--color-notice-warn-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-notice-warn-bg);
+  color: var(--color-notice-warn-text);
 }
 
 .tiles-grid {

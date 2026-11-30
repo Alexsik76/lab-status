@@ -1,8 +1,9 @@
-"""The public port (nginx/public.conf.template) exposes the public page and GET /api/public only.
+"""The full page's nginx (nginx/default.conf.template) and the image: the public page is not
+served from home any more (it is on Cloudflare, cloudflare/), so the image holds no public
+build and no second entrance.
 
 The structural tests always run. The live test runs the real nginx with that file (when an
-`nginx` binary is installed), with a stub backend that records every request it receives, and
-checks that only GET /api/public ever reaches the backend; everything else is 404.
+`nginx` binary is installed) and a stub backend.
 """
 
 import http.client
@@ -20,56 +21,25 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
-CONF = REPO / "nginx" / "public.conf.template"
 FULL_CONF = REPO / "nginx" / "default.conf.template"
-
-#: Paths the full page's port serves that must not exist on the public port.
-FORBIDDEN = [
-    ("GET", "/api/stream"),
-    ("POST", "/api/refresh"),
-    ("GET", "/api/refresh"),
-    ("GET", "/api/tiles"),
-    ("PUT", "/api/tiles"),
-    ("POST", "/api/tiles/abc/click"),
-    ("GET", "/api/health"),
-    ("GET", "/api/service-status"),
-    ("GET", "/api/public/../stream"),
-    ("GET", "/api/publicx"),
-    ("GET", "/api/"),
-    ("GET", "/topology"),
-    ("GET", "/arp"),
-    ("GET", "/home"),
-    ("GET", "/assets/full-app.js"),
-]
 
 
 def locations(text: str) -> list[str]:
     return [m.group(1).strip() for m in re.finditer(r"^\s*location\s+([^{]+)\{", text, re.M)]
 
 
-def test_public_conf_locations_are_the_allow_list() -> None:
-    text = CONF.read_text()
-    assert locations(text) == ["= /api/public", "= /site.json", "/api/", "/"]
-    assert re.findall(r"proxy_pass\s+([^;]+);", text) == ["http://api:8000/api/public"]
-    for name in ("stream", "refresh", "tiles", "health", "service-status"):
-        assert f"/api/{name}" not in text
-    assert "root /usr/share/nginx/public;" in text
-    # No fallback that would serve a page for any path.
-    assert re.findall(r"try_files\s+([^;]+);", text) == ["$uri $uri/ =404"]
-
-
-def test_public_root_holds_only_the_public_build() -> None:
+def test_no_public_entrance_at_home() -> None:
+    assert not (REPO / "nginx" / "public.conf.template").exists()
     dockerfile = (REPO / "Dockerfile").read_text()
-    assert "COPY --from=build /app/dist-public /usr/share/nginx/public" in dockerfile
-    assert "/usr/share/nginx/public" not in FULL_CONF.read_text()
+    assert "dist-public" not in dockerfile and "public.conf" not in dockerfile
+    assert "npm run build:full" in dockerfile
+    compose = (REPO / "docker-compose.yml").read_text()
+    assert "8082" not in compose
+    assert "- 8081:80" in compose
 
 
 #: The stack's view-switching settings as the live test sets them (invented addresses).
-SITE_ENV = {
-    "SITE_PUBLIC_URL": "https://public.example.org",
-    "SITE_FULL_URL": "https://status.example.net",
-    "SITE_PROBE_URL": "https://probe.example.net",
-}
+SITE_ENV = {"SITE_PUBLIC_URL": "https://public.example.org"}
 
 
 def render(text: str, env: dict[str, str]) -> str:
@@ -78,10 +48,9 @@ def render(text: str, env: dict[str, str]) -> str:
 
 
 def test_site_settings_are_the_only_substitutions() -> None:
-    """Only the three view-switching settings are substituted; the compose file always defines them."""
-    names = {"SITE_PUBLIC_URL", "SITE_FULL_URL", "SITE_PROBE_URL"}
-    for conf in (CONF, FULL_CONF):
-        assert set(re.findall(r"\$\{([A-Z_][A-Z0-9_]*)\}", conf.read_text())) == names, conf.name
+    """Only the public page's address is substituted; the compose file always defines it."""
+    names = {"SITE_PUBLIC_URL"}
+    assert set(re.findall(r"\$\{([A-Z_][A-Z0-9_]*)\}", FULL_CONF.read_text())) == names
     compose = (REPO / "docker-compose.yml").read_text()
     for name in names:
         assert f"- {name}=${{{name}:-}}" in compose
@@ -94,6 +63,8 @@ def _free_port() -> int:
 
 
 class _Recorder(BaseHTTPRequestHandler):
+    """The stub backend: answers everything with a small JSON document and records the request."""
+
     seen: list[tuple[str, str]] = []
 
     def _answer(self) -> None:
@@ -112,7 +83,7 @@ class _Recorder(BaseHTTPRequestHandler):
 
 
 @pytest.fixture
-def public_port(tmp_path: Path):
+def full_port(tmp_path: Path):
     nginx = shutil.which("nginx") or (shutil.which("nginx", path="/usr/sbin:/usr/local/sbin"))
     if not nginx:
         pytest.skip("nginx is not installed")
@@ -120,16 +91,16 @@ def public_port(tmp_path: Path):
     _Recorder.seen = []
     threading.Thread(target=backend.serve_forever, daemon=True).start()
 
-    site = tmp_path / "public"
+    site = tmp_path / "html"
     (site / "assets").mkdir(parents=True)
-    (site / "index.html").write_text("<!doctype html><title>public</title>")
-    (site / "assets" / "public.js").write_text("console.log(1)")
+    (site / "index.html").write_text("<!doctype html><title>full</title>")
+    (site / "assets" / "app.js").write_text("console.log(1)")
     port = _free_port()
     server = (
-        render(CONF.read_text(), SITE_ENV)
-        .replace("listen 8082;", f"listen 127.0.0.1:{port};")
+        render(FULL_CONF.read_text(), SITE_ENV)
+        .replace("listen 80;", f"listen 127.0.0.1:{port};")
         .replace("http://api:8000", f"http://127.0.0.1:{backend.server_address[1]}")
-        .replace("root /usr/share/nginx/public;", f"root {site};")
+        .replace("root /usr/share/nginx/html;", f"root {site};")
     )
     for d in ("logs", "tmp"):
         (tmp_path / d).mkdir()
@@ -182,41 +153,18 @@ def _request(port: int, method: str, path: str, headers: dict[str, str] | None =
     return response.status, body, headers
 
 
-def test_live_public_port_serves_only_the_allow_list(public_port: int) -> None:
-    status, body, headers = _request(public_port, "GET", "/")
-    assert status == 200 and b"<title>public</title>" in body
-    assert "default-src 'self'" in headers["content-security-policy"]
-    assert headers["x-frame-options"] == "DENY"
+def test_live_full_port_settings_and_caching(full_port: int) -> None:
+    status, body, headers = _request(full_port, "GET", "/")
+    assert status == 200 and b"<title>full</title>" in body
     assert headers["cache-control"] == "no-cache"
-    status, _, headers = _request(public_port, "GET", "/assets/public.js")
+    status, _, headers = _request(full_port, "GET", "/assets/app.js")
     assert status == 200 and "immutable" in headers["cache-control"]
 
-    status, body, _ = _request(public_port, "GET", "/api/public")
-    assert status == 200 and json.loads(body)["services"] == []
-
-    status, body, headers = _request(public_port, "GET", "/site.json")
+    status, body, headers = _request(full_port, "GET", "/site.json")
     assert status == 200 and headers["cache-control"] == "no-cache"
-    assert json.loads(body) == {
-        "publicUrl": "https://public.example.org",
-        "fullUrl": "https://status.example.net",
-        "probeUrl": "https://probe.example.net",
-    }
-    assert "connect-src 'self' https://probe.example.net;" in headers["content-security-policy"]
+    assert json.loads(body) == {"publicUrl": "https://public.example.org"}
 
-    for method, path in FORBIDDEN:
-        assert _request(public_port, method, path)[0] == 404, (method, path)
-    for method in ("POST", "PUT", "DELETE"):
-        assert _request(public_port, method, "/api/public")[0] == 403, method
-
-    # The backend saw the public endpoint and nothing else.
-    assert set(_Recorder.seen) == {("GET", "/api/public")}
-
-
-def test_live_rate_limit_is_per_visitor(public_port: int) -> None:
-    """Behind Cloudflare each visitor (CF-Connecting-IP) has its own budget: one visitor
-    flooding the endpoint gets 429 while another still gets answers."""
-    flood = {"CF-Connecting-IP": "198.51.100.7"}
-    codes = [_request(public_port, "GET", "/api/public", flood)[0] for _ in range(40)]
-    assert codes.count(429) > 0 and codes[0] == 200
-    assert set(codes) <= {200, 429}
-    assert _request(public_port, "GET", "/api/public", {"CF-Connecting-IP": "203.0.113.9"})[0] == 200
+    status, body, _ = _request(full_port, "GET", "/api/public")
+    assert status == 200 and json.loads(body)["services"] == []
+    assert _request(full_port, "POST", "/api/public")[0] == 403
+    assert ("GET", "/api/public") in _Recorder.seen

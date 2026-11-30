@@ -6,17 +6,12 @@ services:
     depends_on:
       - api
     ports:
-      # The full page (internal network only).
+      # The full page (internal network only; never put into a tunnel).
       - 8081:80
-      # The public page and GET /api/public only (for the outer tunnel; see README, Public view).
-      - 8082:8082
     environment:
-      # Switching between the views (see README, Switching views): https addresses of the public
-      # page, of the full page and of the probe that answers only inside the home network.
-      # Unset ones are empty, which hides the switch.
+      # The public page's https address (README, Switching views): the "Public view" button and
+      # the automatic exit. Unset, it is empty and both are off.
       - SITE_PUBLIC_URL=${SITE_PUBLIC_URL:-}
-      - SITE_FULL_URL=${SITE_FULL_URL:-}
-      - SITE_PROBE_URL=${SITE_PROBE_URL:-}
 
   api:
     build: ./backend
@@ -64,6 +59,11 @@ services:
       - POWER_BATTERY_RESERVE_PCT
       - POWER_PERIOD_S
       - TILES_REQUIRE_NETWORK_FS
+      # The public page's live relay (README, Public page): the Cloudflare service's home
+      # endpoint (wss://.../home) and its key; off unless both are set.
+      - RELAY_URL
+      - RELAY_KEY
+      - RELAY_PERIOD_S
       # Home page tiles: one JSON file in this directory (fixed inside the container).
       - TILES_DIR=/data/tiles
     volumes:

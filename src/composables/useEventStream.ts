@@ -101,15 +101,24 @@ export function createEventStream(options: EventStreamOptions): EventStream {
 
   const listen = (es: EventSource, event: string) => es.addEventListener(event, dispatch(event))
 
-  function open() {
+  /** `renew`: replacing a healthy connection the backend retired; the state stays `open`. */
+  function open(renew = false) {
     if (!Source || source || closed) return
     const es = new Source(options.url)
     source = es
-    state.value = 'connecting'
+    if (!renew) state.value = 'connecting'
     touch()
     // The heartbeat: only a sign of life, nobody subscribes to it.
     es.addEventListener('ping', () => {
       if (source === es) touch()
+    })
+    // The backend ends every stream after two minutes and asks for a new one: reopened at once,
+    // unnoticed (the new connection re-sends each source's state, the data simply carries on).
+    es.addEventListener('reconnect', () => {
+      if (source !== es) return
+      es.close()
+      source = null
+      open(true)
     })
     es.onopen = () => {
       if (source !== es) return

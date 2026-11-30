@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PublicApp from './PublicApp.vue'
 import { countsLine, parsePublic, PUBLIC_URL } from './api'
 
@@ -19,19 +19,46 @@ const DOC = {
   updatedAt: '2026-01-02T10:15:00Z',
 }
 
-const SITE = {
-  publicUrl: 'https://public.example.org',
-  fullUrl: 'https://status.example.net',
-  probeUrl: 'https://probe.example.net',
+const SITE = { fullUrl: 'https://status.example.net/', probeUrl: 'https://probe.example.net/' }
+
+/** The page's WebSocket: the test opens it and sends the service's messages. */
+class FakeWebSocket {
+  static instances: FakeWebSocket[] = []
+  onopen: (() => void) | null = null
+  onmessage: ((event: { data: string }) => void) | null = null
+  onclose: (() => void) | null = null
+  onerror: (() => void) | null = null
+  closed = false
+  sent: unknown[] = []
+  constructor(readonly url: string) {
+    FakeWebSocket.instances.push(this)
+  }
+  open() {
+    this.onopen?.()
+  }
+  receive(message: unknown) {
+    this.onmessage?.({ data: JSON.stringify(message) })
+  }
+  close() {
+    this.closed = true
+  }
+  drop() {
+    this.onclose?.()
+  }
+  send(data: unknown) {
+    this.sent.push(data)
+  }
+  static latest() {
+    return FakeWebSocket.instances.at(-1)!
+  }
 }
 
-/** The public endpoint answers `body`; the site settings and the probe answer as given. */
-function stubFetch(body: unknown, ok = true, options: { site?: unknown; probe?: 'up' | 'down' | 'hang' } = {}) {
+/** GET /api/public answers `body`; the probe answers as given. */
+function stubFetch(body: unknown, ok = true, options: { probe?: 'up' | 'down' | 'hang' } = {}) {
   const calls: string[] = []
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     calls.push(url)
-    if (url === '/site.json') return { ok: true, status: 200, json: async () => options.site ?? {} }
     if (url.startsWith('https://probe.')) {
       if (options.probe === 'up') return { ok: true, status: 204, json: async () => null }
       if (options.probe === 'hang')
@@ -43,12 +70,35 @@ function stubFetch(body: unknown, ok = true, options: { site?: unknown; probe?: 
     return { ok, status: ok ? 200 : 503, json: async () => body }
   })
   vi.stubGlobal('fetch', fetchMock)
-  return Object.assign(fetchMock, { calls, publicCalls: () => calls.filter((u) => u === PUBLIC_URL) })
+  return Object.assign(fetchMock, { calls })
 }
+
+function setSite(site: { fullUrl: string | null; probeUrl: string | null } | undefined) {
+  ;(globalThis as Record<string, unknown>).__PUBLIC_SITE__ = site
+}
+
+beforeEach(() => {
+  FakeWebSocket.instances = []
+  vi.stubGlobal('WebSocket', FakeWebSocket)
+  setSite(undefined)
+})
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.useRealTimers()
+  delete (globalThis as Record<string, unknown>).__PUBLIC_SITE__
 })
+
+/** Mounts the page with its feed open and the service's greeting received. */
+async function mountLive(doc: unknown = DOC, sentAt = '2026-01-02T10:15:00Z') {
+  const wrapper = mount(PublicApp)
+  const ws = FakeWebSocket.latest()
+  ws.open()
+  ws.receive({ type: 'home', online: true, since: null })
+  ws.receive({ type: 'doc', sentAt, doc })
+  await flushPromises()
+  return { wrapper, ws }
+}
 
 describe('parsePublic', () => {
   it('keeps only the allowed fields', () => {
@@ -78,9 +128,9 @@ describe('parsePublic', () => {
 
 describe('PublicApp full-version button', () => {
   it('appears only when the home-network probe answers', async () => {
-    const fetchMock = stubFetch(DOC, true, { site: SITE, probe: 'up' })
-    const wrapper = mount(PublicApp)
-    await flushPromises()
+    setSite(SITE)
+    const fetchMock = stubFetch(DOC, true, { probe: 'up' })
+    const { wrapper } = await mountLive()
     const link = wrapper.find('a.full-view')
     expect(link.exists()).toBe(true)
     expect(link.text()).toBe('Повна версія')
@@ -90,9 +140,9 @@ describe('PublicApp full-version button', () => {
   })
 
   it('is absent from the markup when the probe fails', async () => {
-    stubFetch(DOC, true, { site: SITE, probe: 'down' })
-    const wrapper = mount(PublicApp)
-    await flushPromises()
+    setSite(SITE)
+    stubFetch(DOC, true, { probe: 'down' })
+    const { wrapper } = await mountLive()
     expect(wrapper.find('a').exists()).toBe(false)
     expect(wrapper.html()).not.toContain('status.example.net')
     wrapper.unmount()
@@ -100,19 +150,18 @@ describe('PublicApp full-version button', () => {
 
   it('is absent when the probe does not answer within 1.5 s', async () => {
     vi.useFakeTimers()
-    stubFetch(DOC, true, { site: SITE, probe: 'hang' })
-    const wrapper = mount(PublicApp)
+    setSite(SITE)
+    stubFetch(DOC, true, { probe: 'hang' })
+    const { wrapper } = await mountLive()
     await vi.advanceTimersByTimeAsync(1_500)
     await flushPromises()
     expect(wrapper.find('a').exists()).toBe(false)
     wrapper.unmount()
-    vi.useRealTimers()
   })
 
   it('is absent without settings, and does not probe', async () => {
-    const fetchMock = stubFetch(DOC, true, { site: { fullUrl: 'http://status.example.net', probeUrl: SITE.probeUrl } })
-    const wrapper = mount(PublicApp)
-    await flushPromises()
+    const fetchMock = stubFetch(DOC, true, { probe: 'up' })
+    const { wrapper } = await mountLive()
     expect(wrapper.find('a').exists()).toBe(false)
     expect(fetchMock.calls.some((u) => u.startsWith('https://probe.'))).toBe(false)
     wrapper.unmount()
@@ -120,11 +169,11 @@ describe('PublicApp full-version button', () => {
 })
 
 describe('PublicApp', () => {
-  it('reads only the public endpoint and shows the tiles without links or addresses', async () => {
-    const fetchMock = stubFetch({ ...DOC, tiles: DOC.tiles.map((t) => ({ ...t, url: `https://${t.id}.example.org` })) })
-    const wrapper = mount(PublicApp)
-    await flushPromises()
-    expect(fetchMock.calls.filter((u) => u !== '/site.json')).toEqual([PUBLIC_URL])
+  it('shows the live document: tiles without links or addresses, and makes no request', async () => {
+    const fetchMock = stubFetch(DOC)
+    const { wrapper, ws } = await mountLive({ ...DOC, tiles: DOC.tiles.map((t) => ({ ...t, url: `https://${t.id}.example.org` })) })
+    expect(ws.url).toMatch(/^ws:\/\/[^/]+\/live$/)
+    expect(fetchMock.calls).toEqual([])
     const tiles = wrapper.findAll('.tile')
     expect(tiles).toHaveLength(4)
     expect(wrapper.find('a').exists()).toBe(false)
@@ -133,24 +182,67 @@ describe('PublicApp', () => {
     const recipes = tiles.find((t) => t.attributes('aria-label')?.startsWith('recipes'))!
     expect(recipes.attributes('aria-label')).toBe('recipes: недоступна')
     expect(recipes.find('.tile-body').classes()).toContain('is-down')
-    expect(recipes.text()).toContain('недоступна')
     expect(wrapper.text()).toContain('4 machines · 7 guests · 19 containers')
     expect(wrapper.find('button').exists()).toBe(false)
     expect(wrapper.find('nav').exists()).toBe(false)
+    expect(wrapper.find('.home-lost').exists()).toBe(false)
+    expect(ws.sent).toEqual([])
+    wrapper.unmount()
+    expect(ws.closed).toBe(true)
+  })
+
+  it('updates in place when home sends a new document', async () => {
+    stubFetch(DOC)
+    const { wrapper, ws } = await mountLive()
+    ws.receive({ type: 'doc', sentAt: '2026-01-02T10:15:01Z', doc: { ...DOC, tiles: [tile('grafana', 0, 0)] } })
+    await flushPromises()
+    expect(wrapper.findAll('.tile')).toHaveLength(1)
     wrapper.unmount()
   })
 
-  it('says so when there are no tiles', async () => {
-    stubFetch({ ...DOC, tiles: [] })
-    const wrapper = mount(PublicApp)
+  it('says that home is not connected, with the time, and keeps the last data', async () => {
+    stubFetch(DOC)
+    const { wrapper, ws } = await mountLive()
+    const since = new Date(2026, 0, 2, 10, 20)
+    ws.receive({ type: 'home', online: false, since: since.toISOString() })
     await flushPromises()
+    expect(wrapper.find('.home-lost').text()).toContain("Дім не на зв'язку з 02.01 10:20")
+    expect(wrapper.findAll('.tile')).toHaveLength(4)
+    ws.receive({ type: 'home', online: true, since: null })
+    await flushPromises()
+    expect(wrapper.find('.home-lost').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('counts home as not connected after 30 s without a message', async () => {
+    vi.useFakeTimers()
+    stubFetch(DOC)
+    const { wrapper, ws } = await mountLive()
+    await vi.advanceTimersByTimeAsync(20_000)
+    ws.receive({ type: 'alive', sentAt: new Date().toISOString() })
+    await vi.advanceTimersByTimeAsync(25_000)
+    expect(wrapper.find('.home-lost').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(wrapper.find('.home-lost').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('reads GET /api/public once when the feed does not open', async () => {
+    vi.useFakeTimers()
+    const fetchMock = stubFetch({ ...DOC, tiles: [] })
+    const wrapper = mount(PublicApp)
+    await vi.advanceTimersByTimeAsync(3_000)
+    await flushPromises()
+    expect(fetchMock.calls).toEqual([PUBLIC_URL])
     expect(wrapper.text()).toContain('Плиток немає.')
     wrapper.unmount()
   })
 
   it('says so when the data cannot be read', async () => {
+    vi.useFakeTimers()
     stubFetch({}, false)
     const wrapper = mount(PublicApp)
+    await vi.advanceTimersByTimeAsync(3_000)
     await flushPromises()
     expect(wrapper.text()).toContain('Дані тимчасово недоступні.')
     wrapper.unmount()

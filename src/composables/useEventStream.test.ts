@@ -140,6 +140,21 @@ describe('createEventStream liveness', () => {
     expect(s.disconnectedAt.value).toBeInstanceOf(Date)
   })
 
+  it('reopens at once, unnoticed, when the backend retires the stream', () => {
+    const s = stream({ livenessMs: 5_000 })
+    const received: unknown[] = []
+    s.on('arp', (data) => received.push(data))
+    latest().open()
+    latest().emit('reconnect', {})
+    expect(FakeEventSource.instances).toHaveLength(2)
+    expect(FakeEventSource.instances[0]!.closed).toBe(true)
+    expect(s.state.value).toBe('open')
+    expect(s.disconnectedAt.value).toBeNull()
+    latest().open()
+    latest().emit('arp', { type: 'remove', id: '*1' })
+    expect(received).toEqual([{ type: 'remove', id: '*1' }])
+  })
+
   it('stops listening when closed', () => {
     const win = fakeWindow()
     const s = stream({ livenessMs: 5_000, win })
