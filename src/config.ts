@@ -27,18 +27,3 @@ export const SITE_URL = '/site.json'
 export const REACH_TIMEOUT_MS = 3_000
 /** While the stream stays lost, the full page checks again this often. */
 export const REACH_RETRY_MS = 10_000
-
-
-/**
- * Shared reverse-proxied Proxmox Web UI. Server headers of Proxmox VE nodes link here,
- * with a per-node hash anchor so the right node is preselected in the resource tree.
- */
-export const PROXMOX_WEB_URL = 'https://prox.lab.vn.ua'
-
-/**
- * Primary (domain) URL for non-Proxmox servers, keyed by NetBox device name.
- * Servers missing here fall back to their raw service URL (ip:port).
- */
-export const HOST_DOMAIN_URLS: Readonly<Record<string, string>> = {
-  nas: 'https://truenas.lab.vn.ua',
-}

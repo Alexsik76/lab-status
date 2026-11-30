@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useServerOrder } from './useServerOrder'
 import type { Machine } from '../domain/model'
+import { STORAGE_KEYS } from '../storage'
 
 function mockMachine(id: string, name: string): Machine {
   return {
@@ -43,12 +44,12 @@ describe('useServerOrder', () => {
     orderedMachines.value = updated
     expect(orderedMachines.value.map((m) => m.name)).toEqual(['server-b', 'server-c', 'server-a'])
 
-    const stored = JSON.parse(localStorage.getItem('homelab_server_order') || '[]')
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEYS.serverOrder) || '[]')
     expect(stored).toEqual(['2', '3', '1'])
   })
 
   it('restores order from localStorage and appends new machines at the end', () => {
-    localStorage.setItem('homelab_server_order', JSON.stringify(['3', '1']))
+    localStorage.setItem(STORAGE_KEYS.serverOrder, JSON.stringify(['3', '1']))
     const list = [
       mockMachine('1', 'server-a'),
       mockMachine('2', 'server-b'),

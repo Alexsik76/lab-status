@@ -4,11 +4,12 @@ import { parseInventoryResponse } from '../api/netbox'
 import { requestRefresh } from '../api/refresh'
 import type { Inventory } from '../domain/model'
 import type { RawInventory } from '../types/netbox'
+import { STORAGE_KEYS } from '../storage'
 import { dateLocale, t } from '../i18n'
 import type { EventStream } from './useEventStream'
 import { usePolledSource } from './usePolledSource'
 
-export const INVENTORY_STORAGE_KEY = 'lab-status:inventory'
+export const INVENTORY_STORAGE_KEY = STORAGE_KEYS.inventory
 export const INVENTORY_SCHEMA_VERSION = 1
 
 export interface StoredInventory {

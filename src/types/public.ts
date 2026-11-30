@@ -1,5 +1,6 @@
 import type { DatacenterSummary } from '../presentation/panels'
 import type { PowerData, WanData } from './panels'
+import type { TrueNasPool } from './truenas'
 
 /** `GET /api/public`: the public view's data (backend/app/public/document.py). */
 export interface PublicTileStatus {
@@ -28,15 +29,7 @@ export interface PublicCounts {
   containers: number | null
 }
 
-export interface PublicPool {
-  name: string
-  status: string | null
-  healthy: boolean | null
-  size: number | null
-  allocated: number | null
-  disks: number | null
-  scrubAt: string | null
-}
+export type PublicPool = Required<TrueNasPool>
 
 /** The information panels (backend/app/public/panels.py); a panel is null when its source has no data. */
 export interface PublicPanels {

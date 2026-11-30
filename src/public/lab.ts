@@ -1,3 +1,5 @@
+import { gridCell, httpUrl, obj, safeIcon } from '../api/validate'
+import { readStored, STORAGE_KEYS, writeStored } from '../storage'
 import type { PublicTile } from '../types/public'
 
 /**
@@ -23,7 +25,7 @@ export interface LabTile {
 export type LabCard = PublicTile & { url: string }
 
 /** This browser once opened the lab view (the fallback check on load may run). */
-export const LAB_SEEN_KEY = 'lab-status.lab'
+export const LAB_SEEN_KEY = STORAGE_KEYS.labSeen
 /** How long the page waits for the tile list. */
 export const LAB_TIMEOUT_MS = 4_000
 
@@ -31,33 +33,21 @@ export function tilesUrl(fullUrl: string): string {
   return new URL('api/tiles', fullUrl.endsWith('/') ? fullUrl : `${fullUrl}/`).href
 }
 
-function httpUrl(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  try {
-    const url = new URL(value)
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null
-  } catch {
-    return null
-  }
-}
-
-const cell = (value: unknown) => (Number.isInteger(value) && (value as number) >= 0 && (value as number) < 1000 ? (value as number) : null)
+const cell = (value: unknown) => gridCell(value, 1000)
 
 /** The tile list of `GET /api/tiles`, validated; anything malformed is dropped. */
 export function parseLabTiles(body: unknown): LabTile[] {
-  const raw = body && typeof body === 'object' ? (body as { tiles?: unknown }).tiles : null
+  const raw = obj(body)?.tiles
   if (!Array.isArray(raw)) throw new Error('no tile list')
   const out: LabTile[] = []
   for (const item of raw) {
-    if (!item || typeof item !== 'object') continue
-    const t = item as Record<string, unknown>
+    const t = obj(item)
+    if (!t) continue
     const url = httpUrl(t.url)
     const col = cell(t.col)
     const row = cell(t.row)
     if (typeof t.id !== 'string' || !t.id || typeof t.name !== 'string' || !t.name || !url || col === null || row === null) continue
-    const icon =
-      typeof t.icon === 'string' && (t.icon.startsWith('data:image/') || /^[a-z0-9-]{1,40}$/.test(t.icon)) ? t.icon : null
-    out.push({ id: t.id, name: t.name, url, icon, col, row, check: t.check === true })
+    out.push({ id: t.id, name: t.name, url, icon: safeIcon(t.icon), col, row, check: t.check === true })
   }
   return out
 }
@@ -88,17 +78,9 @@ export function labCards(lab: readonly LabTile[], publicTiles: readonly PublicTi
 }
 
 export function labSeen(): boolean {
-  try {
-    return globalThis.localStorage?.getItem(LAB_SEEN_KEY) === '1'
-  } catch {
-    return false
-  }
+  return readStored(LAB_SEEN_KEY) === '1'
 }
 
 export function rememberLab(): void {
-  try {
-    globalThis.localStorage?.setItem(LAB_SEEN_KEY, '1')
-  } catch {
-    // Storage blocked: the fallback check simply does not run next time.
-  }
+  writeStored(LAB_SEEN_KEY, '1')
 }

@@ -129,12 +129,13 @@ server {
         proxy_pass http://api:8000/api/public;
     }
 
-    # The public page's address, from the stack's settings (README, Switching views); the
-    # container's start substitutes it (empty when unset: no button, no automatic exit). The
-    # full page also fetches it to tell whether its own origin still answers.
+    # The public page's address and the server header links, from the stack's settings (README,
+    # Configuration); the container's start substitutes them (empty when unset:
+    # no button, no automatic exit, headers link to the raw service address). The full page
+    # also fetches it to tell whether its own origin still answers.
     location = /site.json {
         default_type application/json;
-        return 200 '{"publicUrl":"${SITE_PUBLIC_URL}"}';
+        return 200 '{"publicUrl":"${SITE_PUBLIC_URL}","proxmoxUrl":"${SITE_PROXMOX_URL}","hostUrls":"${SITE_HOST_URLS}"}';
     }
 
     location / {

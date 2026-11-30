@@ -27,7 +27,7 @@ export function usePolledSource<T>(name: string, read: SourceReader<T>, options:
   const stream = options.stream ?? useEventStream()
   const data = shallowRef<T | null>(options.initial ?? null)
   const status = shallowRef<SourceStatus | null>(null)
-  const readError = shallowRef<string | null>(null)
+  const readError = shallowRef<{ error: unknown } | null>(null)
 
   onScopeDispose(
     stream.on<PolledEvent<unknown>>(name, (event) => {
@@ -41,13 +41,13 @@ export function usePolledSource<T>(name: string, read: SourceReader<T>, options:
         data.value = value
         readError.value = null
       } catch (err) {
-        readError.value = errorMessage(err)
+        readError.value = { error: err }
       }
     }),
   )
 
   const message = computed(() => {
-    if (readError.value) return readError.value
+    if (readError.value) return errorMessage(readError.value.error)
     if (status.value?.state === 'error') return status.value.error ?? options.failure?.() ?? t().sources.failed
     if (stream.state.value === 'error' && !(options.keepDataOffline && data.value)) return t().sources.streamDown
     return null

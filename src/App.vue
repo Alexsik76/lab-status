@@ -23,7 +23,7 @@ import { useWifi } from './composables/useWifi'
 import { useZigbee } from './composables/useZigbee'
 import { countViews, type ArpPresenceIndex } from './domain/arp'
 import type { Machine } from './domain/model'
-import { statusPhaseKey, topologyDevicesKey } from './injection'
+import { hostLinksKey, statusPhaseKey, topologyDevicesKey } from './injection'
 import { fetchSite, NO_SITE, type SiteLinks } from './site'
 import { t } from './i18n'
 
@@ -91,6 +91,10 @@ const site = shallowRef<SiteLinks>(NO_SITE)
 onMounted(async () => {
   site.value = await fetchSite()
 })
+provide(
+  hostLinksKey,
+  computed(() => ({ proxmoxWebUrl: site.value.proxmoxUrl, domainUrls: site.value.hostUrls })),
+)
 const { reach, linksOff } = useReachability({ disconnectedAt: useEventStream().disconnectedAt, site })
 const reachText = computed(() =>
   reach.value === 'checking'

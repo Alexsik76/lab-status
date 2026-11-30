@@ -1,21 +1,23 @@
+import type { Messages } from '../i18n'
 import type { StatusEntry } from '../types/status'
 import { ApiError } from './errors'
+import { obj } from './validate'
 
 export function parseListResponse<T>(
   body: unknown,
   isItem: (v: unknown) => v is T,
-  serviceName: string,
+  unexpected: (messages: Messages) => string,
 ): T[] {
   if (!Array.isArray(body) || !body.every(isItem)) {
-    throw new ApiError('invalid', `${serviceName} returned an unexpected response.`)
+    throw new ApiError('invalid', unexpected)
   }
   return body
 }
 
 const isStatusEntry = (value: unknown): value is StatusEntry => {
-  if (typeof value !== 'object' || value === null) return false
-  const v = value as Record<string, unknown>
+  const v = obj(value)
   return (
+    !!v &&
     typeof v.name === 'string' &&
     typeof v.up === 'boolean' &&
     (v.service_id === null || typeof v.service_id === 'number')
@@ -24,5 +26,5 @@ const isStatusEntry = (value: unknown): value is StatusEntry => {
 
 /** Validates a `services` event payload; a malformed one is a failure, not "no statuses". */
 export function parseStatusResponse(body: unknown): StatusEntry[] {
-  return parseListResponse(body, isStatusEntry, 'The service check source')
+  return parseListResponse(body, isStatusEntry, (m) => m.sources.servicesUnexpected)
 }

@@ -69,7 +69,7 @@ describe('usePolledSource', () => {
 
   it('reports a payload the reader rejects until the next good one', () => {
     const source = mount((data) => {
-      if (!isSample(data)) throw new ApiError('invalid', 'Unexpected sample.')
+      if (!isSample(data)) throw new ApiError('invalid', () => 'Unexpected sample.')
       return data
     })
     const es = FakeEventSource.latest()

@@ -14,10 +14,11 @@ const isInventory = (data: Partial<RawInventory>): data is RawInventory =>
  */
 export function parseInventoryResponse(body: GraphQLResponse<Partial<RawInventory>>): Inventory {
   if (body.errors?.length) {
-    throw new ApiError('invalid', `NetBox rejected the query: ${body.errors.map((e) => e.message).join('; ')}`)
+    const details = body.errors.map((e) => e.message).join('; ')
+    throw new ApiError('invalid', (m) => m.sources.netboxRejected(details))
   }
   if (!body.data || !isInventory(body.data)) {
-    throw new ApiError('invalid', 'NetBox returned an unexpected response (inventory data is missing).')
+    throw new ApiError('invalid', (m) => m.sources.netboxUnexpected)
   }
   return normalizeInventory(body.data)
 }
