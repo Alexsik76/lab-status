@@ -159,6 +159,66 @@ describe('PublicApp full-version button', () => {
     wrapper.unmount()
   })
 
+  it('hides within 30 s once the home network is gone, without a reload', async () => {
+    vi.useFakeTimers()
+    setSite(SITE)
+    const probe: { probe: 'up' | 'down' } = { probe: 'up' }
+    stubFetch(DOC, true, probe)
+    const { wrapper } = await mountLive()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(wrapper.find('a.full-view').exists()).toBe(true)
+    probe.probe = 'down'
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(wrapper.find('a.full-view').exists()).toBe(false)
+    probe.probe = 'up'
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(wrapper.find('a.full-view').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('hides at once when the browser goes offline', async () => {
+    setSite(SITE)
+    stubFetch(DOC, true, { probe: 'up' })
+    const { wrapper } = await mountLive()
+    expect(wrapper.find('a.full-view').exists()).toBe(true)
+    window.dispatchEvent(new Event('offline'))
+    await flushPromises()
+    expect(wrapper.find('a.full-view').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('checks again when the live feed reconnects after a drop', async () => {
+    vi.useFakeTimers()
+    setSite(SITE)
+    const probe: { probe: 'up' | 'down' } = { probe: 'up' }
+    const fetchMock = stubFetch(DOC, true, probe)
+    const { wrapper, ws } = await mountLive()
+    await vi.advanceTimersByTimeAsync(0)
+    const before = fetchMock.calls.length
+    probe.probe = 'down'
+    ws.drop()
+    await vi.advanceTimersByTimeAsync(1_000) // the feed's first retry
+    FakeWebSocket.latest().open()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetchMock.calls.length).toBe(before + 1)
+    expect(wrapper.find('a.full-view').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('checks once more on a click and stays when home is gone', async () => {
+    setSite(SITE)
+    const probe: { probe: 'up' | 'down' } = { probe: 'up' }
+    stubFetch(DOC, true, probe)
+    const { wrapper } = await mountLive()
+    probe.probe = 'down'
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+    wrapper.find('a.full-view').element.dispatchEvent(click)
+    expect(click.defaultPrevented).toBe(true)
+    await flushPromises()
+    expect(wrapper.find('a.full-view').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('is absent without settings, and does not probe', async () => {
     const fetchMock = stubFetch(DOC, true, { probe: 'up' })
     const { wrapper } = await mountLive()

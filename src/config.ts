@@ -25,6 +25,8 @@ export const STREAM_LIVENESS_MS = 5_000
 export const SITE_URL = '/site.json'
 /** How long the public page waits for the home-network probe. */
 export const PROBE_TIMEOUT_MS = 1_500
+/** While the public page is visible, the probe repeats this often (the button hides within it). */
+export const PROBE_PERIOD_MS = 30_000
 /** How long the full page waits for its own origin and for the public entrance when the stream is lost. */
 export const REACH_TIMEOUT_MS = 3_000
 /** While the stream stays lost, the full page checks again this often. */

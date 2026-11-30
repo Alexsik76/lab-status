@@ -697,7 +697,7 @@ invalid one turns off what needs it:
 | `SITE_PROBE_URL` | Cloudflare build variable of the public page | an address that answers only inside the home network; the page's content security policy allows connections to it and to the site itself only |
 
 - **Public page → full page.** On load, when the tab is shown again and on `online`, the page
-  requests `SITE_PROBE_URL` (no cookies, no referrer, 1.5 s timeout). Only when it answers
+  requests `SITE_PROBE_URL` (no cookies, no referrer, 1.5 s timeout), also every 30 s while the tab is visible, on a network change and when the live feed reconnects; `offline` hides the button at once, and a click checks once more before leaving. Only when it answers
   does a "Повна версія" button appear, linking to `SITE_FULL_URL`; otherwise the button is not
   in the markup at all. The page never redirects by itself.
 - **Full page → public page.** The header has a "Public view" button (`SITE_PUBLIC_URL`).
