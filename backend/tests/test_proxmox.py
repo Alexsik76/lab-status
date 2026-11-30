@@ -4,7 +4,7 @@ from pathlib import Path
 
 import httpx
 
-from app.config import Settings
+from app.config import Proxmox
 from app.hub import StreamHub
 from app.proxmox import (
     ProxmoxClient,
@@ -17,7 +17,7 @@ FIXTURES = Path(__file__).resolve().parents[2] / "src" / "__fixtures__"
 RESOURCES = json.loads((FIXTURES / "proxmoxResources.json").read_text())["data"]
 RRD = json.loads((FIXTURES / "proxmoxRrd.json").read_text())["data"]
 NODES = [r["node"] for r in RESOURCES if r["type"] == "node"]
-SETTINGS = Settings(proxmox_url="https://pve.example:8006", proxmox_token="claude@pve!dash=secret")
+SETTINGS = Proxmox(url="https://pve.example:8006", token="claude@pve!dash=secret")
 
 
 class Upstream:
@@ -43,8 +43,8 @@ class Upstream:
 
 
 def test_sources_are_absent_when_proxmox_is_not_configured() -> None:
-    assert proxmox_sources(Settings(), httpx.AsyncClient()) == []
-    assert proxmox_sources(Settings(proxmox_url="https://pve.example:8006"), httpx.AsyncClient()) == []
+    assert proxmox_sources(Proxmox(), httpx.AsyncClient()) == []
+    assert proxmox_sources(Proxmox(url="https://pve.example:8006"), httpx.AsyncClient()) == []
     assert [s.name for s in proxmox_sources(SETTINGS, httpx.AsyncClient())] == ["proxmox", "metrics"]
 
 

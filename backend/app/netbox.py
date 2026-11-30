@@ -6,15 +6,15 @@ from typing import Any
 
 import httpx
 
-from .config import Settings
+from .config import NetBox
 
 Json = dict[str, Any]
 
 
 class NetBoxClient:
-    def __init__(self, settings: Settings, client: httpx.AsyncClient) -> None:
-        self._base = settings.netbox_url
-        self._headers = {"Authorization": f"Token {settings.netbox_token}", "Accept": "application/json"}
+    def __init__(self, settings: NetBox, client: httpx.AsyncClient) -> None:
+        self._base = settings.url
+        self._headers = {"Authorization": f"Token {settings.token}", "Accept": "application/json"}
         self._client = client
 
     async def list(self, path: str) -> list[Json]:

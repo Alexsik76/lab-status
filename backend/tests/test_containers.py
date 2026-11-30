@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 
-from app.config import Settings
+from app.config import Portainer
 from app.containers import (
     ACTIONS,
     ContainersSource,
@@ -13,7 +13,7 @@ from app.containers import (
 )
 from app.hub import StreamHub
 
-SETTINGS = Settings(portainer_url="https://portainer.example:9443", portainer_token="ptr_readonly")
+SETTINGS = Portainer(url="https://portainer.example:9443", token="ptr_readonly")
 CLOSE = object()  # pushed on an event queue: the stream ends
 
 
@@ -362,8 +362,8 @@ async def test_no_portainer_request_after_the_last_page_left_and_the_grace_perio
 
 
 def test_source_absent_when_portainer_is_not_configured() -> None:
-    assert containers_sources(Settings(), httpx.AsyncClient()) == []
-    assert containers_sources(Settings(portainer_url="https://p:9443"), httpx.AsyncClient()) == []
+    assert containers_sources(Portainer(), httpx.AsyncClient()) == []
+    assert containers_sources(Portainer(url="https://p:9443"), httpx.AsyncClient()) == []
     assert [s.name for s in containers_sources(SETTINGS, httpx.AsyncClient())] == ["containers"]
 
 

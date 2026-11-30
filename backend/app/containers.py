@@ -32,7 +32,7 @@ from typing import Any
 
 import httpx
 
-from .config import Settings
+from .config import Portainer
 from .hub import Event, Source
 from .polling import CONNECTING, ERROR, IDLE, LIVE, iso, utc_now
 
@@ -73,9 +73,9 @@ def describe(exc: BaseException) -> str:
 
 
 class PortainerClient:
-    def __init__(self, settings: Settings, client: httpx.AsyncClient) -> None:
-        self._base = settings.portainer_url
-        self._headers = {"X-API-Key": settings.portainer_token, "Accept": "application/json"}
+    def __init__(self, settings: Portainer, client: httpx.AsyncClient) -> None:
+        self._base = settings.url
+        self._headers = {"X-API-Key": settings.token, "Accept": "application/json"}
         self._client = client
 
     async def _get(self, path: str, params: dict[str, str] | None = None) -> Any:
@@ -410,8 +410,8 @@ class ContainersSource(Source):
         self.publish(self._status_event())
 
 
-def containers_sources(settings: Settings, client: httpx.AsyncClient) -> list[Source]:
+def containers_sources(settings: Portainer, client: httpx.AsyncClient) -> list[Source]:
     """The source, or none when Portainer is not configured."""
-    if not settings.portainer_enabled:
+    if not settings.enabled:
         return []
-    return [ContainersSource(PortainerClient(settings, client), settings.containers_period_s)]
+    return [ContainersSource(PortainerClient(settings, client), settings.period_s)]
