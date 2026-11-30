@@ -17,8 +17,9 @@ from .containers import ContainersSource, containers_sources
 from .hub import Message, StreamHub
 from .inventory import InventorySource, InventoryUnavailable
 from .netbox import NetBoxClient
-from .polling import PollingSource
+from .polling import PollingSource, iso
 from .proxmox import proxmox_sources
+from .public import build_public
 from .routeros import RouterOsConnection
 from .services import ServicesSource
 from .truenas import TrueNasSource
@@ -66,6 +67,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     for source in containers:
         source.on_change.append(services.on_container)
     app.state.services = services
+    app.state.inventory = inventory
     tile_store = TileStore(settings.tiles_dir or None, settings.tiles_require_network_fs)
     tile_store.load()
     app.state.tiles = tile_store
@@ -109,6 +111,24 @@ async def service_status() -> list[dict[str, object]]:
         return await app.state.services.latest()
     except InventoryUnavailable as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/public")
+async def public() -> JSONResponse:
+    """The public view's data, built from an allow-list (see app/public.py). The only backend
+    route the public port exposes. Upstream reads happen at most once per source period
+    (cached otherwise), so visitors cannot multiply NetBox reads or checks."""
+    inventory: InventorySource = app.state.inventory
+    services: ServicesSource = app.state.services
+    await inventory.ensure_fresh()
+    try:
+        checks = await services.latest()
+    except InventoryUnavailable:
+        checks = []
+    if inventory.parts.inventory is None and inventory.parts.services is None:
+        raise HTTPException(status_code=503, detail="unavailable")
+    document = build_public(inventory.parts.inventory, inventory.parts.services, checks, iso(services.updated_at))
+    return JSONResponse(document, headers={"Cache-Control": "public, max-age=30"})
 
 
 @app.post("/api/refresh", status_code=202)

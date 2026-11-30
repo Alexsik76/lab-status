@@ -6,7 +6,10 @@ services:
     depends_on:
       - api
     ports:
+      # The full page (internal network only).
       - 8081:80
+      # The public page and GET /api/public only (for the outer tunnel; see README, Public view).
+      - 8082:8082
 
   api:
     build: ./backend
