@@ -4,8 +4,8 @@ import ViewSwitch from './ViewSwitch.vue'
 
 function setup(current: 'public' | 'lab') {
   const wrapper = mount(ViewSwitch, { props: { current, href: 'https://other.example.org/' } })
-  // jsdom has no layout: a 148 px track, so the thumb travels 72 px.
-  wrapper.element.getBoundingClientRect = () => ({ width: 148 }) as DOMRect
+  // jsdom has no layout: a 160 px track, so the thumb travels 78 px.
+  wrapper.element.getBoundingClientRect = () => ({ width: 160 }) as DOMRect
   return wrapper
 }
 

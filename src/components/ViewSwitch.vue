@@ -97,7 +97,7 @@ function key(event: KeyboardEvent): void {
   gap: 2px;
   align-self: center;
   box-sizing: border-box;
-  width: 148px;
+  width: 160px;
   height: 24px;
   padding: 2px;
   border: 1px solid var(--color-border-guest);
