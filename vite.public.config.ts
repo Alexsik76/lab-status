@@ -20,10 +20,11 @@ function httpsUrl(value: string | undefined): string {
 
 /**
  * Response headers of the static files (Workers static assets read `_headers`): the content
- * security policy allows connections to this site itself (its live feed) only.
+ * security policy allows connections to this site itself (its live feed) and, for the lab
+ * view, to the full page's origin (its tile list).
  */
-function headersFile(): Plugin {
-  const connect = "'self'"
+function headersFile(fullUrl: string): Plugin {
+  const connect = ["'self'", fullUrl ? new URL(fullUrl).origin : ''].filter(Boolean).join(' ')
   const csp = [
     "default-src 'self'",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
@@ -67,7 +68,7 @@ export default defineConfig(({ mode }) => {
   return {
     root: here('./src/public'),
     publicDir: here('./public'),
-    plugins: [vue(), headersFile()],
+    plugins: [vue(), headersFile(fullUrl)],
     define: {
       __PUBLIC_SITE__: JSON.stringify({ fullUrl: fullUrl || null }),
     },

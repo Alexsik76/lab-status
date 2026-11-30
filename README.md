@@ -716,22 +716,38 @@ middle with a mouse, pen or finger (let go before the middle, it springs back). 
 address is used only when the switch is moved; it is not in the markup. Its place in the header is kept
 while it is not shown, so the counts after it do not move.
 
-- **Public page → full page.** The switch is there only while the Cloudflare service says
-  this browser is at home (moving it opens `SITE_FULL_URL`); otherwise it is not in the markup
-  at all. The service compares the visitor's public address (`CF-Connecting-IP`) with the
-  address home's own relay connection comes from: the same IPv4 address, or the same IPv6
-  /64 prefix (`cloudflare/src/network.ts`). It tells each visitor `{"type": "here", "home"}`
-  on its live feed, on connect and whenever home reconnects from another address. Only keyed
-  hashes of the networks are kept; no address is sent to a visitor or logged. The browser
-  sends no request to the home network, so nothing fails and nothing is written to the
-  console away from home. The switch hides when the feed closes and on `offline`. The page
-  never redirects by itself.
+- **Public page: the lab view, in place.** On the public page the switch does not leave: in
+  "lab" the page reads the full tile list with addresses from the full page's backend
+  (`GET SITE_FULL_URL/api/tiles`, `src/public/lab.ts`; no cookies, no referrer, 4 s timeout)
+  and shows every tile, the non-public ones too, as a link (new tab), with links to Hosts,
+  Topology, ARP and tile editing on the full page after the counts. Tiles show reachability
+  only: the public tiles' status from the live document, none for the others (no live
+  widgets). Back to "public", the addresses are dropped from memory; they are never stored. A
+  failed read keeps the public view. The home nginx allows that one read to the public page's
+  origin (CORS on `GET /api/tiles` for `SITE_PUBLIC_URL` only, with Chrome's private network
+  preflight); writes (`PUT /api/tiles`, `POST /api/tiles/<id>/click`, `POST /api/refresh`)
+  carrying any other origin than the full page's own are refused, and the event stream has
+  no CORS. The public page's content security policy allows connections to itself and to
+  `SITE_FULL_URL`'s origin.
 
-  Limits: a visitor shares home's address only when its traffic leaves through home's own
-  connection (a VPN to home must route all traffic, not only the home subnets); behind a
-  carrier-grade NAT a neighbour sharing the provider's address sees the switch too (the full
-  page itself stays unreachable for them). If home's connection uses IPv4 and the browser
-  IPv6 (or the other way round), they do not match.
+  The switch is there while the Cloudflare service says this browser is at home, or while
+  the tile list was read directly in this page; otherwise it is not in the markup at all. The
+  service compares the visitor's public address (`CF-Connecting-IP`) with the address home's
+  own relay connection comes from: the same IPv4 address, or the same IPv6 /64 prefix
+  (`cloudflare/src/network.ts`). It tells each visitor `{"type": "here", "home"}` on its live
+  feed, on connect and whenever home reconnects from another address. Only keyed hashes of the
+  networks are kept; no address is sent to a visitor or logged. So the browser sends no
+  request to the home network to decide, and away from home nothing fails and nothing is
+  written to the console. A VPN that routes only the home subnets does not share home's
+  address: for it, a browser that once opened the lab view (`localStorage` mark
+  `lab-status.lab`) reads the tile list once on load when the service says it is not at home,
+  and shows the switch if that works (there are no periodic checks; away from home with the
+  mark, that one attempt may be logged by the browser). The switch hides on `offline` and
+  when neither holds; the page never redirects by itself.
+
+  Limits: behind a carrier-grade NAT a neighbour sharing the provider's address sees the
+  switch, but the read fails for them; if home's connection uses IPv4 and the browser IPv6
+  (or the other way round), they do not match (the fallback above then applies).
 - **Full page → public page.** Moving the switch opens `SITE_PUBLIC_URL`; without that
   setting the switch is not shown.
   The page also leaves by itself when it loses the home network: when the event stream is

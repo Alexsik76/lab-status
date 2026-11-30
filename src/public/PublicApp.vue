@@ -3,7 +3,7 @@ import LangSwitch from '../components/LangSwitch.vue'
 import ViewSwitch from '../components/ViewSwitch.vue'
 import { t } from '../i18n'
 import { useElementSize, useIntervalFn } from '@vueuse/core'
-import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import TileCard from '../components/TileCard.vue'
 import { flowOrder, gridExtent } from '../domain/tiles'
 import InfoPanels from '../components/InfoPanels.vue'
@@ -14,6 +14,7 @@ import type { TileCheck } from '../types/tiles'
 import type { PublicDocument, PublicTile } from '../types/public'
 import { countsLine, fetchPublic } from './api'
 import { createLiveFeed, liveUrl, LIVE_STALE_MS } from './live'
+import { fetchLabTiles, labCards, labSeen, rememberLab, type LabCard, type LabTile } from './lab'
 
 /**
  * The public page: the Home page's tiles marked public, for viewing only: not links, and no
@@ -64,20 +65,91 @@ async function loadOnce(): Promise<void> {
 }
 
 /*
- * The view switch exists only while the service says this browser is at home: its public
- * address is the one home's own connection comes from (see cloudflare/src/network.ts). The
- * browser itself sends no request to the home network, so nothing fails and nothing is logged
- * away from home. Without that word (feed closed, `offline`) there is no switch. Never a
- * redirect by itself.
+ * The view switch "public · lab". The lab view stays on this page: it reads the tile list with
+ * addresses from the full page's backend (src/public/lab.ts) and shows every tile as a link,
+ * with links to the full page's other pages in the header. Back to "public", the addresses are
+ * dropped. Nothing is reloaded either way.
+ *
+ * The switch is shown while
+ * - the service says this browser is at home (its public address is home's own; see
+ *   cloudflare/src/network.ts): no request to home is needed for that, so away from home
+ *   nothing fails and nothing is logged; or
+ * - the tile list was read directly in this page (a VPN that routes only the home subnets).
+ *   A browser that once opened the lab view tries that once on load, when the service says it
+ *   is not at home; there are no periodic checks.
+ * A failed read hides the switch (and leaves the lab view); so do `offline` and losing both.
  */
 const SITE = typeof __PUBLIC_SITE__ === 'undefined' ? { fullUrl: null } : __PUBLIC_SITE__
 const atHome = ref(false)
-const fullUrl = computed(() => (atHome.value && SITE.fullUrl ? SITE.fullUrl : null))
-function goFull(target: string): void {
-  window.location.assign(target)
+const reachedDirectly = ref(false)
+const mode = ref<'public' | 'lab'>('public')
+const labTiles = shallowRef<LabTile[] | null>(null)
+/** Re-created after a failed switch, so its thumb returns to "public". */
+const switchKey = ref(0)
+const available = computed(() => !!SITE.fullUrl && (atHome.value || reachedDirectly.value))
+const lab = computed(() => mode.value === 'lab' && labTiles.value !== null)
+const labLinks = computed(() => {
+  if (!SITE.fullUrl) return []
+  const base = SITE.fullUrl.endsWith('/') ? SITE.fullUrl : `${SITE.fullUrl}/`
+  const pages = t().header.pages
+  return [
+    { href: `${base}#/hosts`, text: pages.hosts },
+    { href: `${base}#/topology`, text: pages.topology },
+    { href: `${base}#/arp`, text: pages.arp },
+    { href: `${base}#/`, text: t().publicPage.lab.edit },
+  ]
+})
+
+function leaveLab(): void {
+  mode.value = 'public'
+  labTiles.value = null
 }
+
+let labRound = 0
+async function enterLab(): Promise<void> {
+  if (!SITE.fullUrl) return
+  const mine = ++labRound
+  try {
+    const tiles = await fetchLabTiles(SITE.fullUrl)
+    if (mine !== labRound) return
+    labTiles.value = tiles
+    mode.value = 'lab'
+    reachedDirectly.value = true
+    rememberLab()
+  } catch {
+    if (mine !== labRound) return
+    reachedDirectly.value = false
+    switchKey.value++
+  }
+}
+
+function toggleView(): void {
+  if (mode.value === 'lab') {
+    labRound++
+    leaveLab()
+  } else void enterLab()
+}
+
+/** The fallback for a browser that once opened the lab view: one read on load, data dropped. */
+let fallbackTried = false
+async function tryFallback(): Promise<void> {
+  if (fallbackTried || !SITE.fullUrl || !labSeen()) return
+  fallbackTried = true
+  try {
+    await fetchLabTiles(SITE.fullUrl)
+    reachedDirectly.value = true
+  } catch {
+    // Not reachable from here: no switch.
+  }
+}
+
+watch(available, (yes) => {
+  if (!yes) leaveLab()
+})
+
 function onOffline(): void {
   atHome.value = false
+  reachedDirectly.value = false
 }
 
 onMounted(() => {
@@ -96,6 +168,7 @@ onMounted(() => {
       },
       here(home) {
         atHome.value = home
+        if (!home) void tryFallback()
       },
       alive(sentAt) {
         lastHeardAt.value = Date.now()
@@ -113,6 +186,7 @@ onMounted(() => {
   // The feed did not open soon: show what the service last had, once.
   setTimeout(() => {
     if (!opened && !doc.value) void loadOnce()
+    if (!opened) void tryFallback()
   }, 3_000)
   window.addEventListener('offline', onOffline)
 })
@@ -143,7 +217,9 @@ const GAP = 12
 
 const gridWrap = ref<HTMLElement | null>(null)
 const { width } = useElementSize(gridWrap)
-const tiles = computed(() => doc.value?.tiles ?? [])
+const tiles = computed<(PublicTile | LabCard)[]>(() =>
+  lab.value ? labCards(labTiles.value!, doc.value?.tiles ?? []) : doc.value?.tiles ?? [],
+)
 const fitColumns = computed(() => Math.max(1, Math.floor((width.value + GAP) / (CELL_W + GAP))))
 const extent = computed(() => gridExtent(tiles.value))
 const placed = computed(() => extent.value.cols <= fitColumns.value)
@@ -176,18 +252,25 @@ const LIVE: TileLiveContext = {
   nas: null,
 }
 
-function check(tile: PublicTile): TileCheck | undefined {
+function check(tile: PublicTile | LabCard): TileCheck | undefined {
   if (!tile.status) return undefined
-  return { url: '', up: tile.status.up, code: 0, ms: tile.status.ms, error: '', since: tile.status.since ?? '' }
+  return { url: (tile as Partial<LabCard>).url ?? '', up: tile.status.up, code: 0, ms: tile.status.ms, error: '', since: tile.status.since ?? '' }
 }
 
 const cards = computed(() =>
   (placed.value ? tiles.value : flowOrder(tiles.value)).map((tile) => {
-    // The tile's address is not known here: the view is computed for an empty one.
-    const view = tileView({ url: '', check: tile.check }, check(tile), null, LIVE, now.value)
+    const url = (tile as Partial<LabCard>).url ?? ''
+    // In the public view the tile's address is not known: the view is computed for an empty one.
+    const view = tileView({ url, check: tile.check }, check(tile), null, LIVE, now.value)
     const states = t().publicPage.tileState
     const state = !tile.check ? '' : !tile.status ? states.unknown : tile.status.up ? states.up : states.down
-    return { tile, icon: resolveIcon({ name: tile.name, url: '', icon: tile.icon }), view: { ...view, title: '' }, label: `${tile.name}${state}` }
+    return {
+      tile,
+      url: url || null,
+      icon: resolveIcon({ name: tile.name, url, icon: tile.icon }),
+      view: { ...view, title: url },
+      label: `${tile.name}${state}`,
+    }
   }),
 )
 </script>
@@ -197,8 +280,13 @@ const cards = computed(() =>
     <header class="public-header">
       <span class="homelab-title">homelab</span>
       <!-- A fixed slot: the counts after it stay put when the switch appears or hides. -->
-      <span class="view-slot"><ViewSwitch v-if="fullUrl" current="public" :href="fullUrl" @go="goFull" /></span>
+      <span class="view-slot">
+        <ViewSwitch v-if="available" :key="switchKey" :current="lab ? 'lab' : 'public'" :href="SITE.fullUrl ?? ''" @go="toggleView" />
+      </span>
       <span v-if="summary" class="homelab-counts">{{ summary }}</span>
+      <nav v-if="lab" class="lab-links" :aria-label="t().publicPage.lab.label">
+        <a v-for="link in labLinks" :key="link.href" :href="link.href">{{ link.text }}</a>
+      </nav>
       <LangSwitch class="public-lang" />
     </header>
 
@@ -213,7 +301,10 @@ const cards = computed(() =>
       <p v-else-if="doc && cards.length === 0" class="notice">{{ t().publicPage.noTiles }}</p>
       <ul v-if="cards.length" class="tiles-grid" :style="gridStyle" :aria-label="t().publicPage.services">
         <li v-for="card in cards" :key="card.tile.id" :style="cellStyle(card.tile)">
-          <div class="tile" role="group" :aria-label="card.label">
+          <a v-if="card.url" class="tile is-link" :href="card.url" :title="card.view.title" target="_blank" rel="noopener noreferrer">
+            <TileCard :name="card.tile.name" :icon="card.icon" :view="card.view" />
+          </a>
+          <div v-else class="tile" role="group" :aria-label="card.label">
             <TileCard :name="card.tile.name" :icon="card.icon" :view="card.view" />
           </div>
         </li>
@@ -317,6 +408,33 @@ a {
   display: block;
   height: 100%;
   border-radius: var(--radius-lg);
+}
+/* The lab view: tiles are links (as on the full page's Home). */
+.tile.is-link:hover :deep(.tile-body) {
+  border-color: var(--color-border-btn-hover);
+  background: var(--color-bg-control-hover);
+}
+.tile.is-link:hover :deep(.tile-body.is-down) {
+  background: oklch(0.24 0.05 27);
+}
+.tile.is-link:focus-visible {
+  outline: 1px solid var(--color-text-accent);
+  outline-offset: 2px;
+}
+
+/* The lab view: the full page's other pages, after the counts. */
+.lab-links {
+  display: flex;
+  gap: 14px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.lab-links a {
+  color: var(--color-text-secondary);
+}
+.lab-links a:hover,
+.lab-links a:focus-visible {
+  color: var(--color-text-title);
 }
 
 @media (max-width: 560px) {
