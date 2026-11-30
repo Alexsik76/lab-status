@@ -33,9 +33,8 @@ independent sources:
 A second page, `#/topology`, draws the physical network from NetBox cabling (see
 [Topology](#topology)).
 
-The Home page, `#/` (the default; `#/home` still opens it), shows link tiles in place of a
-browser's bookmark folder (see [Home page (tiles)](#home-page-tiles)). The Hosts tree is
-`#/hosts` (it was `#/` before; an earlier `#/?focus=<id>` link still opens Hosts).
+A Home page, `#/home`, shows link tiles in place of a browser's bookmark folder (see
+[Home page (tiles)](#home-page-tiles)).
 
 A third page, `#/arp`, lists the router's ARP table live, each entry matched to the
 NetBox object owning its MAC, with three views: unknown (no NetBox match), active, and
@@ -502,7 +501,7 @@ The environment variables have no `VITE_` prefix: they are never bundled into cl
 
 ## Information panels
 
-The Home page (`#/`) shows a band of four panels above the tiles; each appears only when
+The Home page (`#/home`) shows a band of four panels above the tiles; each appears only when
 its source runs. The public page shows the same panels, read-only (see [Public view](#public-view)).
 
 | Panel | Source | Shows |
@@ -634,7 +633,7 @@ local DNS to the internal reverse proxy, which forwards to `8081` (the full page
 
 ## Home page (tiles)
 
-`#/` (the default page, first in the page switch; `#/home` is an alias) shows link tiles on a grid of
+`#/home` (first in the page switch; `#/` stays the Hosts page) shows link tiles on a grid of
 214 x 84 px cells. Each tile has a logo, a name, a status dot and one live line.
 
 **Storage.** One file, `tiles.json`, in `TILES_DIR` (inside the container `/data/tiles`). In

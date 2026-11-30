@@ -8,25 +8,16 @@ export interface Route {
   focus: string | null
 }
 
-const PATHS: Record<Page, string> = { home: '/', hosts: '/hosts', topology: '/topology', arp: '/arp' }
-/** Earlier addresses that still open their page. */
-const ALIASES: Record<string, Page> = { '/home': 'home' }
+const PATHS: Record<Page, string> = { home: '/home', hosts: '/', topology: '/topology', arp: '/arp' }
 
-/**
- * `#/` (Home, the tiles; the default), `#/hosts`, `#/topology`, `#/arp`; Hosts and Topology
- * take `?focus=<deviceId>`. Earlier links keep working: `#/home` opens Home, and `#/?focus=<id>`
- * (Hosts was `#/` before) opens Hosts.
- */
+/** `#/home` (tiles), `#/`, `#/topology`, `#/arp`, each optionally with `?focus=<deviceId>` (Hosts and Topology only). */
 export function parseRoute(hash: string): Route {
   const raw = hash.replace(/^#/, '')
   const q = raw.indexOf('?')
   const path = (q === -1 ? raw : raw.slice(0, q)).replace(/\/+$/, '') || '/'
+  const page = (Object.keys(PATHS) as Page[]).find((p) => PATHS[p] === path) ?? 'hosts'
   const focus = q === -1 ? null : new URLSearchParams(raw.slice(q + 1)).get('focus')
   const valid = focus !== null && /^[\w-]{1,64}$/.test(focus)
-  const page =
-    path === '/' && valid
-      ? 'hosts'
-      : ((Object.keys(PATHS) as Page[]).find((p) => PATHS[p] === path) ?? ALIASES[path] ?? 'home')
   return { page, focus: (page === 'hosts' || page === 'topology') && valid ? focus : null }
 }
 
