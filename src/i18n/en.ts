@@ -323,6 +323,7 @@ export const en: Messages = {
     unavailable: 'Data is temporarily unavailable.',
     noTiles: 'No tiles.',
     services: 'Services',
+    lab: { label: 'Lab pages', edit: 'Edit tiles' },
     tileState: { unknown: ': state unknown', up: ': reachable', down: ': unreachable' },
     counts: (machines, guests, containers) =>
       [

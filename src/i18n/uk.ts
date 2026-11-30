@@ -339,6 +339,7 @@ export const uk = {
     unavailable: 'Дані тимчасово недоступні.',
     noTiles: 'Плиток немає.',
     services: 'Служби',
+    lab: { label: 'Сторінки лабораторії', edit: 'Редагувати плитки' },
     tileState: { unknown: ': стан невідомий', up: ': доступна', down: ': недоступна' },
     counts: (machines: number | null, guests: number | null, containers: number | null) =>
       [

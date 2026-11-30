@@ -168,3 +168,60 @@ def test_live_full_port_settings_and_caching(full_port: int) -> None:
     assert status == 200 and json.loads(body)["services"] == []
     assert _request(full_port, "POST", "/api/public")[0] == 403
     assert ("GET", "/api/public") in _Recorder.seen
+
+
+PUBLIC = "https://public.example.org"
+
+
+def test_live_tiles_readable_by_the_public_page_only(full_port: int) -> None:
+    """GET /api/tiles carries CORS for the public page's origin only; nothing else does."""
+    status, body, headers = _request(full_port, "GET", "/api/tiles", {"Origin": PUBLIC})
+    assert status == 200 and headers["access-control-allow-origin"] == PUBLIC
+    assert headers["cache-control"] == "no-store" and "origin" in headers["vary"].lower()
+    for other in ("https://elsewhere.example", "https://public.example.org.evil.example", "null"):
+        status, _, headers = _request(full_port, "GET", "/api/tiles", {"Origin": other})
+        assert status == 200 and "access-control-allow-origin" not in headers, other
+    status, _, headers = _request(full_port, "GET", "/api/tiles")
+    assert "access-control-allow-origin" not in headers
+    for path in ("/api/stream", "/api/public", "/site.json"):
+        assert "access-control-allow-origin" not in _request(full_port, "GET", path, {"Origin": PUBLIC})[2], path
+
+
+def test_live_tiles_preflight_for_private_network(full_port: int) -> None:
+    status, _, headers = _request(
+        full_port,
+        "OPTIONS",
+        "/api/tiles",
+        {"Origin": PUBLIC, "Access-Control-Request-Method": "GET", "Access-Control-Request-Private-Network": "true"},
+    )
+    assert status == 204
+    assert headers["access-control-allow-origin"] == PUBLIC
+    assert headers["access-control-allow-methods"] == "GET"
+    assert headers["access-control-allow-private-network"] == "true"
+    status, _, headers = _request(full_port, "OPTIONS", "/api/tiles", {"Origin": "https://elsewhere.example"})
+    assert headers.get("access-control-allow-origin", "") == ""
+
+
+def test_live_writes_only_from_the_page_itself(full_port: int) -> None:
+    own = {"Origin": "http://127.0.0.1", "Host": "127.0.0.1", "Content-Type": "application/json"}
+    for origin in (PUBLIC, "https://elsewhere.example"):
+        foreign = {"Origin": origin, "Content-Type": "application/json"}
+        assert _request(full_port, "PUT", "/api/tiles", foreign)[0] == 403, origin
+        assert _request(full_port, "POST", "/api/tiles/a/click", foreign)[0] == 403, origin
+        assert _request(full_port, "POST", "/api/refresh", foreign)[0] == 403, origin
+    _Recorder.seen = []
+    assert _request(full_port, "PUT", "/api/tiles", own)[0] == 200
+    assert _request(full_port, "POST", "/api/tiles/a/click", own)[0] == 200
+    assert _request(full_port, "POST", "/api/refresh", own)[0] == 200
+    # Without an Origin (curl, the backend's own checks) as before.
+    assert _request(full_port, "PUT", "/api/tiles")[0] == 200
+    assert ("PUT", "/api/tiles") in _Recorder.seen and ("POST", "/api/tiles/a/click") in _Recorder.seen
+    assert _request(full_port, "DELETE", "/api/tiles")[0] == 403
+    assert _request(full_port, "GET", "/api/tiles/a/click")[0] == 403
+
+
+def test_live_public_url_with_trailing_slash(tmp_path: Path) -> None:
+    """The setting may end with a slash; the origin still matches (structural: the maps)."""
+    text = render(FULL_CONF.read_text(), {"SITE_PUBLIC_URL": PUBLIC + "/"})
+    assert f'"{PUBLIC}/" $http_origin;' in text
+    assert 'map "$http_origin/" $public_origin_b' in text

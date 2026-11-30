@@ -59,11 +59,24 @@ class FakeWebSocket {
   }
 }
 
-/** GET /api/public answers `body`. */
-function stubFetch(body: unknown, ok = true) {
+/** The full page's tile list (with addresses; one tile is not public). */
+const LAB = {
+  tiles: [
+    { id: 'grafana', name: 'grafana', url: 'https://grafana.example.org/', icon: null, col: 0, row: 0, check: true, public: true },
+    { id: 'secret', name: 'secret', url: 'https://secret.example.org/', icon: null, col: 1, row: 1, check: true, public: false },
+  ],
+}
+
+/** GET /api/public answers `body`; the full page's tile list answers as `lab` says. */
+function stubFetch(body: unknown, ok = true, options: { lab?: 'up' | 'down' } = {}) {
   const calls: string[] = []
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-    calls.push(String(input))
+    const url = String(input)
+    calls.push(url)
+    if (url.startsWith('https://status.example.net/')) {
+      if (options.lab === 'up') return { ok: true, status: 200, json: async () => LAB }
+      throw new TypeError('Failed to fetch')
+    }
     return { ok, status: ok ? 200 : 503, json: async () => body }
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -81,6 +94,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  localStorage.removeItem('lab-status.lab')
   vi.unstubAllGlobals()
   vi.useRealTimers()
   delete (globalThis as Record<string, unknown>).__PUBLIC_SITE__
@@ -153,16 +167,93 @@ describe('PublicApp view switch', () => {
     wrapper.unmount()
   })
 
-  it('opens the full page on a click', async () => {
+  it('switches to the lab view in place: every tile a link, the full page\'s pages in the header', async () => {
     setSite(SITE)
-    stubFetch(DOC)
+    const fetchMock = stubFetch(DOC, true, { lab: 'up' })
     const assign = vi.fn()
     vi.stubGlobal('location', { ...window.location, assign })
     const { wrapper, ws } = await mountLive()
     ws.receive({ type: 'here', home: true })
     await flushPromises()
     await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
-    expect(assign).toHaveBeenCalledWith('https://status.example.net/')
+    await flushPromises()
+    expect(assign).not.toHaveBeenCalled()
+    expect(fetchMock.calls).toEqual(['https://status.example.net/api/tiles'])
+    expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('true')
+    const links = wrapper.findAll('a.tile')
+    expect(links.map((a) => a.attributes('href'))).toEqual(['https://grafana.example.org/', 'https://secret.example.org/'])
+    expect(links[0].attributes('target')).toBe('_blank')
+    expect(links[0].attributes('rel')).toContain('noopener')
+    // The public tile keeps its status in the lab view; the other has none.
+    expect(links[0].find('.tile-body').classes()).not.toContain('is-down')
+    expect(links[0].find('.tile-dot').classes()).toContain('dot-up')
+    expect(links[1].find('.tile-dot').classes()).toContain('dot-unknown')
+    expect(wrapper.findAll('.lab-links a').map((a) => a.attributes('href'))).toEqual([
+      'https://status.example.net/#/hosts',
+      'https://status.example.net/#/topology',
+      'https://status.example.net/#/arp',
+      'https://status.example.net/#/',
+    ])
+    expect(localStorage.getItem('lab-status.lab')).toBe('1')
+    // Back to public: the addresses are gone from the page.
+    await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
+    await flushPromises()
+    expect(wrapper.findAll('a.tile')).toHaveLength(0)
+    expect(wrapper.find('.lab-links').exists()).toBe(false)
+    expect(wrapper.html()).not.toContain('example.org')
+    expect(wrapper.findAll('.tile')).toHaveLength(4)
+    wrapper.unmount()
+  })
+
+  it('stays public when the tile list cannot be read', async () => {
+    setSite(SITE)
+    stubFetch(DOC, true, { lab: 'down' })
+    const { wrapper, ws } = await mountLive()
+    ws.receive({ type: 'here', home: true })
+    await flushPromises()
+    await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
+    await flushPromises()
+    expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('false')
+    expect(wrapper.findAll('a.tile')).toHaveLength(0)
+    expect(localStorage.getItem('lab-status.lab')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('a browser that opened the lab view before checks once on load when not at home (VPN)', async () => {
+    setSite(SITE)
+    localStorage.setItem('lab-status.lab', '1')
+    const fetchMock = stubFetch(DOC, true, { lab: 'up' })
+    const { wrapper, ws } = await mountLive()
+    ws.receive({ type: 'here', home: false })
+    await flushPromises()
+    expect(wrapper.find('.view-switch').exists()).toBe(true)
+    // The data of that check is dropped: still the public view, no addresses.
+    expect(wrapper.html()).not.toContain('example.org')
+    ws.receive({ type: 'here', home: false })
+    await flushPromises()
+    expect(fetchMock.calls).toEqual(['https://status.example.net/api/tiles'])
+    wrapper.unmount()
+  })
+
+  it('without the mark, away from home: no request to home at all, and no switch', async () => {
+    setSite(SITE)
+    const fetchMock = stubFetch(DOC, true, { lab: 'up' })
+    const { wrapper, ws } = await mountLive()
+    ws.receive({ type: 'here', home: false })
+    await flushPromises()
+    expect(fetchMock.calls).toEqual([])
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('a failed fallback check shows no switch', async () => {
+    setSite(SITE)
+    localStorage.setItem('lab-status.lab', '1')
+    stubFetch(DOC, true, { lab: 'down' })
+    const { wrapper, ws } = await mountLive()
+    ws.receive({ type: 'here', home: false })
+    await flushPromises()
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
     wrapper.unmount()
   })
 

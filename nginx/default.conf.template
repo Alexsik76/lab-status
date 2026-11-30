@@ -6,6 +6,30 @@ map $uri $lab_cache_control {
     default     "";
 }
 
+# The public page (SITE_PUBLIC_URL) may read the tile list from here in its "lab" view: the
+# visitor's browser at home asks this page for it. Only that origin, only GET /api/tiles.
+# Written with and without a trailing slash, so either form of the setting matches.
+map $http_origin $public_origin_a {
+    default "";
+    "${SITE_PUBLIC_URL}" $http_origin;
+}
+map "$http_origin/" $public_origin_b {
+    default "";
+    "${SITE_PUBLIC_URL}" $http_origin;
+}
+map "$public_origin_a$public_origin_b" $tiles_cors_origin {
+    default $public_origin_a$public_origin_b;
+    # Both matched (cannot happen for a valid address) or neither: nothing.
+    "~^(https://[^/]+)\1$" "";
+}
+
+# A request that carries an Origin other than this page's own (`https://<host>`): writes from
+# there are refused (a browser's own same-origin POST or PUT sends this page's origin).
+map $http_origin $origin_host {
+    default "";
+    "~^https?://(?<o>[^/]+)$" $o;
+}
+
 server {
     listen 80;
     server_name _;
@@ -18,6 +42,16 @@ server {
     location = /api/refresh {
         limit_except POST {
             deny all;
+        }
+        set $foreign "";
+        if ($http_origin != "") {
+            set $foreign 1;
+        }
+        if ($origin_host = $host) {
+            set $foreign "";
+        }
+        if ($foreign) {
+            return 403;
         }
         proxy_pass http://api:8000/api/refresh;
     }
@@ -37,13 +71,53 @@ server {
         add_header X-Accel-Buffering no;
     }
 
-    # Home page tiles: the list (GET, PUT the whole list) and click counts (POST .../click).
-    location ^~ /api/tiles {
-        limit_except GET PUT POST {
+    # The tile list, also for the public page's "lab" view (CORS for its origin only, GET only;
+    # Chrome's private network preflight is answered too). Writes stay below, same origin only.
+    location = /api/tiles {
+        if ($request_method = OPTIONS) {
+            add_header Access-Control-Allow-Origin $tiles_cors_origin always;
+            add_header Access-Control-Allow-Methods "GET" always;
+            add_header Access-Control-Allow-Private-Network "true" always;
+            add_header Access-Control-Max-Age 600 always;
+            add_header Vary Origin always;
+            return 204;
+        }
+        limit_except GET PUT OPTIONS {
             deny all;
         }
-        # Uploaded icons travel inline (data: URLs) with the list.
+        set $foreign "";
+        if ($http_origin != "") {
+            set $foreign 1;
+        }
+        if ($origin_host = $host) {
+            set $foreign "";
+        }
+        set $foreign_write "$foreign$request_method";
+        if ($foreign_write = 1PUT) {
+            return 403;
+        }
+        add_header Access-Control-Allow-Origin $tiles_cors_origin always;
+        add_header Vary Origin always;
+        add_header Cache-Control "no-store" always;
         client_max_body_size 8m;
+        proxy_pass http://api:8000;
+    }
+
+    # Home page tiles: click counts (POST .../click), same origin only.
+    location ^~ /api/tiles/ {
+        limit_except POST {
+            deny all;
+        }
+        set $foreign "";
+        if ($http_origin != "") {
+            set $foreign 1;
+        }
+        if ($origin_host = $host) {
+            set $foreign "";
+        }
+        if ($foreign) {
+            return 403;
+        }
         proxy_pass http://api:8000;
     }
 
