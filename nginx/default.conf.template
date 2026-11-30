@@ -2,6 +2,7 @@
 map $uri $lab_cache_control {
     ~^/assets/  "public, max-age=31536000, immutable";
     /index.html "no-cache";
+    /site.json  "no-cache";
     default     "";
 }
 
@@ -46,13 +47,19 @@ server {
         proxy_pass http://api:8000;
     }
 
-    # The public page's data, here too: a public page the browser kept for this origin (the
-    # public and the internal entrance share one name) still works after the switch.
+    # The public page's data, here too (a page kept from when both entrances shared one name).
     location = /api/public {
         limit_except GET {
             deny all;
         }
         proxy_pass http://api:8000/api/public;
+    }
+
+    # Where the other view lives (see public.conf.template); the full page also fetches it to
+    # tell whether its own origin still answers.
+    location = /site.json {
+        default_type application/json;
+        return 200 '{"publicUrl":"${SITE_PUBLIC_URL}","fullUrl":"${SITE_FULL_URL}","probeUrl":"${SITE_PROBE_URL}"}';
     }
 
     location / {

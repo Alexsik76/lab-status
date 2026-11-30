@@ -32,7 +32,10 @@ from .zigbee import ZigbeeSource
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-KEEPALIVE_S = 15.0
+#: The stream's heartbeat: a named event (an EventSource never sees SSE comments), so the page
+#: notices a lost connection within two missed beats (~5 s) instead of waiting for TCP.
+PING_S = 2.0
+PING = "event: ping\ndata: {}\n\n"
 
 
 @asynccontextmanager
@@ -138,7 +141,14 @@ async def public() -> JSONResponse:
     _, (tiles, checks) = await asyncio.gather(inventory.ensure_fresh(), tiles_source.latest())
     document = build_public(inventory.parts.inventory, tiles, checks, iso(tiles_source.updated_at))
     document["panels"] = await _public_panels(app.state.hub)
-    return JSONResponse(document, headers={"Cache-Control": "public, max-age=30"})
+    return JSONResponse(
+        document,
+        headers={
+            "Cache-Control": "public, max-age=30",
+            # Read cross-origin by the full page to tell whether the public entrance answers.
+            "Access-Control-Allow-Origin": "*",
+        },
+    )
 
 
 #: Sources of the information panels, by stream name.
@@ -227,9 +237,9 @@ async def _stream_events(hub: StreamHub) -> AsyncIterator[str]:
         yield "retry: 5000\n\n"
         while True:
             try:
-                message = await asyncio.wait_for(queue.get(), KEEPALIVE_S)
+                message = await asyncio.wait_for(queue.get(), PING_S)
             except TimeoutError:
-                yield ": keepalive\n\n"
+                yield PING
                 continue
             yield format_sse(message)
     finally:

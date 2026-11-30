@@ -10,6 +10,8 @@ import { tileView, type TileLiveContext } from '../presentation/tileLive'
 import type { TileCheck } from '../types/tiles'
 import type { PublicDocument, PublicTile } from '../types/public'
 import { countsLine, fetchPublic, PUBLIC_PERIOD_MS } from './api'
+import { PROBE_TIMEOUT_MS } from '../config'
+import { answers, fetchSite, type SiteLinks } from '../site'
 
 /**
  * The public page: the Home page's tiles marked public, for viewing only: not links, and no
@@ -34,12 +36,32 @@ async function load(): Promise<void> {
   }
 }
 
+/*
+ * The "Повна версія" button exists only while this browser reaches the home network: the
+ * probe address (stack settings) answers only there, within PROBE_TIMEOUT_MS. Checked on
+ * load, when the tab is shown again and when the browser comes online; never a redirect.
+ */
+const fullUrl = ref<string | null>(null)
+let site: SiteLinks | null = null
+async function probe(): Promise<void> {
+  site ??= await fetchSite()
+  if (!site.fullUrl || !site.probeUrl) return
+  fullUrl.value = (await answers(site.probeUrl, PROBE_TIMEOUT_MS)) ? site.fullUrl : null
+}
+function onOnline(): void {
+  void probe()
+}
+
 function onVisibility(): void {
-  if (document.visibilityState === 'visible') void load()
+  if (document.visibilityState !== 'visible') return
+  void load()
+  void probe()
 }
 
 onMounted(() => {
   void load()
+  void probe()
+  window.addEventListener('online', onOnline)
   timer = setInterval(() => {
     if (document.visibilityState === 'visible') void load()
   }, PUBLIC_PERIOD_MS)
@@ -49,6 +71,7 @@ onUnmounted(() => {
   clearInterval(timer)
   controller?.abort()
   document.removeEventListener('visibilitychange', onVisibility)
+  window.removeEventListener('online', onOnline)
 })
 
 /* The information panels, read-only; their clock moves with each load. */
@@ -126,6 +149,7 @@ const cards = computed(() =>
     <header class="public-header">
       <span class="homelab-title">homelab</span>
       <span v-if="summary" class="homelab-counts">{{ summary }}</span>
+      <a v-if="fullUrl" :href="fullUrl" class="full-view" rel="noreferrer">Повна версія</a>
     </header>
 
     <InfoPanels v-bind="panels" />
@@ -191,6 +215,22 @@ a {
 .homelab-counts {
   color: var(--color-text-muted);
   font-size: 12px;
+}
+
+.full-view {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--color-border-guest);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-dim);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.full-view:hover,
+.full-view:focus-visible {
+  color: var(--color-text-title);
+  border-color: var(--color-text-dim);
 }
 
 .tiles-wrap {

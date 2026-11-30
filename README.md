@@ -72,6 +72,11 @@ only while at least one page is connected: the first subscriber starts them, and
 last one leaves they keep running for `STREAM_GRACE_S` seconds (default 10) and stop only
 if nobody reconnected, so a page reload reuses the running sessions. A new subscriber, and
 a client that fell too far behind, first receives each source's current state.
+While it has nothing else to send, the stream sends `event: ping` (`data: {}`) every 2 s: a
+named event, because an `EventSource` never sees SSE comments. The page counts a connection
+(or a connection attempt) without any event for 5 s, two missed beats, as lost and reopens it;
+the browser's `offline` event counts as a loss at once, and `online`, a Network Information
+`change` and the tab coming back from the background check at once.
 `GET /api/health` reports the subscriber count and each source's state.
 
 Polling sources (`inventory`, `proxmox`, `metrics`, `wifi`, `zigbee`; `containers` and `services` alike) publish two kinds of events: `{"type": "data", "data": ...}`
@@ -491,6 +496,7 @@ Its events are `status`, `snapshot`, `upsert` and `remove`.
 | `POWER_GRID_MIN_VOLTAGE` | api | optional: voltage from which the grid counts as present, default `100` |
 | `POWER_BATTERY_CAPACITY_WH`, `POWER_BATTERY_RESERVE_PCT` | api | optional: battery capacity and the charge kept in reserve (default `0`), for the outage runtime estimate; no estimate without a capacity |
 | `POWER_PERIOD_S` | api | optional: power polling period, default `30` |
+| `SITE_PUBLIC_URL`, `SITE_FULL_URL`, `SITE_PROBE_URL` | web | optional: switching between the full and the public page, see [Switching views](#switching-views) |
 | `BACKEND_URL` | dev server | optional: where the backend runs, default `http://127.0.0.1:8000` |
 
 The browser calls its own origin only:
@@ -594,10 +600,8 @@ backend route are not proxied, and there is no fallback that answers an unknown 
 page. `backend/tests/test_public_port.py` runs nginx with that file and checks it.
 
 Caching, on both ports: `index.html` is sent with `Cache-Control: no-cache` (revalidated on
-every visit) and the hashed `assets/` as immutable for a year. The two entrances can share one
-name (outside it leads to the public port, inside to the full page), so a page kept by the
-browser must never outlive the switch; port `8081` also answers `GET /api/public` for the same
-reason.
+every visit) and the hashed `assets/` as immutable for a year, so a new deployment shows at
+once. Port `8081` also answers `GET /api/public`.
 
 **What is public.** The Home page's tiles whose "Публічна" flag is set in the tile editor
 (the tile field `public`; tiles saved before the flag existed count as public), for viewing
@@ -625,11 +629,50 @@ storage state are not included. Counts leave out objects with status `inventory`
 KVM and LXC virtual machines, containers Docker ones. The endpoint reads the same cached
 sources as the stream (at most one NetBox cycle per inventory period and one round of tile
 checks per tiles period, whatever the number of visitors) and answers with
-`Cache-Control: public, max-age=30`. The page reloads it once a minute while visible.
+`Cache-Control: public, max-age=30` and `Access-Control-Allow-Origin: *` (the full page reads
+it across origins; see below). The page reloads it once a minute while visible.
 
 Setting up the public entrance (outside this repository): a Cloudflare Tunnel public hostname
-pointing at `http://<docker host>:8082`; inside the network, the same name resolved by the
-local DNS to the internal reverse proxy, which forwards to `8081` (the full page).
+pointing at `http://<docker host>:8082`. Port `8081` is never put into the tunnel. The public
+name is public everywhere, inside the network too; the full page has its own internal name.
+
+### Switching views
+
+The views are switched explicitly, never by resolving one name differently inside and
+outside. Three settings of the stack, passed to the `web` container (unset ones are empty and
+turn off what needs them; each must be an `https` address):
+
+| Variable | Meaning |
+| --- | --- |
+| `SITE_PUBLIC_URL` | the public page (e.g. `https://public.example.org`) |
+| `SITE_FULL_URL` | the full page (its internal name) |
+| `SITE_PROBE_URL` | an address that answers only inside the home network |
+
+nginx serves them on both ports as `/site.json` (`no-cache`); the page reads nothing from its
+own URL, so a link or a redirect can only lead to a configured address. The public port's
+content security policy allows connections to `SITE_PROBE_URL` and nowhere else.
+
+- **Public page → full page.** On load, when the tab is shown again and on `online`, the page
+  requests `SITE_PROBE_URL` (no cookies, no referrer, 1.5 s timeout). Only when it answers
+  does a "Повна версія" button appear, linking to `SITE_FULL_URL`; otherwise the button is not
+  in the markup at all. The page never redirects by itself.
+- **Full page → public page.** The header has a "Public view" button (`SITE_PUBLIC_URL`).
+  The page also leaves by itself when it loses the home network: when the event stream is
+  lost (above), links to lab services become inactive at once (drawn grey, closed to pointer
+  and keyboard) with a notice, and two requests run in parallel: the page's own `/site.json`
+  (served by nginx itself, so a restarting backend does not count) and
+  `SITE_PUBLIC_URL/api/public`. Own origin down and public entrance up: the page goes to the
+  public page with `location.replace`. Both down: it stays, saying there is no connection,
+  and checks again every 10 s and on network changes. Own origin up: the links come back
+  (the backend is restarting); the usual offline notice stays until the stream returns.
+
+The probe address (outside this repository) is a name the local DNS resolves to the internal
+reverse proxy, which answers it with an empty `204` and
+`Access-Control-Allow-Origin: <public page origin>`, over https only, and nothing else
+(an `OPTIONS` preflight answered alike, with `Access-Control-Allow-Private-Network: true`).
+From outside it does not resolve, or does not answer, so the button never appears there.
+Browsers that guard requests from a public site to the local network (Chrome's Local Network
+Access) ask the visitor at home once for permission; denied, the button stays hidden.
 
 ## Home page (tiles)
 

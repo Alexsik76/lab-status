@@ -49,7 +49,7 @@ def locations(text: str) -> list[str]:
 
 def test_public_conf_locations_are_the_allow_list() -> None:
     text = CONF.read_text()
-    assert locations(text) == ["= /api/public", "/api/", "/"]
+    assert locations(text) == ["= /api/public", "= /site.json", "/api/", "/"]
     assert re.findall(r"proxy_pass\s+([^;]+);", text) == ["http://api:8000/api/public"]
     for name in ("stream", "refresh", "tiles", "health", "service-status"):
         assert f"/api/{name}" not in text
@@ -62,6 +62,29 @@ def test_public_root_holds_only_the_public_build() -> None:
     dockerfile = (REPO / "Dockerfile").read_text()
     assert "COPY --from=build /app/dist-public /usr/share/nginx/public" in dockerfile
     assert "/usr/share/nginx/public" not in FULL_CONF.read_text()
+
+
+#: The stack's view-switching settings as the live test sets them (invented addresses).
+SITE_ENV = {
+    "SITE_PUBLIC_URL": "https://public.example.org",
+    "SITE_FULL_URL": "https://status.example.net",
+    "SITE_PROBE_URL": "https://probe.example.net",
+}
+
+
+def render(text: str, env: dict[str, str]) -> str:
+    """The nginx image's start-up substitution: `${NAME}` of a defined variable only."""
+    return re.sub(r"\$\{([A-Z_][A-Z0-9_]*)\}", lambda m: env.get(m.group(1), m.group(0)), text)
+
+
+def test_site_settings_are_the_only_substitutions() -> None:
+    """Only the three view-switching settings are substituted; the compose file always defines them."""
+    names = {"SITE_PUBLIC_URL", "SITE_FULL_URL", "SITE_PROBE_URL"}
+    for conf in (CONF, FULL_CONF):
+        assert set(re.findall(r"\$\{([A-Z_][A-Z0-9_]*)\}", conf.read_text())) == names, conf.name
+    compose = (REPO / "docker-compose.yml").read_text()
+    for name in names:
+        assert f"- {name}=${{{name}:-}}" in compose
 
 
 def _free_port() -> int:
@@ -103,7 +126,7 @@ def public_port(tmp_path: Path):
     (site / "assets" / "public.js").write_text("console.log(1)")
     port = _free_port()
     server = (
-        CONF.read_text()
+        render(CONF.read_text(), SITE_ENV)
         .replace("listen 8082;", f"listen 127.0.0.1:{port};")
         .replace("http://api:8000", f"http://127.0.0.1:{backend.server_address[1]}")
         .replace("root /usr/share/nginx/public;", f"root {site};")
@@ -170,6 +193,15 @@ def test_live_public_port_serves_only_the_allow_list(public_port: int) -> None:
 
     status, body, _ = _request(public_port, "GET", "/api/public")
     assert status == 200 and json.loads(body)["services"] == []
+
+    status, body, headers = _request(public_port, "GET", "/site.json")
+    assert status == 200 and headers["cache-control"] == "no-cache"
+    assert json.loads(body) == {
+        "publicUrl": "https://public.example.org",
+        "fullUrl": "https://status.example.net",
+        "probeUrl": "https://probe.example.net",
+    }
+    assert "connect-src 'self' https://probe.example.net;" in headers["content-security-policy"]
 
     for method, path in FORBIDDEN:
         assert _request(public_port, method, path)[0] == 404, (method, path)

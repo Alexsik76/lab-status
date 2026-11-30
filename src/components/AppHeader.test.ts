@@ -12,6 +12,14 @@ const props = {
 }
 
 describe('AppHeader', () => {
+  it('links the public view only when it is configured, and keeps that link usable offline', () => {
+    expect(mount(AppHeader, { props }).find('.public-view').exists()).toBe(false)
+    const link = mount(AppHeader, { props: { ...props, publicUrl: 'https://public.example.org/' } }).find('.public-view')
+    expect(link.text()).toBe('Public view')
+    expect(link.attributes('href')).toBe('https://public.example.org/')
+    expect(link.attributes('data-keep-link')).toBeDefined()
+  })
+
   it('shows the summary and links the four pages in order', () => {
     const wrapper = mount(AppHeader, { props })
     expect(wrapper.text()).toContain('6 machines · 8 guests (1 stopped) · 28 containers')

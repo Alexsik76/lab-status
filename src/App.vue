@@ -12,6 +12,8 @@ import OfflineBanner from './components/OfflineBanner.vue'
 import InfoPanels from './components/InfoPanels.vue'
 import TilesPage from './components/TilesPage.vue'
 import { useArp } from './composables/useArp'
+import { useEventStream } from './composables/useEventStream'
+import { useReachability } from './composables/useReachability'
 import { usePolledSource } from './composables/usePolledSource'
 import { useFocusTarget } from './composables/useFocusTarget'
 import { useLab } from './composables/useLab'
@@ -28,6 +30,7 @@ import { parseRoute, routeHash, type Page } from './presentation/route'
 import { nasStorage, proxmoxSummary, truenasFill, type TileLiveContext } from './presentation/tileLive'
 import { datacenterSummary, isPowerData, isWanData, powerView, proxmoxView, truenasView, wanView } from './presentation/panels'
 import type { SourceStatus } from './types/stream'
+import { fetchSite, NO_SITE, type SiteLinks } from './site'
 
 /** The Topology page and elkjs come in their own chunk, loaded on the first visit. */
 const TopologyPage = defineAsyncComponent({
@@ -156,10 +159,42 @@ watch(
 onMounted(() => {
   if (route.value.focus) focus.show(route.value.focus)
 })
+
+/*
+ * Switching views: the "Public view" button, and the automatic exit to the public page when
+ * this page loses the home network (see useReachability). While the connection is lost the
+ * links to lab services lead nowhere: they are drawn inactive and do not open (by pointer or
+ * keyboard). The page's own pages (#/...) and the "Public view" button stay usable.
+ */
+const site = shallowRef<SiteLinks>(NO_SITE)
+onMounted(async () => {
+  site.value = await fetchSite()
+})
+const { reach, linksOff } = useReachability({ disconnectedAt: useEventStream().disconnectedAt, site })
+const reachText = computed(() =>
+  reach.value === 'checking'
+    ? 'Links are disabled; checking…'
+    : site.value.publicUrl
+      ? 'Links are disabled until it returns; the public view opens by itself once it answers.'
+      : 'Links are disabled until it returns.',
+)
+function blockDeadLinks(event: MouseEvent) {
+  if (!linksOff.value) return
+  const link = (event.target as Element | null)?.closest?.('a[href]')
+  if (!link || link.hasAttribute('data-keep-link') || (link.getAttribute('href') ?? '').startsWith('#')) return
+  event.preventDefault()
+  event.stopPropagation()
+}
 </script>
 
 <template>
-  <main ref="appRoot" class="homelab-app" :class="{ 'is-offline': !!lab.offlineSince }">
+  <main
+    ref="appRoot"
+    class="homelab-app"
+    :class="{ 'is-offline': !!lab.offlineSince, 'links-off': linksOff }"
+    @click.capture="blockDeadLinks"
+    @auxclick.capture="blockDeadLinks"
+  >
     <AppHeader
       :page="page"
       :counts="lab.counts"
@@ -169,8 +204,13 @@ onMounted(() => {
       :stream-state="sources.streamState.value"
       :arp-phase="arp.phase.value"
       :arp-disconnected="arpDisconnected"
+      :public-url="site.publicUrl"
       @refresh="labState.refresh"
     />
+
+    <NoticeBanner v-if="linksOff" kind="error" class="reach-banner">
+      <strong>No connection to the home network.</strong> {{ reachText }}
+    </NoticeBanner>
 
     <Transition name="page" mode="out-in" @enter="restoreScroll" @after-enter="onPageEntered">
       <TilesPage
@@ -282,6 +322,14 @@ onMounted(() => {
 <style>
 *, *::before, *::after {
   box-sizing: border-box;
+}
+
+/* No connection: links to lab services are inactive (see blockDeadLinks). */
+.links-off a[href]:not([href^='#']):not([data-keep-link]) {
+  pointer-events: none;
+  cursor: default;
+  opacity: 0.45;
+  filter: grayscale(1);
 }
 
 body {

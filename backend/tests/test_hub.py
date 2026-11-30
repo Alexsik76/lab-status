@@ -261,3 +261,18 @@ async def test_a_polling_source_polls_while_a_page_is_connected_and_not_after_th
     await asyncio.sleep(0.05)
     assert poller.fetches == stopped_at
     await hub.aclose()
+
+
+async def test_stream_sends_a_named_ping_while_quiet(monkeypatch) -> None:
+    """The page's liveness check needs an event it can see: SSE comments never reach an EventSource."""
+    from app import main as main_module
+
+    monkeypatch.setattr(main_module, "PING_S", 0.01)
+    hub = StreamHub([], grace_s=0.01)
+    events = main_module._stream_events(hub)
+    assert await anext(events) == "retry: 5000\n\n"
+    assert await anext(events) == "event: ping\ndata: {}\n\n"
+    assert await anext(events) == "event: ping\ndata: {}\n\n"
+    await events.aclose()
+    assert hub.subscriber_count == 0
+    await hub.aclose()

@@ -19,10 +19,31 @@ const DOC = {
   updatedAt: '2026-01-02T10:15:00Z',
 }
 
-function stubFetch(body: unknown, ok = true) {
-  const fetchMock = vi.fn(async () => ({ ok, status: ok ? 200 : 503, json: async () => body }))
+const SITE = {
+  publicUrl: 'https://public.example.org',
+  fullUrl: 'https://status.example.net',
+  probeUrl: 'https://probe.example.net',
+}
+
+/** The public endpoint answers `body`; the site settings and the probe answer as given. */
+function stubFetch(body: unknown, ok = true, options: { site?: unknown; probe?: 'up' | 'down' | 'hang' } = {}) {
+  const calls: string[] = []
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    calls.push(url)
+    if (url === '/site.json') return { ok: true, status: 200, json: async () => options.site ?? {} }
+    if (url.startsWith('https://probe.')) {
+      if (options.probe === 'up') return { ok: true, status: 204, json: async () => null }
+      if (options.probe === 'hang')
+        return new Promise((_resolve, reject) =>
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))),
+        )
+      throw new TypeError('Failed to fetch')
+    }
+    return { ok, status: ok ? 200 : 503, json: async () => body }
+  })
   vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
+  return Object.assign(fetchMock, { calls, publicCalls: () => calls.filter((u) => u === PUBLIC_URL) })
 }
 
 afterEach(() => {
@@ -55,13 +76,55 @@ describe('parsePublic', () => {
   })
 })
 
+describe('PublicApp full-version button', () => {
+  it('appears only when the home-network probe answers', async () => {
+    const fetchMock = stubFetch(DOC, true, { site: SITE, probe: 'up' })
+    const wrapper = mount(PublicApp)
+    await flushPromises()
+    const link = wrapper.find('a.full-view')
+    expect(link.exists()).toBe(true)
+    expect(link.text()).toBe('Повна версія')
+    expect(link.attributes('href')).toBe('https://status.example.net/')
+    expect(fetchMock.calls).toContain('https://probe.example.net/')
+    wrapper.unmount()
+  })
+
+  it('is absent from the markup when the probe fails', async () => {
+    stubFetch(DOC, true, { site: SITE, probe: 'down' })
+    const wrapper = mount(PublicApp)
+    await flushPromises()
+    expect(wrapper.find('a').exists()).toBe(false)
+    expect(wrapper.html()).not.toContain('status.example.net')
+    wrapper.unmount()
+  })
+
+  it('is absent when the probe does not answer within 1.5 s', async () => {
+    vi.useFakeTimers()
+    stubFetch(DOC, true, { site: SITE, probe: 'hang' })
+    const wrapper = mount(PublicApp)
+    await vi.advanceTimersByTimeAsync(1_500)
+    await flushPromises()
+    expect(wrapper.find('a').exists()).toBe(false)
+    wrapper.unmount()
+    vi.useRealTimers()
+  })
+
+  it('is absent without settings, and does not probe', async () => {
+    const fetchMock = stubFetch(DOC, true, { site: { fullUrl: 'http://status.example.net', probeUrl: SITE.probeUrl } })
+    const wrapper = mount(PublicApp)
+    await flushPromises()
+    expect(wrapper.find('a').exists()).toBe(false)
+    expect(fetchMock.calls.some((u) => u.startsWith('https://probe.'))).toBe(false)
+    wrapper.unmount()
+  })
+})
+
 describe('PublicApp', () => {
   it('reads only the public endpoint and shows the tiles without links or addresses', async () => {
     const fetchMock = stubFetch({ ...DOC, tiles: DOC.tiles.map((t) => ({ ...t, url: `https://${t.id}.example.org` })) })
     const wrapper = mount(PublicApp)
     await flushPromises()
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect((fetchMock.mock.calls[0] as unknown[])[0]).toBe(PUBLIC_URL)
+    expect(fetchMock.calls.filter((u) => u !== '/site.json')).toEqual([PUBLIC_URL])
     const tiles = wrapper.findAll('.tile')
     expect(tiles).toHaveLength(4)
     expect(wrapper.find('a').exists()).toBe(false)
