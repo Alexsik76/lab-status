@@ -7,8 +7,8 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi import FastAPI, HTTPException, Response
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from .arp import ArpSource
 from .checks import ServiceChecker
@@ -21,6 +21,7 @@ from .polling import PollingSource
 from .proxmox import proxmox_sources
 from .routeros import RouterOsConnection
 from .services import ServicesSource
+from .tiles import RevisionConflict, StoreUnavailable, TileList, TileStore, TilesSource, UnknownTile
 from .wifi import WifiSource
 from .zigbee import ZigbeeSource
 
@@ -37,6 +38,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     netbox = NetBoxClient(settings, netbox_http)
     proxmox_http = httpx.AsyncClient(verify=False)
     portainer_http = httpx.AsyncClient(verify=False)
+    tiles_http = httpx.AsyncClient(verify=False)
 
     async def connect() -> RouterOsConnection:
         return await RouterOsConnection.open(
@@ -63,8 +65,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     for source in containers:
         source.on_change.append(services.on_container)
     app.state.services = services
+    tile_store = TileStore(settings.tiles_dir or None, settings.tiles_require_network_fs)
+    tile_store.load()
+    app.state.tiles = tile_store
+    tiles = TilesSource(tile_store, tiles_http, settings.tiles_period_s)
     app.state.hub = StreamHub(
-        [arp, inventory, services, wifi, zigbee, *proxmox_sources(settings, proxmox_http), *containers],
+        [arp, inventory, services, wifi, zigbee, tiles, *proxmox_sources(settings, proxmox_http), *containers],
         grace_s=settings.stream_grace_s,
     )
     try:
@@ -75,6 +81,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await checks_http.aclose()
         await proxmox_http.aclose()
         await portainer_http.aclose()
+        await tiles_http.aclose()
 
 
 app = FastAPI(title="lab-status-api", lifespan=lifespan, docs_url=None, redoc_url=None)
@@ -101,11 +108,52 @@ async def refresh() -> dict[str, object]:
     """Starts a cycle of every polling source, a container reconcile and a full round of service
     checks at once (the sources currently running)."""
     hub: StreamHub = app.state.hub
-    refreshable = [s for s in hub.sources if isinstance(s, PollingSource | ContainersSource | ServicesSource)]
+    refreshable = [
+        s for s in hub.sources if isinstance(s, PollingSource | ContainersSource | ServicesSource | TilesSource)
+    ]
     for source in refreshable:
         source.refresh()
     names = [source.name for source in refreshable]
     return {"refreshing": names}
+
+
+def _tiles_document(store: TileStore) -> dict[str, object]:
+    return {**store.document, "storage": store.storage()}
+
+
+@app.get("/api/tiles")
+async def get_tiles() -> dict[str, object]:
+    """The Home page's tiles (the page itself reads them from the stream)."""
+    store: TileStore = app.state.tiles
+    store.load()
+    return _tiles_document(store)
+
+
+@app.put("/api/tiles", response_model=None)
+async def put_tiles(body: TileList) -> dict[str, object] | JSONResponse:
+    """Replaces the whole list. 409 with the current list when `revision` is not the latest;
+    503 when the storage cannot be written (`detail` names the reason)."""
+    store: TileStore = app.state.tiles
+    try:
+        await store.replace(body)
+    except RevisionConflict:
+        return JSONResponse(status_code=409, content={"detail": "conflict", "current": _tiles_document(store)})
+    except StoreUnavailable as exc:
+        raise HTTPException(status_code=503, detail=exc.reason) from exc
+    return _tiles_document(store)
+
+
+@app.post("/api/tiles/{tile_id}/click", status_code=204)
+async def click_tile(tile_id: str) -> Response:
+    """Counts one opening of a tile (sent by the page with `navigator.sendBeacon`)."""
+    store: TileStore = app.state.tiles
+    try:
+        await store.click(tile_id)
+    except UnknownTile as exc:
+        raise HTTPException(status_code=404, detail="unknown tile") from exc
+    except StoreUnavailable as exc:
+        raise HTTPException(status_code=503, detail=exc.reason) from exc
+    return Response(status_code=204)
 
 
 def format_sse(message: Message) -> str:

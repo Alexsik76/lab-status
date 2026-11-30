@@ -28,6 +28,16 @@ server {
         add_header X-Accel-Buffering no;
     }
 
+    # Home page tiles: the list (GET, PUT the whole list) and click counts (POST .../click).
+    location ^~ /api/tiles {
+        limit_except GET PUT POST {
+            deny all;
+        }
+        # Uploaded icons travel inline (data: URLs) with the list.
+        client_max_body_size 8m;
+        proxy_pass http://api:8000;
+    }
+
     location / {
         try_files $uri $uri/ /index.html;
     }

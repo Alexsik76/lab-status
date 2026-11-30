@@ -25,6 +25,7 @@ export default defineConfig(({ mode }) => {
             }
           },
         },
+        '/api/tiles': { target: backendUrl },
         '/api/stream': {
           target: backendUrl,
           bypass(req, res) {

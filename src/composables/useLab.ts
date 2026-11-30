@@ -141,6 +141,9 @@ export function useLab(arpPresence?: Readonly<Ref<ArpPresenceIndex>>) {
     /** Message of the failure that made the page unusable. */
     fatalError: computed(() => (tree.value ? null : inventory.errorMessage.value)),
     isRefreshing: readonly(isManualRefreshing),
+    /** Raw live data, for the Home page's tiles. */
+    containers: containerStatuses.data,
+    proxmoxData: proxmox.data,
     updatedAt: inventory.updatedAt,
     refresh,
   }

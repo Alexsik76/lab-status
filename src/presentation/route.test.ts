@@ -8,6 +8,7 @@ describe('parseRoute', () => {
     expect(parseRoute('#/topology')).toEqual({ page: 'topology', focus: null })
     expect(parseRoute('#/topology/')).toEqual({ page: 'topology', focus: null })
     expect(parseRoute('#/arp')).toEqual({ page: 'arp', focus: null })
+    expect(parseRoute('#/home')).toEqual({ page: 'home', focus: null })
     expect(parseRoute('#/elsewhere')).toEqual({ page: 'hosts', focus: null })
   })
 
@@ -21,6 +22,7 @@ describe('parseRoute', () => {
     expect(parseRoute('#/?focus=a"b').focus).toBeNull()
     expect(parseRoute('#/topology?other=1').focus).toBeNull()
     expect(parseRoute('#/arp?focus=3')).toEqual({ page: 'arp', focus: null })
+    expect(parseRoute('#/home?focus=3')).toEqual({ page: 'home', focus: null })
   })
 
   it('round-trips with routeHash', () => {

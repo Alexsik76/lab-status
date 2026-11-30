@@ -43,6 +43,13 @@ class Settings:
     ha_token: str = ""
     #: Seconds the stream sources keep running after the last page disconnected.
     stream_grace_s: float = 10.0
+    #: Directory of the Home page's tiles (`tiles.json` and its backups), meant to be a
+    #: network share; the tiles are read-only unless it is set and, with
+    #: `tiles_require_network_fs`, on a network file system.
+    tiles_dir: str = ""
+    tiles_require_network_fs: bool = True
+    #: Period of the tiles' reachability checks.
+    tiles_period_s: float = 60.0
 
     @property
     def proxmox_enabled(self) -> bool:
@@ -76,4 +83,7 @@ class Settings:
             stream_grace_s=float(env.get("STREAM_GRACE_S") or 10.0),
             ha_url=env.get("HA_URL", "").rstrip("/"),
             ha_token=env.get("HA_TOKEN", ""),
+            tiles_dir=env.get("TILES_DIR", ""),
+            tiles_require_network_fs=env.get("TILES_REQUIRE_NETWORK_FS", "1").strip().lower() not in ("0", "false", "no"),
+            tiles_period_s=float(env.get("TILES_PERIOD_S") or 60.0),
         )

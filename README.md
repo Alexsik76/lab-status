@@ -32,6 +32,9 @@ independent sources:
 A second page, `#/topology`, draws the physical network from NetBox cabling (see
 [Topology](#topology)).
 
+A Home page, `#/home`, shows link tiles in place of a browser's bookmark folder (see
+[Home page (tiles)](#home-page-tiles)).
+
 A third page, `#/arp`, lists the router's ARP table live, each entry matched to the
 NetBox object owning its MAC, with three views: unknown (no NetBox match), active, and
 disconnected (`failed` / `incomplete`).
@@ -531,3 +534,63 @@ Locally:
 ```sh
 docker compose --env-file .env.local up --build
 ```
+
+
+## Home page (tiles)
+
+`#/home` (first in the page switch; `#/` stays the Hosts page) shows link tiles on a grid of
+214 x 84 px cells. Each tile has a logo, a name, a status dot and one live line.
+
+**Storage.** One file, `tiles.json`, in `TILES_DIR` (inside the container `/data/tiles`). In
+`docker-compose.yml` that directory is the volume `tiles`, an SMB share mounted by Docker
+(`type: cifs`) from `TILES_SMB_PATH` (`//<nas>/<share>/<folder>`, the folder must exist) with
+`TILES_SMB_USER` / `TILES_SMB_PASSWORD` (no comma in the password: it is part of the mount
+options). Access depends on the share user's login, not on the address of the host running the
+stack, so the stack can move between hosts unchanged. Docker keeps a volume's options once it
+is created: after changing them, remove the volume (it holds no data itself) and redeploy. The
+backend refuses writes unless the directory is on a network file system (read from
+`/proc/self/mountinfo`; `TILES_REQUIRE_NETWORK_FS=0` turns the check off for development),
+so a local directory never silently holds the list. A save writes a temporary file and moves
+it into place; the version it replaces is copied to `backups/` (the latest 20 are kept). The
+file can be edited by hand; the backend reloads it when its modification time changes.
+
+```
+{ "version": 1, "revision": 7, "updatedAt": "...",
+  "tiles": [{ "id", "name", "url", "icon", "col", "row", "clicks", "pinned", "check", "widget" }] }
+```
+
+- `icon`: null (picked by name or host from the bundled set in `public/tile-icons/`, else a
+  coloured letter), a slug of that set, an http(s) image URL, or an uploaded image as a
+  `data:image/...` URL (scaled to 96 px by the page; at most 256 KB).
+- `clicks`: openings counted (`POST /api/tiles/<id>/click`, sent with `sendBeacon`); kept for a
+  later ordering by use, which is not implemented. Counting changes neither the revision nor the
+  stream. `pinned` marks tiles such an ordering must leave in place.
+- `check`: the backend checks the address. `widget`: the special live line (`portainer`,
+  `proxmox`, `homeassistant`, `netbox`, `labstatus`, or `none`; null: chosen from the icon).
+
+**API.** `GET /api/tiles`; `PUT /api/tiles` with `{revision, tiles}` replaces the whole list
+(409 with the current list when `revision` is stale; 422 for an invalid list; 503 with the
+storage reason `not_configured` / `not_network` / `unreadable` / `write_failed`). Click
+counters of existing tiles are the store's; new tiles keep theirs (an imported export).
+
+**Stream.** The `tiles` source publishes the list (`{"type": "data", "data": document}` with
+`storage: {writable, reason}`) when its revision changes, the check results
+(`{"type": "checks", "checks": {id: {url, up, code, ms, error, since}}}`) when they change, and
+a status event. Every tile with `check` set is fetched every `TILES_PERIOD_S` (60 s) and on
+Refresh (3 s timeout, one retry, at most 8 at a time; any answer below HTTP 500 is up; `ms` is
+the time to the response headers; `since` is when `up` last changed); a new or changed address
+is checked as soon as the list is saved.
+
+**Live line.** Unchecked tiles show their host. Checked tiles show `доступна · 41 мс`, or
+`недоступна · 14 хв` on a red tile (the reason in the tooltip). Five kinds show data the page
+already has instead while reachable: Portainer (containers running), Proxmox (cluster CPU with
+the last hour's line), Home Assistant (Zigbee devices, Wi-Fi clients), NetBox (machines and
+VMs), lab-status (live sources). While the stream is down the dot is unknown.
+
+**Editing.** `Змінити` turns on edit mode: tiles are dragged to any cell (a tile already there
+swaps places) or moved with the arrow keys; a click opens the tile's form (name, address,
+icon, special data, check, pin; delete); empty cells add a tile. When the saved layout is
+wider than the screen the tiles flow in reading order and cannot be arranged there. `Експорт`
+downloads the list as JSON; `Імпорт` replaces it from such a file (or a bare array of
+`{name, url, ...}`) after a confirmation. Saves are optimistic and serialised; a conflict or a
+refused write brings back the server's list with a notice.
