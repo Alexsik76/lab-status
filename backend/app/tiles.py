@@ -77,6 +77,8 @@ class Tile(BaseModel):
     clicks: int = Field(default=0, ge=0)
     pinned: bool = False
     check: bool = True
+    #: Shown on the public page (the public port).
+    public: bool = True
     widget: Literal[WIDGETS] | None = None  # type: ignore[valid-type]
 
     @field_validator("url")
@@ -367,6 +369,8 @@ class TilesSource(Source):
         self.state = IDLE
         self.updated_at: datetime | None = None
         self.rounds = 0
+        self._round_lock = asyncio.Lock()
+        self._round_at: float | None = None  # time.monotonic() of the last completed round
         store.on_change.append(self._on_change)
 
     def _on_change(self, document: dict[str, Any]) -> None:
@@ -403,6 +407,17 @@ class TilesSource(Source):
         finally:
             self._running = False
 
+    async def latest(self) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+        """For readers without a subscription (the public view): the tiles and their checks.
+        While the source runs it answers from its state; otherwise it re-reads the list and
+        runs a full round when none completed within the period (one at a time)."""
+        if not self._running:
+            async with self._round_lock:
+                if self._round_at is None or time.monotonic() - self._round_at > self.period_s:
+                    self.store.load()
+                    await self.check_round(full=True)
+        return self.store.document["tiles"], self.checks
+
     async def check_round(self, full: bool = True) -> None:
         """Checks every target (`full`), or only those without a result for their address."""
         targets = self._targets()
@@ -421,6 +436,7 @@ class TilesSource(Source):
             checks[tile_id] = {"url": pending[tile_id], **result, "since": since}
         self.rounds += 1
         self.updated_at = self._clock()
+        self._round_at = time.monotonic()
         if checks != self.checks:
             self.checks = checks
             self.publish(self._checks_event())

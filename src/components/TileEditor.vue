@@ -17,6 +17,7 @@ const draft = reactive({
   name: props.tile.name,
   url: props.tile.url,
   check: props.tile.check,
+  public: props.tile.public,
   pinned: props.tile.pinned,
   widget: (props.tile.widget ?? 'auto') as TileWidget | 'auto',
 })
@@ -49,6 +50,7 @@ const result = computed<Tile>(() => ({
   url: draft.url.trim(),
   icon: icon.value,
   check: draft.check,
+  public: draft.public,
   pinned: draft.pinned,
   widget: draft.widget === 'auto' ? null : draft.widget,
 }))
@@ -203,6 +205,10 @@ onMounted(() => nextTick(() => nameInput.value?.focus()))
       <label class="check">
         <input v-model="draft.check" type="checkbox" />
         <span>Перевіряти доступність (сервер дашборда, щохвилини)</span>
+      </label>
+      <label class="check">
+        <input v-model="draft.public" type="checkbox" />
+        <span>Публічна: показувати на публічній сторінці</span>
       </label>
       <label class="check">
         <input v-model="draft.pinned" type="checkbox" />

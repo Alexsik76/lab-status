@@ -6,7 +6,7 @@ import { createEventStream, type EventStream } from './useEventStream'
 import { STORAGE_MESSAGES, useTiles } from './useTiles'
 
 const tile = (id: string, col: number): Tile => ({
-  id, name: id, url: `https://${id}.example.test`, icon: null, col, row: 0, clicks: 0, pinned: false, check: true, widget: null,
+  id, name: id, url: `https://${id}.example.test`, icon: null, col, row: 0, clicks: 0, pinned: false, check: true, public: true, widget: null,
 })
 const doc = (revision: number, tiles: Tile[], writable = true): TilesDocument => ({
   version: 1, revision, updatedAt: null, tiles, storage: { writable, reason: writable ? null : 'not_network' },

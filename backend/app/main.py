@@ -72,6 +72,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     tile_store.load()
     app.state.tiles = tile_store
     tiles = TilesSource(tile_store, tiles_http, settings.tiles_period_s)
+    app.state.tiles_source = tiles
     extra = []
     if settings.truenas_url and settings.truenas_token:
         extra.append(
@@ -117,17 +118,11 @@ async def service_status() -> list[dict[str, object]]:
 async def public() -> JSONResponse:
     """The public view's data, built from an allow-list (see app/public.py). The only backend
     route the public port exposes. Upstream reads happen at most once per source period
-    (cached otherwise), so visitors cannot multiply NetBox reads or checks."""
+    (cached otherwise), so visitors cannot multiply NetBox reads or tile checks."""
     inventory: InventorySource = app.state.inventory
-    services: ServicesSource = app.state.services
-    await inventory.ensure_fresh()
-    try:
-        checks = await services.latest()
-    except InventoryUnavailable:
-        checks = []
-    if inventory.parts.inventory is None and inventory.parts.services is None:
-        raise HTTPException(status_code=503, detail="unavailable")
-    document = build_public(inventory.parts.inventory, inventory.parts.services, checks, iso(services.updated_at))
+    tiles_source: TilesSource = app.state.tiles_source
+    _, (tiles, checks) = await asyncio.gather(inventory.ensure_fresh(), tiles_source.latest())
+    document = build_public(inventory.parts.inventory, tiles, checks, iso(tiles_source.updated_at))
     return JSONResponse(document, headers={"Cache-Control": "public, max-age=30"})
 
 

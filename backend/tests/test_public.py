@@ -1,9 +1,12 @@
+import asyncio
 import json
+import time
 
-from app.public import build_public, is_public, public_url
+import httpx
 
-PUBLIC = {"id": 1, "slug": "public", "name": "public"}
-OTHER = {"id": 2, "slug": "monitoring", "name": "monitoring"}
+from app import tiles as tiles_module
+from app.public import build_public
+from app.tiles import Tile, TilesSource
 
 INVENTORY = {
     "device_list": [
@@ -14,85 +17,114 @@ INVENTORY = {
     "virtual_machine_list": [
         {"id": "10", "name": "vm-docker", "status": "active", "virtual_machine_type": {"name": "KVM"}},
         {"id": "11", "name": "ct-dns", "status": "active", "virtual_machine_type": {"name": "LXC"}},
-        {"id": "12", "name": "grafana", "status": "active", "virtual_machine_type": {"name": "Docker"},
-         "custom_fields": {"alias": "grafana", "host": 10}},
+        {"id": "12", "name": "grafana", "status": "active", "virtual_machine_type": {"name": "Docker"}},
         {"id": "13", "name": "wiki", "status": "active", "virtual_machine_type": {"name": "Docker"}},
         {"id": "14", "name": "old", "status": "inventory", "virtual_machine_type": {"name": "Docker"}},
     ],
     "service_list": [],
 }
 
-
-def service(id_, name, parent_id, *, tags=(), public=None, description="", check=False, parent_type="virtualization.virtualmachine"):
-    return {
-        "id": id_, "name": name, "description": description, "ports": [3000],
-        "parent_object_type": parent_type, "parent": {"id": parent_id, "name": f"parent-{parent_id}"},
-        "tags": list(tags), "ipaddresses": [{"address": "192.0.2.20/24"}],
-        "custom_fields": {"public_url": public, "check": check, "scheme": "http", "note": "internal note"},
-    }
-
-
-SERVICES = [
-    # Public and checked itself.
-    service(100, "web", 12, tags=[PUBLIC], public="https://grafana.example.org/", description="Grafana", check=True),
-    # Public, not checked; its parent's checked service is down.
-    service(101, "web", 13, tags=[PUBLIC, OTHER], public="https://wiki.example.org"),
-    service(102, "health", 13, check=True),
-    # Public, nothing checked on its parent.
-    service(103, "ui", 11, tags=[PUBLIC], public="https://dns.example.org"),
-    # A public URL without the tag: not public.
-    service(104, "admin", 10, tags=[OTHER], public="https://admin.example.org", check=True),
-    # The tag without a usable URL: skipped.
-    service(105, "bad", 10, tags=[PUBLIC], public="ftp://files.example.org"),
-    service(106, "none", 10, tags=[PUBLIC]),
+TILES = [
+    {"id": "a1", "name": "Grafana", "url": "https://grafana.example.org", "icon": None, "col": 0, "row": 0,
+     "clicks": 41, "pinned": True, "check": True, "widget": "netbox"},
+    {"id": "b2", "name": "Recipes", "url": "https://recipes.example.org", "icon": "data:image/png;base64,AAAA",
+     "col": 1, "row": 0, "clicks": 3, "pinned": False, "check": True, "widget": None},
+    {"id": "c3", "name": "Moved", "url": "https://new.example.org", "icon": "grafana", "col": 0, "row": 2,
+     "clicks": 0, "pinned": False, "check": True, "widget": None},
+    {"id": "d4", "name": "Docs", "url": "https://docs.example.org", "icon": None, "col": 3, "row": 2,
+     "clicks": 0, "pinned": False, "check": False, "widget": None},
 ]
 
-CHECKS = [
-    {"name": "parent-12/web", "url": "http://192.0.2.20:3000", "up": True, "code": 200, "error": "", "service_id": 100, "public_url": "https://grafana.example.org"},
-    {"name": "parent-13/health", "url": "http://192.0.2.21:3000", "up": False, "code": 0, "error": "connection failed", "service_id": 102, "public_url": None},
-    {"name": "parent-10/admin", "url": "http://192.0.2.22:3000", "up": True, "code": 200, "error": "", "service_id": 104, "public_url": "https://admin.example.org"},
-]
+CHECKS = {
+    "a1": {"url": "https://grafana.example.org", "up": True, "code": 200, "ms": 26, "error": "", "since": "2026-01-02T09:00:00Z"},
+    "b2": {"url": "https://recipes.example.org", "up": False, "code": 0, "ms": None, "error": "connection failed", "since": "2026-01-02T09:58:00Z"},
+    # A result for the tile's earlier address.
+    "c3": {"url": "https://old.example.org", "up": True, "code": 200, "ms": 10, "error": "", "since": "2026-01-01T00:00:00Z"},
+    "d4": {"url": "https://docs.example.org", "up": True, "code": 200, "ms": 10, "error": "", "since": "2026-01-01T00:00:00Z"},
+}
 
 
-def test_public_services_and_states() -> None:
-    doc = build_public(INVENTORY, SERVICES, CHECKS, "2026-01-02T10:00:00Z")
-    assert doc["services"] == [
-        {"name": "Grafana", "url": "https://grafana.example.org", "state": "up"},
-        {"name": "ui", "url": "https://dns.example.org", "state": "unknown"},
-        {"name": "web", "url": "https://wiki.example.org", "state": "down"},
+def test_tiles_are_read_only_and_reduced() -> None:
+    doc = build_public(INVENTORY, TILES, CHECKS, "2026-01-02T10:00:00Z")
+    assert doc["tiles"] == [
+        {"id": "a1", "name": "Grafana", "url": "https://grafana.example.org", "icon": None, "col": 0, "row": 0,
+         "check": True, "status": {"up": True, "ms": 26, "since": "2026-01-02T09:00:00Z"}},
+        {"id": "b2", "name": "Recipes", "url": "https://recipes.example.org", "icon": "data:image/png;base64,AAAA",
+         "col": 1, "row": 0, "check": True, "status": {"up": False, "ms": None, "since": "2026-01-02T09:58:00Z"}},
+        {"id": "c3", "name": "Moved", "url": "https://new.example.org", "icon": "grafana", "col": 0, "row": 2,
+         "check": True, "status": None},
+        {"id": "d4", "name": "Docs", "url": "https://docs.example.org", "icon": None, "col": 3, "row": 2,
+         "check": False, "status": None},
     ]
     assert doc["updatedAt"] == "2026-01-02T10:00:00Z"
 
 
+def test_only_public_tiles() -> None:
+    hidden = {**TILES[0], "id": "h9", "name": "Hidden", "url": "https://hidden.example.org", "col": 5, "public": False}
+    shown = {**TILES[1], "public": True}
+    doc = build_public(None, [hidden, shown, TILES[2]], CHECKS, None)
+    assert [t["id"] for t in doc["tiles"]] == ["b2", "c3"]
+    assert "hidden" not in json.dumps(doc).lower()
+
+
 def test_counts_leave_out_reserve() -> None:
-    doc = build_public(INVENTORY, SERVICES, CHECKS, None)
-    assert doc["counts"] == {"machines": 2, "guests": 2, "containers": 2, "services": {"up": 2, "total": 3}}
+    assert build_public(INVENTORY, [], {}, None)["counts"] == {"machines": 2, "guests": 2, "containers": 2}
+    assert build_public(None, [], {}, None)["counts"] == {"machines": None, "guests": None, "containers": None}
 
 
 def test_only_allowed_keys() -> None:
-    doc = build_public(INVENTORY, SERVICES, CHECKS, None)
-    assert set(doc) == {"services", "counts", "updatedAt"}
-    assert all(set(entry) == {"name", "url", "state"} for entry in doc["services"])
-    assert set(doc["counts"]) == {"machines", "guests", "containers", "services"}
-    assert set(doc["counts"]["services"]) == {"up", "total"}
+    doc = build_public(INVENTORY, TILES, CHECKS, None)
+    assert set(doc) == {"tiles", "counts", "updatedAt"}
+    for tile in doc["tiles"]:
+        assert set(tile) == {"id", "name", "url", "icon", "col", "row", "check", "status"}
+        assert tile["status"] is None or set(tile["status"]) == {"up", "ms", "since"}
 
 
 def test_no_private_data_leaks() -> None:
-    text = json.dumps(build_public(INVENTORY, SERVICES, CHECKS, None))
-    for private in ("192.0.2.", "core-switch", "hv-one", "parent-", "vm-docker", "admin.example.org",
-                    "connection failed", "internal note", "monitoring", "ftp://"):
+    text = json.dumps(build_public(INVENTORY, TILES, CHECKS, None))
+    for private in ("192.0.2.", "core-switch", "hv-one", "vm-docker", "clicks", "pinned", "widget",
+                    "connection failed", "old.example.org", "storage", "revision"):
         assert private not in text
 
 
-def test_missing_inventory() -> None:
-    doc = build_public(None, None, [], None)
-    assert doc == {"services": [], "counts": {"machines": None, "guests": None, "containers": None,
-                                              "services": {"up": 0, "total": 0}}, "updatedAt": None}
+class _Store:
+    def __init__(self) -> None:
+        self.document = {"tiles": [TILES[0]]}
+        self.on_change: list = []
+        self.loads = 0
+        self.writable = True
+
+    def load(self) -> bool:
+        self.loads += 1
+        return True
+
+    def storage(self) -> dict:
+        return {"writable": True, "reason": None}
 
 
-def test_public_url_rules() -> None:
-    assert public_url({"custom_fields": {"public_url": " https://a.example.org/ "}}) == "https://a.example.org"
-    assert public_url({"custom_fields": {"public_url": "https://user:pw@a.example.org"}}) is None
-    assert public_url({"custom_fields": {"public_url": "a.example.org"}}) is None
-    assert public_url({"custom_fields": {}}) is None
-    assert is_public({"tags": [PUBLIC]}) and not is_public({"tags": [OTHER]}) and not is_public({})
+async def test_latest_checks_once_per_period(monkeypatch) -> None:
+    calls: list[str] = []
+
+    async def fake_check(client: httpx.AsyncClient, url: str) -> dict:
+        calls.append(url)
+        await asyncio.sleep(0.01)
+        return {"up": True, "code": 200, "ms": 5, "error": ""}
+
+    monkeypatch.setattr(tiles_module, "check_url", fake_check)
+    store = _Store()
+    source = TilesSource(store, httpx.AsyncClient(), period_s=60)  # type: ignore[arg-type]
+    results = await asyncio.gather(*(source.latest() for _ in range(5)))
+    assert calls == ["https://grafana.example.org"]
+    tiles, checks = results[-1]
+    assert tiles == [TILES[0]] and checks["a1"]["up"] is True
+    await source.latest()
+    assert len(calls) == 1 and store.loads == 1
+    source._round_at = time.monotonic() - 61
+    await source.latest()
+    assert len(calls) == 2
+
+
+def test_tiles_saved_before_the_flag_are_public() -> None:
+    old = {k: v for k, v in TILES[0].items() if k != "public"}
+    assert Tile(**old).public is True
+    assert Tile(**{**old, "public": False}).public is False

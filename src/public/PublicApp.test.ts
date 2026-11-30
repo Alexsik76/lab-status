@@ -3,13 +3,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import PublicApp from './PublicApp.vue'
 import { countsLine, parsePublic, PUBLIC_URL } from './api'
 
+const tile = (id: string, col: number, row: number, extra: Record<string, unknown> = {}) => ({
+  id, name: id, url: `https://${id}.example.org`, icon: null, col, row, check: true,
+  status: { up: true, ms: 20, since: '2026-01-02T09:00:00Z' }, ...extra,
+})
+
 const DOC = {
-  services: [
-    { name: 'Grafana', url: 'https://grafana.example.org', state: 'up' },
-    { name: 'Recipes', url: 'https://recipes.example.org', state: 'down' },
-    { name: 'Wiki', url: 'https://wiki.example.org', state: 'unknown' },
+  tiles: [
+    tile('grafana', 0, 0),
+    tile('recipes', 1, 0, { status: { up: false, ms: null, since: '2026-01-02T09:58:00Z' } }),
+    tile('wiki', 0, 1, { status: null }),
+    tile('docs', 2, 1, { check: false, status: null }),
   ],
-  counts: { machines: 4, guests: 7, containers: 19, services: { up: 11, total: 12 } },
+  counts: { machines: 4, guests: 7, containers: 19 },
   updatedAt: '2026-01-02T10:15:00Z',
 }
 
@@ -25,25 +31,23 @@ afterEach(() => {
 
 describe('parsePublic', () => {
   it('keeps only the allowed fields', () => {
-    const doc = parsePublic({
-      ...DOC,
-      services: [{ ...DOC.services[0], ip: '192.0.2.1', mac: '00:00:5E:00:53:01' }],
-      extra: 'secret',
-    })
-    expect(doc.services).toEqual([DOC.services[0]])
-    expect(Object.keys(doc).sort()).toEqual(['counts', 'services', 'updatedAt'])
+    const doc = parsePublic({ ...DOC, tiles: [{ ...DOC.tiles[0], clicks: 9, pinned: true }], extra: 'x' })
+    expect(doc.tiles).toEqual([DOC.tiles[0]])
+    expect(Object.keys(doc).sort()).toEqual(['counts', 'tiles', 'updatedAt'])
   })
 
-  it('drops entries without an http(s) URL or a name', () => {
+  it('drops tiles without an http(s) URL, a name or a free cell, and unsafe icons', () => {
     const doc = parsePublic({
-      services: [
-        { name: 'X', url: 'javascript:alert(1)', state: 'up' },
-        { name: '', url: 'https://a.example.org', state: 'up' },
-        { name: 'Y', url: 'https://y.example.org/', state: 'weird' },
+      tiles: [
+        tile('a', 0, 0, { url: 'javascript:alert(1)' }),
+        tile('b', 0, 0, { name: '' }),
+        tile('c', 0, 0, { icon: 'javascript:x' }),
+        tile('d', 0, 0),
+        tile('e', 1, 0, { icon: 'data:image/png;base64,AAAA' }),
       ],
     })
-    expect(doc.services).toEqual([{ name: 'Y', url: 'https://y.example.org', state: 'unknown' }])
-    expect(doc.counts).toEqual({ machines: null, guests: null, containers: null, services: { up: 0, total: 0 } })
+    expect(doc.tiles.map((t) => [t.id, t.icon])).toEqual([['c', null], ['e', 'data:image/png;base64,AAAA']])
+    expect(doc.counts).toEqual({ machines: null, guests: null, containers: null })
   })
 
   it('writes the counts line', () => {
@@ -52,26 +56,29 @@ describe('parsePublic', () => {
 })
 
 describe('PublicApp', () => {
-  it('reads only the public endpoint and shows each public service', async () => {
+  it('reads only the public endpoint and shows each tile as a link, read-only', async () => {
     const fetchMock = stubFetch(DOC)
     const wrapper = mount(PublicApp)
     await flushPromises()
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect((fetchMock.mock.calls[0] as unknown[])[0]).toBe(PUBLIC_URL)
     const links = wrapper.findAll('a.tile')
-    expect(links.map((a) => a.attributes('href'))).toEqual(DOC.services.map((s) => s.url))
-    expect(links[0].attributes('target')).toBe('_blank')
-    expect(links[1].find('.tile-body').classes()).toContain('is-down')
+    expect(links).toHaveLength(4)
+    expect(links.map((a) => a.attributes('target'))).toEqual(['_blank', '_blank', '_blank', '_blank'])
+    const recipes = links.find((a) => a.attributes('href') === 'https://recipes.example.org')!
+    expect(recipes.find('.tile-body').classes()).toContain('is-down')
+    expect(recipes.attributes('aria-label')).toBe('recipes: недоступна')
     expect(wrapper.text()).toContain('4 machines · 7 guests · 19 containers')
-    expect(wrapper.text()).toContain('служби працюють: 11 з 12')
+    expect(wrapper.find('button').exists()).toBe(false)
+    expect(wrapper.find('nav').exists()).toBe(false)
     wrapper.unmount()
   })
 
-  it('says so when there are no public services', async () => {
-    stubFetch({ ...DOC, services: [] })
+  it('says so when there are no tiles', async () => {
+    stubFetch({ ...DOC, tiles: [] })
     const wrapper = mount(PublicApp)
     await flushPromises()
-    expect(wrapper.text()).toContain('Публічних служб немає.')
+    expect(wrapper.text()).toContain('Плиток немає.')
     wrapper.unmount()
   })
 

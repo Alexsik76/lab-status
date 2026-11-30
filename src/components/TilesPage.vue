@@ -106,6 +106,7 @@ function addAt(cell?: { col: number; row: number }) {
     clicks: 0,
     pinned: false,
     check: true,
+    public: true,
     widget: null,
   }
 }
