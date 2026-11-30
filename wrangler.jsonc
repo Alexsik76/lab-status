@@ -1,14 +1,17 @@
-// The public page's service (see README, Public page). Addresses, the custom domain and the
+// The public page's service (see README, Public page). Its code is in cloudflare/; this file
+// is at the repository root so that Wrangler finds it from the root (Workers Builds' preview
+// command runs there) and from cloudflare/ (the production deploy command; Wrangler looks
+// in parent directories). Addresses, the custom domain and the
 // HOME_KEY secret are set in the Cloudflare dashboard, never here.
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
+  "$schema": "cloudflare/node_modules/wrangler/config-schema.json",
   "name": "lab-status-public",
-  "main": "src/worker.ts",
+  "main": "cloudflare/src/worker.ts",
   "compatibility_date": "2026-11-01",
-  // The public build (vite.public.config.ts at the repository root writes it, _headers included).
+  // The public build (vite.public.config.ts writes it, _headers included).
   // Files are served without running the script; only /live, /home and /api/public reach it.
   "assets": {
-    "directory": "../dist-public",
+    "directory": "./dist-public",
     "not_found_handling": "none"
   },
   "durable_objects": {

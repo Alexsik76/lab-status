@@ -663,8 +663,10 @@ rule on `/live` (the free plan includes one) limits each address.
 3. The stack: `RELAY_URL=wss://<public domain>/home`, `RELAY_KEY=<the same key>`,
    `SITE_PUBLIC_URL=https://<public domain>`.
 
-Local run: `npm run build:public`, then in `cloudflare/` put `HOME_KEY=...` into `.dev.vars`
-and run `npx wrangler dev`; `npm test` there runs the integration tests against it.
+The Worker's settings are `wrangler.jsonc` at the repository root (its code is in `cloudflare/`), so
+Wrangler finds them from the root and from `cloudflare/`. Local run: `npm run build:public`, put
+`HOME_KEY=...` into `.dev.vars` at the root, then in `cloudflare/` run `npx wrangler dev`;
+`npm test` there runs the integration tests against it.
 
 **What is public.** The Home page's tiles whose "Публічна" flag is set in the tile editor
 (the tile field `public`; tiles saved before the flag existed count as public), for viewing
