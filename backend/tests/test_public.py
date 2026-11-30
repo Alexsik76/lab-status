@@ -169,3 +169,28 @@ def test_panels_copy_only_allowed_fields() -> None:
     for secret in ("secret-vm", "hv-one", "nas-share", "ether-wan", "sensor.x", "/mnt/x"):
         assert secret not in text
     assert build_panels(None, None, None, None, None) == {"wan": None, "proxmox": None, "truenas": None, "power": None}
+
+
+async def test_public_endpoint_answers_the_document() -> None:
+    """The internal port's GET /api/public: the same document the relay sends, never cached."""
+    from types import SimpleNamespace
+
+    from app import main as main_module
+    from app.hub import StreamHub
+
+    async def ensure_fresh() -> None:
+        return None
+
+    async def latest() -> tuple[list, dict]:
+        return [], {}
+
+    state = main_module.app.state
+    state.inventory = SimpleNamespace(ensure_fresh=ensure_fresh, parts=SimpleNamespace(inventory=None))
+    state.tiles_source = SimpleNamespace(latest=latest, updated_at=None)
+    state.hub = StreamHub([])
+    transport = httpx.ASGITransport(app=main_module.app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://api") as api:
+        response = await api.get("/api/public")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-cache"
+    assert response.json()["tiles"] == []

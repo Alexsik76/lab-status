@@ -14,11 +14,14 @@ function setVisibility(value: DocumentVisibilityState) {
 }
 
 const streams: EventStream[] = []
-function stream() {
+function stream(options: { livenessMs?: number; win?: Window } = {}) {
   const s = createEventStream({
     url: '/api/stream',
     hiddenCloseMs: 10_000,
     eventSource: FakeEventSource as unknown as typeof EventSource,
+    // The liveness check has its own tests below.
+    livenessMs: options.livenessMs ?? 0,
+    win: options.win,
   })
   streams.push(s)
   return s
@@ -34,6 +37,133 @@ beforeEach(() => {
 afterEach(() => {
   streams.splice(0).forEach((s) => s.close())
   vi.useRealTimers()
+})
+
+describe('createEventStream liveness', () => {
+  function fakeWindow() {
+    const target = new EventTarget()
+    const connection = new EventTarget()
+    return Object.assign(target, { navigator: { connection } }) as unknown as Window & {
+      navigator: { connection: EventTarget }
+    }
+  }
+
+  it('keeps a connection alive with pings', () => {
+    const s = stream({ livenessMs: 5_000 })
+    latest().open()
+    for (let i = 0; i < 10; i++) {
+      vi.advanceTimersByTime(2_000)
+      latest().emit('ping', {})
+    }
+    expect(FakeEventSource.instances).toHaveLength(1)
+    expect(s.state.value).toBe('open')
+    expect(s.disconnectedAt.value).toBeNull()
+  })
+
+  it('counts a connection silent for two missed beats as lost, and reopens it', () => {
+    const s = stream({ livenessMs: 5_000 })
+    latest().open()
+    latest().emit('ping', {})
+    vi.advanceTimersByTime(5_000)
+    expect(s.disconnectedAt.value).toBeNull()
+    vi.advanceTimersByTime(1_000)
+    expect(s.state.value).toBe('error')
+    expect(s.disconnectedAt.value).toBeInstanceOf(Date)
+    expect(FakeEventSource.instances[0]!.closed).toBe(true)
+    vi.advanceTimersByTime(2_000)
+    expect(FakeEventSource.instances).toHaveLength(2)
+    latest().open()
+    expect(s.disconnectedAt.value).toBeNull()
+  })
+
+  it('counts any event as a sign of life', () => {
+    const s = stream({ livenessMs: 5_000 })
+    s.on('arp', () => {})
+    latest().open()
+    for (let i = 0; i < 5; i++) {
+      vi.advanceTimersByTime(4_000)
+      latest().emit('arp', { type: 'remove', id: '*1' })
+    }
+    expect(s.disconnectedAt.value).toBeNull()
+  })
+
+  it('gives up on a connection attempt that hangs', () => {
+    const s = stream({ livenessMs: 5_000 })
+    vi.advanceTimersByTime(6_000)
+    expect(s.disconnectedAt.value).toBeInstanceOf(Date)
+    expect(FakeEventSource.instances[0]!.closed).toBe(true)
+  })
+
+  it('does not count a paused (hidden) stream as lost', () => {
+    const s = stream({ livenessMs: 5_000 })
+    latest().open()
+    setVisibility('hidden')
+    for (let i = 0; i < 5; i++) {
+      vi.advanceTimersByTime(2_000)
+      latest().emit('ping', {})
+    }
+    vi.advanceTimersByTime(60_000)
+    expect(s.state.value).toBe('paused')
+    expect(s.disconnectedAt.value).toBeNull()
+  })
+
+  it('checks at once when the tab comes back from the background', () => {
+    const s = stream({ livenessMs: 5_000 })
+    latest().open()
+    setVisibility('hidden')
+    // Timers of a background tab are throttled: nothing ran while the connection went silent.
+    vi.setSystemTime(Date.now() + 8_000)
+    setVisibility('visible')
+    expect(s.disconnectedAt.value).toBeInstanceOf(Date)
+  })
+
+  it('treats going offline as a loss at once, and coming online as a reason to reconnect at once', () => {
+    const win = fakeWindow()
+    const s = stream({ livenessMs: 5_000, win })
+    latest().open()
+    win.dispatchEvent(new Event('offline'))
+    expect(s.state.value).toBe('error')
+    expect(s.disconnectedAt.value).toBeInstanceOf(Date)
+    expect(FakeEventSource.instances).toHaveLength(1)
+    win.dispatchEvent(new Event('online'))
+    expect(FakeEventSource.instances).toHaveLength(2)
+    latest().open()
+    expect(s.disconnectedAt.value).toBeNull()
+  })
+
+  it('checks an open connection when the network changes', () => {
+    const win = fakeWindow()
+    const s = stream({ livenessMs: 5_000, win })
+    latest().open()
+    vi.setSystemTime(Date.now() + 5_500)
+    win.navigator.connection.dispatchEvent(new Event('change'))
+    expect(s.disconnectedAt.value).toBeInstanceOf(Date)
+  })
+
+  it('reopens at once, unnoticed, when the backend retires the stream', () => {
+    const s = stream({ livenessMs: 5_000 })
+    const received: unknown[] = []
+    s.on('arp', (data) => received.push(data))
+    latest().open()
+    latest().emit('reconnect', {})
+    expect(FakeEventSource.instances).toHaveLength(2)
+    expect(FakeEventSource.instances[0]!.closed).toBe(true)
+    expect(s.state.value).toBe('open')
+    expect(s.disconnectedAt.value).toBeNull()
+    latest().open()
+    latest().emit('arp', { type: 'remove', id: '*1' })
+    expect(received).toEqual([{ type: 'remove', id: '*1' }])
+  })
+
+  it('stops listening when closed', () => {
+    const win = fakeWindow()
+    const s = stream({ livenessMs: 5_000, win })
+    latest().open()
+    s.close()
+    win.dispatchEvent(new Event('online'))
+    vi.advanceTimersByTime(60_000)
+    expect(FakeEventSource.instances).toHaveLength(1)
+  })
 })
 
 describe('createEventStream', () => {

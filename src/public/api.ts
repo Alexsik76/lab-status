@@ -3,8 +3,6 @@ import type { PowerData, WanData } from '../types/panels'
 import type { PublicCounts, PublicDocument, PublicPanels, PublicPool, PublicTile } from '../types/public'
 
 export const PUBLIC_URL = '/api/public'
-/** Refresh period of the public page (the backend's own data is at most this old plus its periods). */
-export const PUBLIC_PERIOD_MS = 60_000
 
 function count(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null

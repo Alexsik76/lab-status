@@ -72,6 +72,14 @@ only while at least one page is connected: the first subscriber starts them, and
 last one leaves they keep running for `STREAM_GRACE_S` seconds (default 10) and stop only
 if nobody reconnected, so a page reload reuses the running sessions. A new subscriber, and
 a client that fell too far behind, first receives each source's current state.
+While it has nothing else to send, the stream sends `event: ping` (`data: {}`) every 2 s: a
+named event, because an `EventSource` never sees SSE comments. The page counts a connection
+(or a connection attempt) without any event for 5 s, two missed beats, as lost and reopens it;
+the browser's `offline` event counts as a loss at once, and `online`, a Network Information
+`change` and the tab coming back from the background check at once. A stream lives at most
+two minutes: then the backend sends `event: reconnect` and ends it, and the page opens a new one
+at once without showing anything (the new connection re-sends each source's state), so a
+connection nobody watches cannot hold the sources running.
 `GET /api/health` reports the subscriber count and each source's state.
 
 Polling sources (`inventory`, `proxmox`, `metrics`, `wifi`, `zigbee`; `containers` and `services` alike) publish two kinds of events: `{"type": "data", "data": ...}`
@@ -491,6 +499,9 @@ Its events are `status`, `snapshot`, `upsert` and `remove`.
 | `POWER_GRID_MIN_VOLTAGE` | api | optional: voltage from which the grid counts as present, default `100` |
 | `POWER_BATTERY_CAPACITY_WH`, `POWER_BATTERY_RESERVE_PCT` | api | optional: battery capacity and the charge kept in reserve (default `0`), for the outage runtime estimate; no estimate without a capacity |
 | `POWER_PERIOD_S` | api | optional: power polling period, default `30` |
+| `SITE_PUBLIC_URL` | web | optional: the public page's address, see [Switching views](#switching-views) |
+| `RELAY_URL`, `RELAY_KEY` | api | optional: the public page's relay (`wss://<public domain>/home`) and its key, see [Public view](#public-view) |
+| `RELAY_PERIOD_S` | api | optional: the relay sends the document at most once per this many seconds, default and minimum `1` |
 | `BACKEND_URL` | dev server | optional: where the backend runs, default `http://127.0.0.1:8000` |
 
 The browser calls its own origin only:
@@ -547,7 +558,7 @@ Production runs as a **Portainer Git stack** (Docker Compose) built from this re
 | Compose file | `docker-compose.yml` |
 | Images | built on the Docker host at deploy time (`build:`), nothing is pulled from a registry |
 | Environment | the variables from [Configuration](#configuration), set in the stack (not in the repository) |
-| Exposed ports | `web` on host port `8081` (full page) and `8082` (public page); `api` is reachable only inside the stack network |
+| Exposed ports | `web` on host port `8081` (full page, internal network only); `api` is reachable only inside the stack network. The public page is on Cloudflare ([Public view](#public-view)) |
 | Automatic updates | off: a push to `main` changes nothing until the stack is redeployed |
 
 Flow:
@@ -563,7 +574,7 @@ Flow:
    stack's deployed commit (`GitConfig.ConfigHash`) equals the merge commit, and the page loads
    with data.
 
-The public address is served by a reverse proxy in front of host port `8081` (e.g.
+The full page's address is served by an internal reverse proxy in front of host port `8081` (e.g.
 `https://status.example.com` -> `http://192.0.2.20:8081`). It must not buffer
 `/api/stream` (Server-Sent Events); nginx sends `X-Accel-Buffering: no` for it.
 
@@ -578,19 +589,71 @@ docker compose --env-file .env.local up --build
 
 ## Public view
 
-The `web` container has a second entrance, container and host port `8082`
-(`nginx/public.conf.template`), meant to be the only one an outer tunnel or proxy points at.
-It serves:
+The public page is not served from home. It is a separate build (`src/public/`, built into
+`dist-public/` by `npm run build:public`), deployed with a small Cloudflare service
+(`cloudflare/`: a Worker with static assets and one Durable Object). Home keeps one outgoing
+WebSocket to that service and nothing from the internet connects to home: no tunnel route,
+no open port. Port `8081` (the full page) is never put into a tunnel.
 
-- `/` and its static files: the public page, a separate build (`src/public/`, built into
-  `dist-public/` and served from its own root `/usr/share/nginx/public`), so none of the full
-  page's code is there;
-- `GET /api/public` (rate-limited; other methods 403).
+```
+visitors ──wss /live──▶ Cloudflare (static page + relay object) ◀──wss /home── home (api)
+```
 
-Everything else is 404 on that port: the event stream, refresh, tiles, health and every other
-backend route are not proxied, and there is no fallback that answers an unknown path with a
-page. `backend/tests/test_public_port.py` runs nginx with that file and checks it. Port
-`8081` is unchanged.
+- **Static files** (`dist-public/`, with a `_headers` file the build writes: content security
+  policy, `nosniff`, no referrer, no framing, `no-cache` for the page, immutable assets) are
+  served by Workers static assets without running the script.
+- **`/live`** (WebSocket, only from the page's own origin): a visitor's feed. On connect the
+  relay sends home's state and the latest document at once, then every change. A visitor that
+  sends anything is disconnected. At most `MAX_VIEWERS` (default 200) at once; more get 503.
+- **`/home`** (WebSocket, `Authorization: Bearer <HOME_KEY>`): home's single connection
+  (`app/relay.py`). A new one replaces the old.
+- **`GET /api/public`**: the latest document as JSON (`Access-Control-Allow-Origin: *`, kept in
+  the edge cache for 5 s), for a first load without WebSocket and for the full page's check
+  whether the public entrance answers. Everything else is 404.
+
+**Load on home does not depend on the number of visitors.** The relay tells home how many
+visitors are connected; home sends one document stream, only when the document changed and at
+most once per `RELAY_PERIOD_S` (default 1 s, not less), whatever that number. With no visitors
+home holds no subscription to its stream hub, so its sources stop exactly as when no page is
+open; with any number of visitors it costs what one open full page costs. A visitor's tab
+hidden for 30 s closes its feed (a forgotten phone tab is not a visitor); shown again, it
+reopens.
+
+**Home not connected.** When home's connection drops, the relay tells the visitors at once;
+when home is silent for 30 s (it sends at least a heartbeat every 10 s while there are
+visitors), the page decides so itself. It then shows "Дім не на зв'язку з HH:MM" above the last
+data. The relay writes the latest document to its storage at most once a minute (and when home
+leaves), so the page has data after the object was evicted.
+
+**Cloudflare free plan** (as documented in November 2026; daily limits reset at 00:00 UTC; over
+a limit the requests of that kind fail until then, home is not affected):
+
+| Item | Free allowance | This service |
+| --- | --- | --- |
+| Static asset requests | free, unlimited | page, scripts, icons |
+| Worker requests | 100,000 / day | one per visitor connection (`/live`) or `/api/public` miss, plus home's reconnects |
+| Durable Object requests | 100,000 / day | one per connection; home's messages count 20:1 (one per second all day: ~4,300); outgoing messages to visitors are free |
+| Durable Object duration | 13,000 GB-s / day | 128 MB while awake: ~101,000 s/day, more than a whole day; idle with hibernation is not billed |
+| SQLite rows written | 100,000 / day | at most ~1,500 (one per minute) |
+| Requests per object | soft limit 1,000 / s | far below |
+
+The weakest point is the Worker request quota: a flood of connections can use it up and stop
+the live page until midnight UTC (home still sees no extra load). A Cloudflare rate limiting
+rule on `/live` (the free plan includes one) limits each address.
+
+**Deploying** (outside this repository; the settings live in Cloudflare and in the stack):
+
+1. Cloudflare dashboard, Workers & Pages, create a Worker from this Git repository: build
+   command `npm ci && npm run build:public && cd cloudflare && npm ci`, deploy command
+   `cd cloudflare && npx wrangler deploy`, build variables `SITE_FULL_URL` (the full page) and
+   `SITE_PROBE_URL` (the probe, see below).
+2. The Worker's settings: the secret `HOME_KEY` (a long random string) and the custom domain of
+   the public page.
+3. The stack: `RELAY_URL=wss://<public domain>/home`, `RELAY_KEY=<the same key>`,
+   `SITE_PUBLIC_URL=https://<public domain>`.
+
+Local run: `npm run build:public`, then in `cloudflare/` put `HOME_KEY=...` into `.dev.vars`
+and run `npx wrangler dev`; `npm test` there runs the integration tests against it.
 
 **What is public.** The Home page's tiles whose "Публічна" flag is set in the tile editor
 (the tile field `public`; tiles saved before the flag existed count as public), for viewing
@@ -600,7 +663,7 @@ pages. The header shows the totals. A tile whose logo is found only by its addre
 name) shows a letter there; choose the icon in the editor to fix that. Icons given as an image
 URL are not shown (a letter instead); uploaded images and bundled icons are.
 
-**`GET /api/public`** is built from an allow-list (`backend/app/public.py`):
+**The document** (`GET /api/public`) is built from an allow-list (`backend/app/public.py`):
 
 ```
 { "tiles":     [{ "id", "name", "icon", "col", "row", "check",
@@ -617,12 +680,43 @@ data (Proxmox load, containers, Zigbee, Wi-Fi, NAS fill), click counters, pin fl
 storage state are not included. Counts leave out objects with status `inventory`; guests are
 KVM and LXC virtual machines, containers Docker ones. The endpoint reads the same cached
 sources as the stream (at most one NetBox cycle per inventory period and one round of tile
-checks per tiles period, whatever the number of visitors) and answers with
-`Cache-Control: public, max-age=30`. The page reloads it once a minute while visible.
+checks per tiles period). The relay sends exactly this document; the internal port's
+`GET /api/public` answers it too (`no-cache`).
 
-Setting up the public entrance (outside this repository): a Cloudflare Tunnel public hostname
-pointing at `http://<docker host>:8082`; inside the network, the same name resolved by the
-local DNS to the internal reverse proxy, which forwards to `8081` (the full page).
+### Switching views
+
+The views are switched explicitly, never by resolving one name differently inside and
+outside. The addresses are settings, never read from the page's own URL, so a link or a
+redirect can only lead to a configured address; each must be an `https` address, an unset or
+invalid one turns off what needs it:
+
+| Setting | Where | Meaning |
+| --- | --- | --- |
+| `SITE_PUBLIC_URL` | stack, `web` container (nginx serves it as `/site.json`, `no-cache`) | the public page |
+| `SITE_FULL_URL` | Cloudflare build variable of the public page | the full page (its internal name) |
+| `SITE_PROBE_URL` | Cloudflare build variable of the public page | an address that answers only inside the home network; the page's content security policy allows connections to it and to the site itself only |
+
+- **Public page → full page.** On load, when the tab is shown again and on `online`, the page
+  requests `SITE_PROBE_URL` (no cookies, no referrer, 1.5 s timeout). Only when it answers
+  does a "Повна версія" button appear, linking to `SITE_FULL_URL`; otherwise the button is not
+  in the markup at all. The page never redirects by itself.
+- **Full page → public page.** The header has a "Public view" button (`SITE_PUBLIC_URL`).
+  The page also leaves by itself when it loses the home network: when the event stream is
+  lost (above), links to lab services become inactive at once (drawn grey, closed to pointer
+  and keyboard) with a notice, and two requests run in parallel: the page's own `/site.json`
+  (served by nginx itself, so a restarting backend does not count) and
+  `SITE_PUBLIC_URL/api/public`. Own origin down and public entrance up: the page goes to the
+  public page with `location.replace`. Both down: it stays, saying there is no connection,
+  and checks again every 10 s and on network changes. Own origin up: the links come back
+  (the backend is restarting); the usual offline notice stays until the stream returns.
+
+The probe address (outside this repository) is a name the local DNS resolves to the internal
+reverse proxy, which answers it with an empty `204` and
+`Access-Control-Allow-Origin: <public page origin>`, over https only, and nothing else
+(an `OPTIONS` preflight answered alike, with `Access-Control-Allow-Private-Network: true`).
+From outside it does not resolve, or does not answer, so the button never appears there.
+Browsers that guard requests from a public site to the local network (Chrome's Local Network
+Access) ask the visitor at home once for permission; denied, the button stays hidden.
 
 ## Home page (tiles)
 

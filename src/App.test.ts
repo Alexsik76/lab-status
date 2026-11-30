@@ -14,6 +14,9 @@ import { REFRESH_URL } from './config'
 import { INVENTORY_SCHEMA_VERSION, INVENTORY_STORAGE_KEY } from './composables/useInventory'
 import { normalizeInventory } from './domain/normalize'
 
+// The fake stream sends no heartbeat; the liveness check has its own tests (useEventStream).
+vi.mock('./config', async (importOriginal) => ({ ...(await importOriginal<typeof import('./config')>()), STREAM_LIVENESS_MS: 0 }))
+
 // Unmounting closes the app's shared stream, so every test opens its own.
 enableAutoUnmount(afterEach)
 
@@ -54,6 +57,8 @@ function stubBackend(handlers: {
   const proxmoxRrdHandler = handlers.proxmoxRrd ?? ok({ data: proxmoxRrdPoints })
 
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    // The page's own view-switching settings (none configured): the origin answers.
+    if (url === '/site.json') return new Response('{}', { status: 200 })
     if (url === REFRESH_URL && init?.method === 'POST') {
       await handlers.refreshGate?.()
       // The backend runs its polling sources at once; their results arrive over the stream.
@@ -328,15 +333,16 @@ describe('App', () => {
     const fetchMock = stubBackend({ netbox: ok(netboxResponse), status: ok(statusEntries) })
     const wrapper = await mountApp()
     await vi.waitFor(() => expect(wrapper.findAll('.machine-node')).toHaveLength(5))
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(fetchMock.mock.calls.filter(([url]) => url !== '/site.json')).toEqual([])
     expect(wrapper.findAll('.refresh-btn .bit')).toHaveLength(9)
     expect(wrapper.find('.refresh-btn').attributes('aria-label')).toMatch(/^Refresh, data \d+ s old, updated \d\d:\d\d:\d\d$/)
     expect(wrapper.find('.refresh-btn .updated-time').text()).toMatch(/^\d\d:\d\d:\d\d$/)
     expect(wrapper.find('.app-header').text()).not.toMatch(/rendered/i)
     await wrapper.find('.refresh-btn .updated-time').trigger('click') // anywhere in the block
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-    expect(fetchMock.mock.calls[0][0]).toBe(REFRESH_URL)
-    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'POST' })
+    const backendCalls = () => fetchMock.mock.calls.filter(([url]) => url !== '/site.json')
+    await vi.waitFor(() => expect(backendCalls()).toHaveLength(1))
+    expect(backendCalls()[0][0]).toBe(REFRESH_URL)
+    expect(backendCalls()[0][1]).toMatchObject({ method: 'POST' })
   })
 
   it('keeps the tree and says so when only Proxmox fails', async () => {
@@ -560,7 +566,9 @@ describe('App', () => {
     FakeEventSource.latest().fail(false)
 
     await vi.waitFor(() => expect(wrapper.find('.offline-banner').exists()).toBe(true))
-    expect(wrapper.findAll('.notice')).toHaveLength(1)
+    // The page's own origin still answers (only the backend is gone): the links stay on.
+    await vi.waitFor(() => expect(wrapper.findAll('.notice')).toHaveLength(1))
+    expect(wrapper.find('main').classes()).not.toContain('links-off')
     expect(wrapper.text()).toContain('No connection to the status backend')
     expect(wrapper.text()).not.toContain('could not be refreshed')
     expect(states(wrapper)).not.toContain('up')
@@ -574,6 +582,48 @@ describe('App', () => {
     await vi.waitFor(() => expect(wrapper.find('.offline-banner').exists()).toBe(false))
     expect(states(wrapper)).toContain('up')
     expect(wrapper.find('main').classes()).not.toContain('is-offline')
+  })
+
+  it('outside the home network: links off at once, the public view stays usable', async () => {
+    stubBackend({ netbox: ok(netboxResponse), status: ok(statusEntries) })
+    const backendFetch = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>
+    let homeReachable = true
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/site.json') {
+        if (!homeReachable) throw new TypeError('Failed to fetch')
+        return new Response(JSON.stringify({ publicUrl: 'https://public.example.org' }), { status: 200 })
+      }
+      // The public entrance does not answer either: the page stays.
+      if (url.startsWith('https://public.example.org')) throw new TypeError('Failed to fetch')
+      return backendFetch(url, init)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = await mountApp()
+    await vi.waitFor(() => expect(wrapper.findAll('.machine-node')).toHaveLength(5))
+    await vi.waitFor(() => expect(wrapper.find('.public-view').exists()).toBe(true))
+    expect(wrapper.find('main').classes()).not.toContain('links-off')
+
+    homeReachable = false
+    FakeEventSource.latest().fail(false)
+    await vi.waitFor(() => expect(wrapper.find('main').classes()).toContain('links-off'))
+    await vi.waitFor(() => expect(wrapper.find('.reach-banner').text()).toContain('the public view opens by itself'))
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain('https://public.example.org/api/public')
+
+    const external = document.createElement('a')
+    external.href = 'https://service.example.net/'
+    wrapper.find('main').element.appendChild(external)
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+    external.dispatchEvent(click)
+    expect(click.defaultPrevented).toBe(true)
+    const escape = new MouseEvent('click', { bubbles: true, cancelable: true })
+    wrapper.find('.public-view').element.dispatchEvent(escape)
+    expect(escape.defaultPrevented).toBe(false)
+    escape.preventDefault() // no navigation in the test
+    external.remove()
+
+    homeReachable = true
+    FakeEventSource.latest().open()
+    await vi.waitFor(() => expect(wrapper.find('main').classes()).not.toContain('links-off'))
   })
 
   describe('Stored inventory & NetBox offline resilience', () => {

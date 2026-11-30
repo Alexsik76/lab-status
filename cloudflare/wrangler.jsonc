@@ -1,0 +1,19 @@
+// The public page's service (see README, Public page). Addresses, the custom domain and the
+// HOME_KEY secret are set in the Cloudflare dashboard, never here.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lab-status-public",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  // The public build (vite.public.config.ts at the repository root writes it, _headers included).
+  // Files are served without running the script; only /live, /home and /api/public reach it.
+  "assets": {
+    "directory": "../dist-public",
+    "not_found_handling": "none"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "RELAY", "class_name": "Relay" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Relay"] }],
+  "observability": { "enabled": true }
+}

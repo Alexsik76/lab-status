@@ -1,0 +1,17 @@
+{
+  "name": "lab-status-public",
+  "private": true,
+  "type": "module",
+  "description": "The public page's Cloudflare service: static files of the public build and the live relay (Durable Object).",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261101.0",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.40.0"
+  }
+}

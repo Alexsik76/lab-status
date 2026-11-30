@@ -71,6 +71,11 @@ class Settings:
     #: source is off unless HA is configured and at least one entity is set.
     power_entities: PowerEntities = field(default_factory=PowerEntities)
     power_period_s: float = 30.0
+    #: The public page's relay (app/relay.py): the Cloudflare service's home endpoint (wss://)
+    #: and its shared key; off unless both are set. The document goes out at most once per period.
+    relay_url: str = ""
+    relay_key: str = ""
+    relay_period_s: float = 1.0
 
     @property
     def proxmox_enabled(self) -> bool:
@@ -128,4 +133,7 @@ class Settings:
                 battery_reserve_pct=float(env.get("POWER_BATTERY_RESERVE_PCT") or 0.0),
             ),
             power_period_s=float(env.get("POWER_PERIOD_S") or 30.0),
+            relay_url=env.get("RELAY_URL", ""),
+            relay_key=env.get("RELAY_KEY", ""),
+            relay_period_s=max(1.0, float(env.get("RELAY_PERIOD_S") or 1.0)),
         )
