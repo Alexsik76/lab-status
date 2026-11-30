@@ -5,14 +5,14 @@ from pathlib import Path
 import httpx
 import pytest
 
-from app import checks
+from app.sources import checks
 from app import main as main_module
-from app.checks import ServiceChecker
+from app.sources.checks import ServiceChecker
 from app.config import NetBox
-from app.hub import StreamHub
-from app.inventory import INVENTORY_QUERY, InventorySource, InventoryUnavailable
-from app.netbox import NetBoxClient, Target
-from app.services import ServicesSource
+from app.stream.hub import StreamHub
+from app.sources.inventory import INVENTORY_QUERY, InventorySource, InventoryUnavailable
+from app.clients.netbox import NetBoxClient, Target
+from app.sources.services import ServicesSource
 
 GRAPHQL = json.loads((Path(__file__).resolve().parents[2] / "src" / "__fixtures__" / "netbox.json").read_text())
 SETTINGS = NetBox(url="http://netbox.example", token="nb-token")

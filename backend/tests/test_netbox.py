@@ -1,4 +1,4 @@
-from app.netbox import build_mac_directory, build_targets
+from app.clients.netbox import build_mac_directory, build_targets
 
 DEVICES = [
     {"id": 1, "name": "srv-a", "status": {"value": "active"}, "role": {"name": "Server"}, "description": "",

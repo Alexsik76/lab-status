@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from app.power import PowerEntities, PowerSource, build_power, grid_up
+from app.sources.power import PowerEntities, PowerSource, build_power, grid_up
 
 TOKEN = "ha-test-token-power"  # invented
 

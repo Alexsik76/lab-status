@@ -4,14 +4,14 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 
+from app.clients.portainer import PortainerClient
 from app.config import Portainer
-from app.containers import (
+from app.sources.containers import (
     ACTIONS,
     ContainersSource,
-    PortainerClient,
     containers_sources,
 )
-from app.hub import StreamHub
+from app.stream.hub import StreamHub
 
 SETTINGS = Portainer(url="https://portainer.example:9443", token="ptr_readonly")
 CLOSE = object()  # pushed on an event queue: the stream ends

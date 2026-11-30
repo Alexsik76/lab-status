@@ -1,4 +1,4 @@
-/** The router's external link (`wan` source, backend/app/wan.py). Rates in bit/s. */
+/** The router's external link (`wan` source, backend/app/sources/wan.py). Rates in bit/s. */
 export interface WanData {
   running: boolean | null
   rxBps: number | null
@@ -8,7 +8,7 @@ export interface WanData {
   history: [number, number, number][]
 }
 
-/** The inverter's flows (`power` source, backend/app/power.py). Power in W. */
+/** The inverter's flows (`power` source, backend/app/sources/power.py). Power in W. */
 export interface PowerData {
   pv: number | null
   /** Positive: importing from the grid. */

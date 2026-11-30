@@ -17,7 +17,7 @@ Portainer, Zigbee, Wi-Fi...), NetBox names and addresses never enter the documen
 import re
 from typing import Any
 
-from .tile_icons import icon_for
+from ..tiles.icons import icon_for
 
 Json = dict[str, Any]
 

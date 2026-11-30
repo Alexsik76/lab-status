@@ -9,7 +9,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-from .power import PowerEntities
+from .sources.power import PowerEntities
 
 
 def _group(prefix: str) -> SettingsConfigDict:
@@ -145,7 +145,7 @@ class Tiles(_Group):
 
 
 class Power(_Group):
-    """Home Assistant entities of the inverter (see app/power.py)."""
+    """Home Assistant entities of the inverter (see app/sources/power.py)."""
 
     model_config = _group("POWER_")
 
@@ -169,7 +169,7 @@ class Power(_Group):
 
 
 class Relay(_Group):
-    """The public page's relay (app/relay.py): the Cloudflare service's home endpoint (wss://)
+    """The public page's relay (app/public/relay.py): the Cloudflare service's home endpoint (wss://)
     and its shared key. The document goes out at most once per period."""
 
     model_config = _group("RELAY_")

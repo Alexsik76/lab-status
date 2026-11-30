@@ -1,4 +1,4 @@
-/** The `tiles` stream source and `/api/tiles` (backend/app/tiles.py): the Home page's links. */
+/** The `tiles` stream source and `/api/tiles` (backend/app/tiles/): the Home page's links. */
 import type { SourceStatus } from './stream'
 
 /** Special live data from a source the dashboard already reads; `none` turns it off. */

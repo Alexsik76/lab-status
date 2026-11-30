@@ -1,7 +1,13 @@
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
-from ..tiles import RevisionConflict, StoreUnavailable, TileList, TileStore, UnknownTile
+from ..tiles import (
+    RevisionConflict,
+    StoreUnavailable,
+    TileList,
+    TileStore,
+    UnknownTile,
+)
 
 router = APIRouter(prefix="/tiles")
 

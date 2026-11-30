@@ -6,7 +6,7 @@ from typing import Any
 
 import httpx
 
-from .config import NetBox
+from ..config import NetBox
 
 Json = dict[str, Any]
 

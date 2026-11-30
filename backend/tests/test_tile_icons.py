@@ -1,7 +1,7 @@
 import re
 from pathlib import Path
 
-from app.tile_icons import ICON_KEYS, icon_for
+from app.tiles.icons import ICON_KEYS, icon_for
 
 TS = Path(__file__).resolve().parents[2] / "src" / "presentation" / "tileIcons.ts"
 

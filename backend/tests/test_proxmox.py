@@ -5,8 +5,8 @@ from pathlib import Path
 import httpx
 
 from app.config import Proxmox
-from app.hub import StreamHub
-from app.proxmox import (
+from app.stream.hub import StreamHub
+from app.sources.proxmox import (
     ProxmoxClient,
     ProxmoxMetricsSource,
     ProxmoxResourcesSource,

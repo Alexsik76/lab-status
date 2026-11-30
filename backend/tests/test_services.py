@@ -4,12 +4,12 @@ from collections import Counter
 import httpx
 import pytest
 
-from app import checks
-from app import services as services_module
-from app.checks import ServiceChecker
-from app.inventory import InventoryParts, InventoryUnavailable
-from app.netbox import Target
-from app.services import ServicesSource, container_vm_ids
+from app.sources import checks
+from app.sources import services as services_module
+from app.sources.checks import ServiceChecker
+from app.sources.inventory import InventoryParts, InventoryUnavailable
+from app.clients.netbox import Target
+from app.sources.services import ServicesSource, container_vm_ids
 
 LOGS = Target("vm-a/logs", "http://192.0.2.20:9428", 1, parent_vm_id=11, public_url="https://logs.example.com")
 GRAFANA = Target("vm-a/grafana", "http://192.0.2.20:3000", 2, parent_vm_id=12)
@@ -339,7 +339,7 @@ async def test_latest_is_served_from_the_running_source() -> None:
 
 async def test_refresh_endpoint_and_health_cover_the_services_source() -> None:
     from app import main as main_module
-    from app.hub import StreamHub
+    from app.stream.hub import StreamHub
 
     source, _, hosts, _ = make()
     hub = StreamHub([source], grace_s=0.05)

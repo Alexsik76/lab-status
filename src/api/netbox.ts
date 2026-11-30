@@ -10,7 +10,7 @@ const isInventory = (data: Partial<RawInventory>): data is RawInventory =>
 
 /**
  * Validates a GraphQL body (the backend's `inventory` events carry its `data` object;
- * the query itself lives in backend/app/inventory.py) and returns the normalized inventory.
+ * the query itself lives in backend/app/sources/inventory.py) and returns the normalized inventory.
  */
 export function parseInventoryResponse(body: GraphQLResponse<Partial<RawInventory>>): Inventory {
   if (body.errors?.length) {

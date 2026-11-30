@@ -1,4 +1,4 @@
-/** The `zigbee` stream source (backend/app/zigbee.py): Zigbee2MQTT via Home Assistant. */
+/** The `zigbee` stream source (backend/app/sources/zigbee.py): Zigbee2MQTT via Home Assistant. */
 
 export interface ZigbeeDevice {
   id: string

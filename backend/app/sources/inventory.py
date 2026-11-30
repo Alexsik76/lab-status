@@ -24,8 +24,15 @@ from typing import Any
 
 import httpx
 
-from .netbox import MacMatch, NetBoxClient, Target, _choice, build_mac_directory, build_targets
-from .polling import PollingSource
+from ..clients.netbox import (
+    MacMatch,
+    NetBoxClient,
+    Target,
+    _choice,
+    build_mac_directory,
+    build_targets,
+)
+from ..stream.polling import PollingSource
 from .topology import build_topology
 
 log = logging.getLogger(__name__)

@@ -1,4 +1,4 @@
-/** The `wifi` stream source (backend/app/wifi.py): the router's CAPsMAN, read on a poll. */
+/** The `wifi` stream source (backend/app/sources/wifi.py): the router's CAPsMAN, read on a poll. */
 
 export type WifiBand = '2.4' | '5'
 

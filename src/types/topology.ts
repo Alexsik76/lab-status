@@ -1,4 +1,4 @@
-/** The `topology` key of the backend's `inventory` payload (see backend/app/topology.py). */
+/** The `topology` key of the backend's `inventory` payload (see backend/app/sources/topology.py). */
 
 export interface RawTopologyVlan {
   vid: number

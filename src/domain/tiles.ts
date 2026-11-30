@@ -1,7 +1,7 @@
 import { t } from '../i18n'
 import { TILE_WIDGETS, type Tile, type TileWidget } from '../types/tiles'
 
-/** Limits of the backend (backend/app/tiles.py). */
+/** Limits of the backend (backend/app/tiles/). */
 export const GRID_COLUMNS = 64
 export const GRID_ROWS = 200
 

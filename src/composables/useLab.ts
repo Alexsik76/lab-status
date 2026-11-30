@@ -11,7 +11,7 @@ import { useInventory } from './useInventory'
 import { useProxmox } from './useProxmox'
 import { useStatuses, type StatusPhase } from './useStatuses'
 
-/** Start of the topology part's message in the inventory status (backend/app/inventory.py). */
+/** Start of the topology part's message in the inventory status (backend/app/sources/inventory.py). */
 export const TOPOLOGY_ERROR_PREFIX = 'Topology: '
 
 export type LabView = 'loading' | 'fatal' | 'empty' | 'tree'

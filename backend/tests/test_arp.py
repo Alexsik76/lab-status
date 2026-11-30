@@ -1,10 +1,10 @@
 import asyncio
 from collections.abc import AsyncIterator
 
-from app.arp import ArpSource, presence
-from app.hub import StreamHub
-from app.netbox import MacMatch
-from app.routeros import Reply, RouterOsError
+from app.sources.arp import ArpSource, presence
+from app.stream.hub import StreamHub
+from app.clients.netbox import MacMatch
+from app.clients.routeros import Reply, RouterOsError
 
 MATCH = MacMatch("device", "1", "srv-a", "Server", "active", "", "eth0", None)
 

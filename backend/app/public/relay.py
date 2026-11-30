@@ -2,7 +2,7 @@
 
 The public page is served by Cloudflare, not from home. Home keeps a single connection to the
 service's home endpoint (`RELAY_URL`, authenticated with `RELAY_KEY` as a bearer token) and
-sends it the public document (the same allow-list as `GET /api/public`, app/public.py); the
+sends it the public document (the same allow-list as `GET /api/public`, app/public/document.py); the
 service keeps the latest one and fans it out to every visitor. However many visitors (or bots)
 there are, home sends one document stream, at most once per `RELAY_PERIOD_S`.
 
@@ -29,7 +29,7 @@ from typing import Any, Protocol
 
 from websockets.asyncio.client import connect as ws_connect
 
-from .hub import Message, StreamHub
+from ..stream.hub import Message, StreamHub
 
 log = logging.getLogger(__name__)
 

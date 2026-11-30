@@ -3,11 +3,11 @@ import asyncio
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from ..hub import StreamHub
-from ..inventory import InventorySource
-from ..panels import build_panels
-from ..polling import PollingSource, iso
-from ..public import build_public
+from ..public.document import build_public
+from ..public.panels import build_panels
+from ..sources.inventory import InventorySource
+from ..stream.hub import StreamHub
+from ..stream.polling import PollingSource, iso
 from ..tiles import TilesSource
 
 router = APIRouter()
@@ -19,7 +19,7 @@ PANEL_SOURCES = ("wan", "proxmox", "metrics", "truenas", "power")
 
 
 async def public_document(inventory: InventorySource, tiles: TilesSource, hub: StreamHub) -> dict[str, object]:
-    """The public view's data, built from an allow-list (see app/public.py): what the relay
+    """The public view's data, built from an allow-list (see app/public/document.py): what the relay
     sends to the public page's service, and what GET /api/public answers on the internal
     port. Upstream reads happen at most once per source period (cached otherwise)."""
     _, (tile_list, checks) = await asyncio.gather(inventory.ensure_fresh(), tiles.latest())

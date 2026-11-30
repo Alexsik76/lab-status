@@ -2,7 +2,7 @@ import { computed, onScopeDispose, shallowRef } from 'vue'
 import type { PolledEvent, SourceStatus } from '../types/stream'
 import { useEventStream, type EventStream } from './useEventStream'
 
-/** A storage pool as the `truenas` source sends it (backend/app/truenas.py); sizes in bytes. */
+/** A storage pool as the `truenas` source sends it (backend/app/sources/truenas.py); sizes in bytes. */
 export interface TrueNasPool {
   name: string
   status: string | null

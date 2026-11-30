@@ -31,7 +31,7 @@ from typing import Any, Protocol
 import websockets
 from websockets.asyncio.client import connect as ws_connect
 
-from .polling import PollingSource
+from ..stream.polling import PollingSource
 
 log = logging.getLogger(__name__)
 #: The WebSocket library logs every frame at DEBUG, the `auth` frame included: its logger for this
