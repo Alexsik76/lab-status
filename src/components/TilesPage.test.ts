@@ -44,6 +44,8 @@ describe('TilesPage', () => {
     expect(links[2].find('.tile-dot').exists()).toBe(false)
     expect(links[2].find('.tile-sub').exists()).toBe(false)
     expect(links.every((a) => a.attributes('target') === '_blank')).toBe(true)
+    // Links are raised (styles/raised.css), as in the public page's lab view.
+    expect(links.every((a) => a.classes().includes('tile-raised'))).toBe(true)
   })
 
   it('counts an opening', async () => {
@@ -62,6 +64,7 @@ describe('TilesPage', () => {
     const wrapper = mount(TilesPage, { props })
     await wrapper.findAll('.tb-btn').find((b) => b.text() === 'Змінити')!.trigger('click')
     expect(wrapper.find('a.tile').exists()).toBe(false)
+    expect(wrapper.find('.tile-raised').exists()).toBe(false)
     // happy-dom has no layout: one column fits, so the two-column layout flows and cannot be arranged.
     expect(wrapper.text()).toContain('не вміщується')
     await wrapper.findAll('.tile')[0].trigger('keydown', { key: 'Enter' })

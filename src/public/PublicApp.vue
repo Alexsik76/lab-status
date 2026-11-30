@@ -309,7 +309,7 @@ const cards = computed(() =>
       <p v-else-if="doc && cards.length === 0" class="notice">{{ t().publicPage.noTiles }}</p>
       <ul v-if="cards.length" class="tiles-grid" :style="gridStyle" :aria-label="t().publicPage.services">
         <li v-for="card in cards" :key="card.tile.id" :style="cellStyle(card.tile)">
-          <a v-if="card.url" class="tile is-link" :href="card.url" :title="card.view.title" target="_blank" rel="noopener noreferrer">
+          <a v-if="card.url" class="tile is-link tile-raised" :href="card.url" :title="card.view.title" target="_blank" rel="noopener noreferrer">
             <TileCard :name="card.tile.name" :icon="card.icon" :view="card.view" />
           </a>
           <div v-else class="tile" role="group" :aria-label="card.label">
@@ -417,60 +417,7 @@ a {
   height: 100%;
   border-radius: var(--radius-lg);
 }
-/*
- * The lab view: tiles are links and look pressable. Each rises 4 px and casts a soft dark shadow
- * (the rise comes in smoothly when the view opens), a little more under the pointer. The
- * tile itself (colours, border), the layout and the pointer stay as they are.
- */
-.tile.is-link {
-  transform: translateY(-4px);
-  transition: transform 0.18s ease-out;
-  animation: lab-rise 0.4s ease-out both;
-}
-.tile.is-link :deep(.tile-body) {
-  box-shadow:
-    0 2px 4px oklch(0 0 0 / 0.6),
-    0 10px 20px 2px oklch(0 0 0 / 0.85);
-  transition: box-shadow 0.18s ease-out;
-  animation: lab-shadow 0.4s ease-out both;
-}
-.tile.is-link:hover,
-.tile.is-link:focus-visible {
-  transform: translateY(-6px);
-}
-.tile.is-link:hover :deep(.tile-body),
-.tile.is-link:focus-visible :deep(.tile-body) {
-  box-shadow:
-    0 3px 6px oklch(0 0 0 / 0.6),
-    0 16px 28px 4px oklch(0 0 0 / 0.9);
-}
-.tile.is-link:active {
-  transform: translateY(-1px);
-}
-.tile.is-link:active :deep(.tile-body) {
-  box-shadow:
-    0 1px 2px oklch(0 0 0 / 0.6),
-    0 3px 8px oklch(0 0 0 / 0.8);
-}
-@keyframes lab-rise {
-  from {
-    transform: none;
-  }
-}
-@keyframes lab-shadow {
-  from {
-    box-shadow:
-      0 0 0 oklch(0 0 0 / 0),
-      0 0 0 0 oklch(0 0 0 / 0);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tile.is-link,
-  .tile.is-link :deep(.tile-body) {
-    transition: none;
-    animation: none;
-  }
-}
+/* The lab view: tiles are links, raised as on the full page's Home (styles/raised.css). */
 .tile.is-link:focus-visible {
   outline: 1px solid var(--color-text-accent);
   outline-offset: 2px;

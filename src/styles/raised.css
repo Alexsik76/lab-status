@@ -1,0 +1,55 @@
+/*
+ * A tile that is a link looks pressable: it rises 4 px and casts a soft dark shadow (the rise
+ * comes in smoothly when the tile becomes a link), a little more under the pointer, and sinks
+ * while pressed. The tile itself (colours, border), the layout and the pointer stay as they are.
+ * Shared by the public page's lab view and the full page's Home, so the two look the same.
+ */
+.tile-raised {
+  transform: translateY(-4px);
+  transition: transform 0.18s ease-out;
+  animation: tile-rise 0.4s ease-out both;
+}
+.tile-raised .tile-body {
+  box-shadow:
+    0 2px 4px oklch(0 0 0 / 0.6),
+    0 10px 20px 2px oklch(0 0 0 / 0.85);
+  transition: box-shadow 0.18s ease-out;
+  animation: tile-shadow 0.4s ease-out both;
+}
+.tile-raised:hover,
+.tile-raised:focus-visible {
+  transform: translateY(-6px);
+}
+.tile-raised:hover .tile-body,
+.tile-raised:focus-visible .tile-body {
+  box-shadow:
+    0 3px 6px oklch(0 0 0 / 0.6),
+    0 16px 28px 4px oklch(0 0 0 / 0.9);
+}
+.tile-raised:active {
+  transform: translateY(-1px);
+}
+.tile-raised:active .tile-body {
+  box-shadow:
+    0 1px 2px oklch(0 0 0 / 0.6),
+    0 3px 8px oklch(0 0 0 / 0.8);
+}
+@keyframes tile-rise {
+  from {
+    transform: none;
+  }
+}
+@keyframes tile-shadow {
+  from {
+    box-shadow:
+      0 0 0 oklch(0 0 0 / 0),
+      0 0 0 0 oklch(0 0 0 / 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile-raised,
+  .tile-raised .tile-body {
+    transition: none;
+    animation: none;
+  }
+}
