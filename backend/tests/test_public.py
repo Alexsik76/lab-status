@@ -96,3 +96,40 @@ def test_public_url_rules() -> None:
     assert public_url({"custom_fields": {"public_url": "a.example.org"}}) is None
     assert public_url({"custom_fields": {}}) is None
     assert is_public({"tags": [PUBLIC]}) and not is_public({"tags": [OTHER]}) and not is_public({})
+
+
+def test_panels_copy_only_allowed_fields() -> None:
+    from app.panels import build_panels
+
+    resources = [
+        {"type": "node", "node": "hv-one", "status": "online", "cpu": 0.1, "maxcpu": 8, "mem": 4, "maxmem": 16},
+        {"type": "node", "node": "hv-two", "status": "online", "cpu": 0.3, "maxcpu": 8, "mem": 4, "maxmem": 16},
+        {"type": "qemu", "name": "secret-vm", "node": "hv-one", "status": "running"},
+        {"type": "lxc", "name": "tmpl", "node": "hv-one", "status": "stopped", "template": 1},
+        {"type": "storage", "storage": "nas-share", "node": "hv-one", "shared": 1, "status": "available", "disk": 5, "maxdisk": 10},
+        {"type": "storage", "storage": "nas-share", "node": "hv-two", "shared": 1, "status": "available", "disk": 5, "maxdisk": 10},
+        {"type": "storage", "storage": "local", "node": "hv-two", "shared": 0, "status": "available", "disk": 1, "maxdisk": 10},
+    ]
+    rrd = {
+        "hv-one": [{"cpu": 0.1, "memused": 2, "memtotal": 4}, {"cpu": 0.2, "memused": 2, "memtotal": 4}],
+        "hv-two": [{"cpu": 0.3, "memused": 1, "memtotal": 4}, {"cpu": 0.4, "memused": 3, "memtotal": 4}],
+    }
+    panels = build_panels(
+        {"running": True, "rxBps": 10, "txBps": 2, "upSince": None, "history": [[60, 1, 2]], "iface": "ether-wan"},
+        resources,
+        rrd,
+        {"pools": [{"name": "tank", "status": "ONLINE", "healthy": True, "size": 10, "allocated": 5, "disks": 2, "scrubAt": None, "path": "/mnt/x"}]},
+        {"pv": 300, "grid": 0, "load": 500, "battery": 200, "soc": 60, "batteryTemp": 16.0, "gridUp": False,
+         "gridChangedAt": "2026-01-10T10:00:00+00:00", "runtimeS": 3600, "entity": "sensor.x"},
+    )
+    assert panels["proxmox"] == {
+        "nodes": 2, "nodesOnline": 2, "guests": 1, "guestsRunning": 1, "cpu": 0.2, "cores": 16,
+        "mem": 8, "maxmem": 32, "disk": 6, "maxdisk": 20, "cpuHistory": [0.2, 0.3], "memHistory": [0.375, 0.625],
+    }
+    assert "iface" not in panels["wan"] and panels["wan"]["history"] == [[60, 1, 2]]
+    assert "path" not in panels["truenas"]["pools"][0]
+    assert "entity" not in panels["power"]
+    text = json.dumps(panels)
+    for secret in ("secret-vm", "hv-one", "nas-share", "ether-wan", "sensor.x", "/mnt/x"):
+        assert secret not in text
+    assert build_panels(None, None, None, None, None) == {"wan": None, "proxmox": None, "truenas": None, "power": None}

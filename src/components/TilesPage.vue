@@ -279,6 +279,7 @@ function applyImport() {
 
 <template>
   <section class="tiles-page" :class="{ 'is-editing': editing }">
+    <slot name="panels"></slot>
     <div class="tiles-toolbar">
       <span v-if="editing" class="toolbar-hint">
         <template v-if="canArrange">Перетягніть плитку в іншу клітинку (або стрілками); клацання відкриває її налаштування.</template>

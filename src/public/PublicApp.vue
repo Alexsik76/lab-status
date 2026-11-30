@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import InfoPanels from '../components/InfoPanels.vue'
 import TileCard from '../components/TileCard.vue'
+import { powerView, proxmoxView, truenasView, wanView } from '../presentation/panels'
 import { resolveIcon } from '../presentation/tileIcons'
 import type { TileView } from '../presentation/tileLive'
 import type { PublicDocument, PublicService } from '../types/public'
@@ -20,6 +22,7 @@ async function load(): Promise<void> {
   controller = new AbortController()
   try {
     doc.value = await fetchPublic(controller.signal)
+    loadedAt.value = new Date()
     failed.value = false
   } catch (exc) {
     if ((exc as Error).name !== 'AbortError') failed.value = true
@@ -41,6 +44,19 @@ onUnmounted(() => {
   clearInterval(timer)
   controller?.abort()
   document.removeEventListener('visibilitychange', onVisibility)
+})
+
+/* The information panels, read-only; their clock moves with each load. */
+const loadedAt = ref(new Date())
+const panels = computed(() => {
+  const p = doc.value?.panels
+  const now = loadedAt.value
+  return {
+    wan: p?.wan ? wanView(p.wan, null, true, now) : null,
+    proxmox: p?.proxmox ? proxmoxView(p.proxmox, null, true) : null,
+    truenas: p?.truenas ? truenasView(p.truenas.pools, null, true, now) : null,
+    power: p?.power ? powerView(p.power, null, true, now) : null,
+  }
 })
 
 const summary = computed(() => (doc.value ? countsLine(doc.value.counts) : ''))
@@ -92,6 +108,8 @@ const tiles = computed(() =>
         <span v-if="updated" class="updated">оновлено {{ updated }}</span>
       </div>
     </header>
+
+    <InfoPanels v-bind="panels" />
 
     <p v-if="failed && !doc" class="notice">Дані тимчасово недоступні.</p>
     <p v-else-if="doc && tiles.length === 0" class="notice">Публічних служб немає.</p>

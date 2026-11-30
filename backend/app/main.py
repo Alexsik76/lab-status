@@ -17,13 +17,16 @@ from .containers import ContainersSource, containers_sources
 from .hub import Message, StreamHub
 from .inventory import InventorySource, InventoryUnavailable
 from .netbox import NetBoxClient
+from .panels import build_panels
 from .polling import PollingSource, iso
+from .power import PowerSource
 from .proxmox import proxmox_sources
 from .public import build_public
 from .routeros import RouterOsConnection
 from .services import ServicesSource
 from .truenas import TrueNasSource
 from .tiles import RevisionConflict, StoreUnavailable, TileList, TileStore, TilesSource, UnknownTile
+from .wan import WanSource
 from .wifi import WifiSource
 from .zigbee import ZigbeeSource
 
@@ -79,6 +82,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 settings.truenas_url, settings.truenas_token, settings.truenas_user, period_s=settings.truenas_period_s
             )
         )
+    if settings.ha_url and settings.ha_token and settings.power_entities.any:
+        extra.append(PowerSource(settings.ha_url, settings.ha_token, settings.power_entities, period_s=settings.power_period_s))
+    wan_task = None
+    if settings.routeros_host:
+        wan = WanSource(connect, settings.routeros_wan_interface, period_s=settings.wan_period_s)
+        extra.append(wan)
+        # Samples all the time (the hour's graph), not only while a page is open.
+        wan_task = asyncio.create_task(wan.run_forever(), name="wan-sampler")
     app.state.hub = StreamHub(
         [arp, inventory, services, wifi, zigbee, tiles, *extra, *proxmox_sources(settings, proxmox_http), *containers],
         grace_s=settings.stream_grace_s,
@@ -86,6 +97,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        if wan_task is not None:
+            wan_task.cancel()
+            await asyncio.gather(wan_task, return_exceptions=True)
         await app.state.hub.aclose()
         await netbox_http.aclose()
         await checks_http.aclose()
@@ -128,7 +142,30 @@ async def public() -> JSONResponse:
     if inventory.parts.inventory is None and inventory.parts.services is None:
         raise HTTPException(status_code=503, detail="unavailable")
     document = build_public(inventory.parts.inventory, inventory.parts.services, checks, iso(services.updated_at))
+    document["panels"] = await _public_panels(app.state.hub)
     return JSONResponse(document, headers={"Cache-Control": "public, max-age=30"})
+
+
+#: Sources of the information panels, by stream name.
+PANEL_SOURCES = ("wan", "proxmox", "metrics", "truenas", "power")
+
+
+async def _public_panels(hub: StreamHub) -> dict[str, object]:
+    """The panels for the public view. Without a page open the sources do not run: each is
+    polled here at most once per its period (the WAN sampler runs all the time anyway)."""
+    by_name = {s.name: s for s in hub.sources if s.name in PANEL_SOURCES}
+    if not hub.running:
+        first = [by_name.get(name) for name in ("proxmox", "truenas", "power")]
+        await asyncio.gather(*(s.ensure_fresh() for s in first if isinstance(s, PollingSource)))
+        metrics = by_name.get("metrics")
+        if isinstance(metrics, PollingSource):
+            await metrics.ensure_fresh()
+
+    def data(name: str) -> object:
+        source = by_name.get(name)
+        return source.data if isinstance(source, PollingSource) and source.has_data else None
+
+    return build_panels(data("wan"), data("proxmox"), data("metrics"), data("truenas"), data("power"))
 
 
 @app.post("/api/refresh", status_code=202)
