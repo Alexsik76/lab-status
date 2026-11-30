@@ -11,7 +11,7 @@ export const uk = {
   lang: {
     label: 'Мова інтерфейсу',
     names: { uk: 'укр', en: 'eng' },
-    switchTo: { uk: 'Українська', en: 'English' },
+    switchTo: { uk: 'Перейти на українську', en: 'Switch to English' },
   },
 
   common: {
@@ -25,8 +25,8 @@ export const uk = {
 
   view: {
     labels: { public: 'публічна', lab: 'лаб' },
-    aria: (current: string, target: string) => `Вигляд: ${current}. Перетягніть або натисніть пробіл, щоб перейти до вигляду «${target}»`,
-    title: (target: string) => `Перетягніть, щоб перейти до вигляду «${target}»`,
+    aria: (current: string, target: string) => `Вигляд: ${current}. Натисніть, щоб перейти до вигляду «${target}»`,
+    title: (target: string) => `Натисніть або перетягніть, щоб перейти до вигляду «${target}»`,
   },
 
   header: {

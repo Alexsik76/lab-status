@@ -9,7 +9,7 @@ export const en: Messages = {
   lang: {
     label: 'Interface language',
     names: { uk: 'укр', en: 'eng' },
-    switchTo: { uk: 'Українська', en: 'English' },
+    switchTo: { uk: 'Перейти на українську', en: 'Switch to English' },
   },
 
   common: {
@@ -23,8 +23,8 @@ export const en: Messages = {
 
   view: {
     labels: { public: 'public', lab: 'lab' },
-    aria: (current, target) => `View: ${current}. Drag or press Space for the ${target} view`,
-    title: (target) => `Drag to the ${target} view`,
+    aria: (current, target) => `View: ${current}. Press to open the ${target} view`,
+    title: (target) => `Click or drag to open the ${target} view`,
   },
 
   header: {

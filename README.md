@@ -448,8 +448,10 @@ Its events are `status`, `snapshot`, `upsert` and `remove`.
 
 ## Interface language
 
-Both pages are in Ukrainian or English, switched with the "укр · eng" buttons at the right end
-of the header (`src/components/LangSwitch.vue`). The choice is kept in this browser
+Both pages are in Ukrainian or English, switched with the "укр · eng" switch, always the last
+item at the right end of the header on every page (`src/components/LangSwitch.vue`). It is the
+same switch as the view switch (`src/components/SlideSwitch.vue`): a click, a drag or the
+keyboard. The choice is kept in this browser
 (`localStorage`, key `lab-status.lang`); the first visit follows the browser's language
 (Ukrainian for `uk`, `ru` and `be`, English otherwise). The texts are in two dictionaries of the
 same shape, `src/i18n/uk.ts` (the reference) and `src/i18n/en.ts`; the type checker and a test
@@ -711,10 +713,10 @@ invalid one turns off what needs it:
 
 **The view switch.** Both pages have the same switch right after the "homelab" title,
 "public · lab" (`src/components/ViewSwitch.vue`), with the thumb on the current view. The
-thumb is dragged to the other end with a mouse, pen or finger; let go before the middle, it
-springs back. A plain click or tap does nothing, so a stray touch does not leave the page.
-Keyboard: Tab to it (`role="switch"`), then Space, Enter or an arrow key. The other view's
-address is used only when the switch is moved; it is not in the markup.
+switch changes on a plain click or tap anywhere on it, or when the thumb is dragged past the
+middle with a mouse, pen or finger (let go before the middle, it springs back). Keyboard: Tab to it (`role="switch"`), then Space, Enter or an arrow key. The other view's
+address is used only when the switch is moved; it is not in the markup. Its place in the header is kept
+while it is not shown, so the counts after it do not move.
 
 - **Public page → full page.** On load, every 5 s while the tab is visible and when it is
   shown again, the page requests `SITE_PROBE_URL` (no cookies, no referrer, 1.5 s timeout).
