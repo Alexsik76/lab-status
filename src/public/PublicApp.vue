@@ -106,12 +106,18 @@ function leaveLab(): void {
   labTiles.value = null
 }
 
+/** The switch was moved, but the full page's backend did not answer: said in a notice with a direct link. */
+const labFailed = ref(false)
+/** A switch moved by hand waits longer than the silent check on load (a phone just joined Wi-Fi). */
+const LAB_MANUAL_TIMEOUT_MS = 8_000
+
 let labRound = 0
 async function enterLab(): Promise<void> {
   if (!SITE.fullUrl) return
   const mine = ++labRound
+  labFailed.value = false
   try {
-    const tiles = await fetchLabTiles(SITE.fullUrl)
+    const tiles = await fetchLabTiles(SITE.fullUrl, fetch, LAB_MANUAL_TIMEOUT_MS)
     if (mine !== labRound) return
     labTiles.value = tiles
     mode.value = 'lab'
@@ -120,11 +126,13 @@ async function enterLab(): Promise<void> {
   } catch {
     if (mine !== labRound) return
     reachedDirectly.value = false
+    labFailed.value = true
     switchKey.value++
   }
 }
 
 function toggleView(): void {
+  labFailed.value = false
   if (mode.value === 'lab') {
     labRound++
     leaveLab()
@@ -294,6 +302,10 @@ const cards = computed(() =>
       <LangSwitch class="public-lang" />
     </header>
 
+    <p v-if="labFailed" class="notice home-lost lab-failed" role="status">
+      {{ t().publicPage.lab.failed }}
+      <a :href="fullBase" target="_blank" rel="noopener noreferrer">{{ t().publicPage.lab.openFull }}</a>
+    </p>
     <p v-if="homeLost" class="notice home-lost" role="status">
       {{ t().publicPage.homeLost(lostSince || null) }}
     </p>
@@ -400,6 +412,11 @@ a {
   border-radius: var(--radius-sm);
   background: var(--color-notice-warn-bg);
   color: var(--color-notice-warn-text);
+}
+
+.lab-failed a {
+  color: inherit;
+  text-decoration: underline;
 }
 
 .tiles-grid {
