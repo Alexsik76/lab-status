@@ -1,8 +1,9 @@
-"""Which bundled logo a tile without its own icon gets from its address.
+"""Which bundled logo a tile without its own icon gets.
 
 The full page picks a logo for such a tile by its name, then by the labels of its host
 (src/presentation/tileIcons.ts, `findIcon`). The public page has the name but not the address,
-so the host part is done here and only the logo's slug reaches the public document. The table
+so the same rule runs here, in the same order, and only the logo's slug reaches the public
+document: both pages then show the same logo. The table
 mirrors the bundled icons' slugs and aliases; tests/test_tile_icons.py keeps the two in step.
 """
 
@@ -64,8 +65,16 @@ for _key, _slug in sorted(
     _KEYS.setdefault(_key, _slug)
 
 
-def icon_from_host(url: object) -> str | None:
-    """The slug of the bundled icon one of the host's labels names (three characters or more)."""
+def icon_for(name: object, url: object) -> str | None:
+    """The slug of the bundled icon for a name and address, by the full page's rule (`findIcon`):
+    the name (whole, then its start), then the host's labels (three characters or more)."""
+    n = _norm(name) if isinstance(name, str) else ""
+    if n:
+        if n in _KEYS:
+            return _KEYS[n]
+        for key, slug in _KEYS.items():  # Longest first.
+            if len(key) >= 3 and n.startswith(key):
+                return slug
     if not isinstance(url, str) or not url:
         return None
     try:

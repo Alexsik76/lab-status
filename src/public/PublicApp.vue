@@ -299,7 +299,7 @@ const cards = computed(() =>
 
     <InfoPanels v-bind="panels" />
 
-    <div ref="gridWrap" class="tiles-wrap" :class="{ 'is-lab': lab }">
+    <div ref="gridWrap" class="tiles-wrap">
       <!-- Always in place, so the grid does not move when the lab view comes or goes. -->
       <div class="lab-toolbar">
         <a v-if="lab" class="tb-btn lab-edit" :href="`${fullBase}#/`" :title="t().publicPage.lab.edit">{{ t().tiles.edit }}</a>
@@ -384,7 +384,6 @@ a {
 }
 
 .tiles-wrap {
-  position: relative;
   min-width: 0;
 }
 .notice {
@@ -418,91 +417,66 @@ a {
   border-radius: var(--radius-lg);
 }
 /*
- * The lab view: tiles are links, drawn as raised acrylic panes. A soft glow comes up behind the
- * grid; the panes, translucent and blurring it, take on a light top edge and a shadow, and lift
- * slightly under the pointer. Only opacity, transform and shadows change: nothing moves in the
- * layout, and the pointer stays as it is.
+ * The lab view: tiles are links and look pressable. Each rises 4 px over a solid lower edge and
+ * a shadow (the rise comes in smoothly when the view opens), and a little more under the
+ * pointer. The background, the layout and the pointer stay as they are.
  */
-.tiles-wrap::before {
-  content: '';
-  position: absolute;
-  inset: 20px -40px -40px;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(40% 55% at 18% 35%, oklch(0.6 0.14 230 / 0.34), transparent 70%),
-    radial-gradient(35% 50% at 70% 60%, oklch(0.6 0.15 290 / 0.28), transparent 70%),
-    radial-gradient(30% 45% at 95% 20%, oklch(0.65 0.12 170 / 0.22), transparent 70%);
-  filter: blur(24px);
-  opacity: 0;
-  transition: opacity 0.6s ease;
-}
-.tiles-wrap.is-lab::before {
-  opacity: 1;
-}
-.tiles-grid {
-  position: relative;
-  z-index: 1;
-}
 .tile.is-link {
+  transform: translateY(-4px);
   transition: transform 0.18s ease-out;
+  animation: lab-rise 0.4s ease-out both;
 }
 .tile.is-link :deep(.tile-body) {
-  background:
-    linear-gradient(165deg, oklch(1 0 0 / 0.075), oklch(1 0 0 / 0.012) 42%, oklch(0 0 0 / 0.06)),
-    oklch(0.2 0.01 250 / 0.55);
-  border-color: oklch(1 0 0 / 0.09);
-  -webkit-backdrop-filter: blur(16px) saturate(1.5);
-  backdrop-filter: blur(16px) saturate(1.5);
   box-shadow:
-    inset 0 1px 0 oklch(1 0 0 / 0.13),
-    inset 0 -1px 0 oklch(0 0 0 / 0.25),
-    0 1px 1px oklch(0 0 0 / 0.35),
-    0 8px 20px -8px oklch(0 0 0 / 0.75);
-  transition: box-shadow 0.18s ease-out, border-color 0.18s ease-out, background-color 0.18s ease-out;
-  animation: lab-raise 0.45s ease-out both;
-}
-.tile.is-link :deep(.tile-body.is-down) {
-  background:
-    linear-gradient(165deg, oklch(1 0 0 / 0.06), oklch(1 0 0 / 0.01) 42%),
-    oklch(0.24 0.06 27 / 0.7);
-  border-color: oklch(0.55 0.12 27 / 0.45);
+    inset 0 1px 0 oklch(1 0 0 / 0.07),
+    0 4px 0 oklch(0.3 0.012 250),
+    0 5px 0 oklch(0 0 0 / 0.6),
+    0 12px 18px -6px oklch(0 0 0 / 0.8);
+  transition: box-shadow 0.18s ease-out, border-color 0.18s ease-out;
+  animation: lab-edge 0.4s ease-out both;
 }
 .tile.is-link:hover,
 .tile.is-link:focus-visible {
-  transform: translateY(-3px);
+  transform: translateY(-6px);
 }
 .tile.is-link:hover :deep(.tile-body),
 .tile.is-link:focus-visible :deep(.tile-body) {
-  border-color: oklch(1 0 0 / 0.2);
-  background-color: oklch(0.23 0.012 250 / 0.6);
+  border-color: var(--color-border-btn-hover);
   box-shadow:
-    inset 0 1px 0 oklch(1 0 0 / 0.24),
-    inset 0 -1px 0 oklch(0 0 0 / 0.25),
-    0 0 0 1px oklch(0.75 0.08 230 / 0.18),
-    0 3px 4px oklch(0 0 0 / 0.4),
-    0 18px 34px -10px oklch(0 0 0 / 0.9);
+    inset 0 1px 0 oklch(1 0 0 / 0.1),
+    0 6px 0 oklch(0.3 0.012 250),
+    0 7px 0 oklch(0 0 0 / 0.6),
+    0 18px 26px -8px oklch(0 0 0 / 0.9);
 }
-@keyframes lab-raise {
+.tile.is-link:active {
+  transform: translateY(-1px);
+}
+.tile.is-link:active :deep(.tile-body) {
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.07),
+    0 1px 0 oklch(0.3 0.012 250),
+    0 2px 0 oklch(0 0 0 / 0.6),
+    0 4px 8px -4px oklch(0 0 0 / 0.8);
+}
+@keyframes lab-rise {
   from {
-    background-color: var(--color-bg-tile);
+    transform: none;
+  }
+}
+@keyframes lab-edge {
+  from {
     box-shadow:
       inset 0 1px 0 oklch(1 0 0 / 0),
-      inset 0 -1px 0 oklch(0 0 0 / 0),
+      0 0 0 oklch(0.3 0.012 250),
       0 0 0 oklch(0 0 0 / 0),
-      0 0 0 -8px oklch(0 0 0 / 0);
+      0 0 0 -6px oklch(0 0 0 / 0);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tiles-wrap::before,
   .tile.is-link,
   .tile.is-link :deep(.tile-body) {
     transition: none;
     animation: none;
-  }
-  .tile.is-link:hover,
-  .tile.is-link:focus-visible {
-    transform: none;
   }
 }
 .tile.is-link:focus-visible {
