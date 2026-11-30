@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { useEventListener, useIntervalFn } from '@vueuse/core'
-import { computed, defineAsyncComponent, onMounted, provide, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
+import { computed, defineAsyncComponent, onMounted, provide, reactive, shallowRef, watchEffect } from 'vue'
 import AppHeader from './components/AppHeader.vue'
 import ArpPage from './components/ArpPage.vue'
 import ErrorPage from './components/ErrorPage.vue'
@@ -13,9 +12,9 @@ import InfoPanels from './components/InfoPanels.vue'
 import TilesPage from './components/TilesPage.vue'
 import { useArp } from './composables/useArp'
 import { useEventStream } from './composables/useEventStream'
+import { useHomeLive } from './composables/useHomeLive'
+import { usePageRoute } from './composables/usePageRoute'
 import { useReachability } from './composables/useReachability'
-import { usePolledSource, whenValid } from './composables/usePolledSource'
-import { useFocusTarget } from './composables/useFocusTarget'
 import { useLab } from './composables/useLab'
 import { useSourceStatuses } from './composables/useSourceStatuses'
 import { useTiles } from './composables/useTiles'
@@ -24,14 +23,9 @@ import { useWifi } from './composables/useWifi'
 import { useZigbee } from './composables/useZigbee'
 import { countViews, type ArpPresenceIndex } from './domain/arp'
 import type { Machine } from './domain/model'
-import { buildSparkline } from './domain/proxmox'
 import { statusPhaseKey, topologyDevicesKey } from './injection'
-import { parseHandoff, parseRoute, routeHash, withoutHandoff, type Page } from './presentation/route'
-import { nasStorage, proxmoxSummary, truenasFill, type TileLiveContext } from './presentation/tileLive'
-import { datacenterSummary, isPowerData, isWanData, powerView, proxmoxView, truenasView, wanView } from './presentation/panels'
-import type { SourceStatus } from './types/stream'
 import { fetchSite, NO_SITE, type SiteLinks } from './site'
-import { setLang, t } from './i18n'
+import { t } from './i18n'
 
 /** The Topology page and elkjs come in their own chunk, loaded on the first visit. */
 const TopologyPage = defineAsyncComponent({
@@ -52,32 +46,7 @@ const truenas = useTrueNas()
 provide(statusPhaseKey, labState.livePhase)
 provide(topologyDevicesKey, labState.topologyDevices)
 
-const hash = ref(typeof window === 'undefined' ? '' : window.location.hash)
-useEventListener('hashchange', () => {
-  hash.value = window.location.hash
-})
-const route = computed(() => parseRoute(hash.value))
-/** A link from the public page's lab view: its language, and "Edit" opens the tiles in edit mode. */
-const editRequested = ref(false)
-watch(
-  hash,
-  (value) => {
-    const handoff = parseHandoff(value)
-    if (!handoff.lang && !handoff.edit) return
-    if (handoff.lang) setLang(handoff.lang)
-    if (handoff.edit) editRequested.value = true
-    // Acted on once: a reload or a copied address does not repeat it.
-    const clean = withoutHandoff(value)
-    window.history.replaceState(null, '', clean || window.location.pathname)
-    hash.value = clean
-  },
-  { immediate: true },
-)
-const page = computed<Page>(() => route.value.page)
-// The request holds for the Home page it opened, not for a later return to it.
-watch(page, () => {
-  editRequested.value = false
-})
+const { page, editRequested, appRoot, restoreScroll, onPageEntered } = usePageRoute()
 const arpDisconnected = computed(() => countViews(arp.rows.value.values()).disconnected)
 
 watchEffect(() => {
@@ -93,92 +62,24 @@ const NO_PRESENCE: ArpPresenceIndex = new Map()
 const topologyPresence = computed(() => (lab.offlineSince ? NO_PRESENCE : arp.presence.value))
 const topologyUnavailable = computed(() => (lab.topology ? null : lab.inventoryError ?? lab.topologyError))
 
-/** Live data the tiles can show, from the sources the dashboard already reads. */
-const tileLive = computed<TileLiveContext>(() => {
-  const containers = labState.containers.value
-  const proxmox = labState.proxmoxData.value
-  const counts = lab.counts
-  const statuses = Object.values(sources.statuses.value)
-  return {
-    online: !lab.offlineSince && sources.streamState.value === 'open',
-    containers: containers
-      ? {
-          running: containers.filter((c) => c.state === 'running').length,
-          total: containers.length,
-          nodes: new Set(containers.map((c) => c.env)).size,
-          stacks: new Set(containers.filter((c) => c.stack).map((c) => `${c.env}/${c.stack}`)).size,
-        }
-      : null,
-    proxmox: proxmox ? proxmoxSummary(proxmox.resources, proxmox.rrdByNode, buildSparkline) : null,
-    zigbee: zigbee.data.value ? zigbee.data.value.devices.length : null,
-    wifi: wifi.data.value ? wifi.data.value.clients.length : null,
-    lab: counts ? { machines: counts.machines, guests: counts.guests, containers: counts.containers } : null,
-    nas: (truenas.pools.value ? truenasFill(truenas.pools.value) : null) ?? (proxmox ? nasStorage(proxmox.resources) : null),
-    sources: statuses.length ? { live: statuses.filter((s) => s?.state === 'live').length, total: statuses.length } : null,
-  }
-})
+const { tileLive, panels } = useHomeLive({ lab: labState, sources, wifi, zigbee, truenas })
 
-/* The information panels above the tiles. */
-const wan = usePolledSource('wan', whenValid(isWanData))
-const power = usePolledSource('power', whenValid(isPowerData))
-const panelNow = shallowRef(new Date())
-useIntervalFn(() => {
-  panelNow.value = new Date()
-}, 10_000)
-const panels = computed(() => {
-  const now = panelNow.value
-  const online = tileLive.value.online
-  const proxmox = labState.proxmoxData.value
-  const proxmoxStatus: SourceStatus | null =
-    lab.proxmoxPhase === 'failed' && lab.proxmoxError
-      ? { type: 'status', state: 'error', error: lab.proxmoxError, updatedAt: null, periodS: 0 }
-      : null
-  return {
-    wan: wan.present.value ? wanView(wan.data.value, wan.status.value, online, now) : null,
-    proxmox: proxmoxView(proxmox ? datacenterSummary(proxmox.resources, proxmox.rrdByNode) : null, proxmoxStatus, online),
-    truenas: truenasView(truenas.pools.value, truenas.status.value, online, now),
-    power: power.present.value ? powerView(power.data.value, power.status.value, online, now) : null,
-  }
-})
-
-/* Each page keeps its own scroll position; restored when the page enters again. */
-if (typeof window !== 'undefined' && 'scrollRestoration' in history) history.scrollRestoration = 'manual'
-const scrollPositions: Partial<Record<Page, number>> = {}
-watch(page, (_to, from) => {
-  scrollPositions[from] = window.scrollY
-})
-
-/*
- * `?focus=<deviceId>`: once the page has entered, its target is scrolled into view and
- * highlighted, then the parameter is dropped (replaceState) so reload and Back do not replay
- * it. The focus wins over the restored scroll position.
- */
-const appRoot = ref<HTMLElement | null>(null)
-const focus = useFocusTarget({
-  root: () => appRoot.value ?? document,
-  clear: (id) => {
-    if (route.value.focus !== id) return
-    const next = routeHash(page.value)
-    history.replaceState(history.state, '', next)
-    hash.value = next
-  },
-})
-function restoreScroll() {
-  if (!route.value.focus) window.scrollTo(0, scrollPositions[page.value] ?? 0)
-}
-function onPageEntered() {
-  if (route.value.focus) focus.show(route.value.focus)
-}
-/* A new focus on the page already shown (no transition), and a focus in the opening URL. */
-watch(
-  () => route.value,
-  (to, from) => {
-    if (to.focus && from && to.page === from.page && to.focus !== from.focus) focus.show(to.focus)
-  },
+const sourceWarnings = computed(() =>
+  [
+    { key: 'status', phase: lab.statusPhase, hasData: lab.hasStatusData, error: lab.statusError, stale: t().app.statusStale, none: t().app.statusNone },
+    {
+      key: 'containers',
+      phase: lab.containerStatusPhase,
+      hasData: lab.hasContainerStatusData,
+      error: lab.containerStatusError,
+      stale: t().app.containersStale,
+      none: t().app.containersNone,
+    },
+    { key: 'proxmox', phase: lab.proxmoxPhase, hasData: lab.hasProxmoxData, error: lab.proxmoxError, stale: t().app.proxmoxStale, none: t().app.proxmoxNone },
+  ]
+    .filter((source) => source.phase === 'failed')
+    .map((source) => ({ key: source.key, text: source.hasData ? source.stale : source.none, error: source.error })),
 )
-onMounted(() => {
-  if (route.value.focus) focus.show(route.value.focus)
-})
 
 /*
  * Switching views: the view switch, and the automatic exit to the public page when
@@ -304,29 +205,8 @@ function blockDeadLinks(event: MouseEvent) {
           </NoticeBanner>
           <OfflineBanner v-if="lab.offlineSince" :since="lab.offlineSince" />
           <template v-else>
-            <NoticeBanner v-if="lab.statusPhase === 'failed'">
-              <template v-if="lab.hasStatusData">
-                {{ t().app.statusStale }} {{ lab.statusError }}
-              </template>
-              <template v-else>
-                {{ t().app.statusNone }} {{ lab.statusError }}
-              </template>
-            </NoticeBanner>
-            <NoticeBanner v-if="lab.containerStatusPhase === 'failed'">
-              <template v-if="lab.hasContainerStatusData">
-                {{ t().app.containersStale }} {{ lab.containerStatusError }}
-              </template>
-              <template v-else>
-                {{ t().app.containersNone }} {{ lab.containerStatusError }}
-              </template>
-            </NoticeBanner>
-            <NoticeBanner v-if="lab.proxmoxPhase === 'failed'">
-              <template v-if="lab.hasProxmoxData">
-                {{ t().app.proxmoxStale }} {{ lab.proxmoxError }}
-              </template>
-              <template v-else>
-                {{ t().app.proxmoxNone }} {{ lab.proxmoxError }}
-              </template>
+            <NoticeBanner v-for="warning in sourceWarnings" :key="warning.key">
+              {{ warning.text }} {{ warning.error }}
             </NoticeBanner>
           </template>
 

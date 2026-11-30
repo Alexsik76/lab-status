@@ -1,21 +1,9 @@
 <script setup lang="ts">
-import { useEventListener } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
-import { CELL_H, CELL_W, GAP, useTileClock, useTileGrid } from '../composables/useTileGrid'
-import {
-  cellKey,
-  exportDocument,
-  exportFileName,
-  firstFreeCell,
-  flowOrder,
-  ImportError,
-  moveTile,
-  newTileId,
-  parseImport,
-  removeTile,
-  upsertTile,
-  GRID_ROWS,
-} from '../domain/tiles'
+import { useTileDrag } from '../composables/useTileDrag'
+import { useTileClock, useTileGrid } from '../composables/useTileGrid'
+import { useTileTransfer } from '../composables/useTileTransfer'
+import { cellKey, firstFreeCell, flowOrder, GRID_ROWS, moveTile, newTileId, removeTile, upsertTile } from '../domain/tiles'
 import { t } from '../i18n'
 import { resolveIcon, tileWidget } from '../presentation/tileIcons'
 import { tileView, type TileLiveContext } from '../presentation/tileLive'
@@ -111,80 +99,14 @@ function onEditorRemove(id: string) {
 
 // ---- dragging (edit mode, saved layout on screen) ----
 
-interface Drag {
-  id: string
-  pointerId: number
-  startX: number
-  startY: number
-  dx: number
-  dy: number
-  moved: boolean
-  target: { col: number; row: number } | null
-}
-const drag = ref<Drag | null>(null)
-const gridEl = ref<HTMLElement | null>(null)
-
-function cellAt(clientX: number, clientY: number) {
-  const rect = gridEl.value?.getBoundingClientRect()
-  if (!rect) return null
-  const col = Math.floor((clientX - rect.left + GAP / 2) / (CELL_W + GAP))
-  const row = Math.floor((clientY - rect.top + GAP / 2) / (CELL_H + GAP))
-  return {
-    col: Math.max(0, Math.min(fitColumns.value - 1, col)),
-    row: Math.max(0, Math.min(GRID_ROWS - 1, rows.value - 1, row)),
-  }
-}
-
-function onPointerDown(event: PointerEvent, tile: Tile) {
-  if (!canArrange.value || event.button !== 0) return
-  if ((event.target as HTMLElement).closest('button')) return
-  drag.value = {
-    id: tile.id,
-    pointerId: event.pointerId,
-    startX: event.clientX,
-    startY: event.clientY,
-    dx: 0,
-    dy: 0,
-    moved: false,
-    target: null,
-  }
-}
-
-useEventListener('pointermove', (event: PointerEvent) => {
-  const d = drag.value
-  if (!d || event.pointerId !== d.pointerId) return
-  d.dx = event.clientX - d.startX
-  d.dy = event.clientY - d.startY
-  if (!d.moved && Math.hypot(d.dx, d.dy) > 5) d.moved = true
-  if (d.moved) {
-    event.preventDefault()
-    d.target = cellAt(event.clientX, event.clientY)
-  }
+const { drag, gridEl, onPointerDown, dragStyle } = useTileDrag({
+  tiles: () => props.tiles,
+  enabled: canArrange,
+  columns: fitColumns,
+  rows,
+  tap: edit,
+  move: (tile, col, row) => emit('save', moveTile(props.tiles, tile.id, col, row)),
 })
-
-useEventListener('pointerup', (event: PointerEvent) => {
-  const d = drag.value
-  if (!d || event.pointerId !== d.pointerId) return
-  drag.value = null
-  const tile = props.tiles.find((t) => t.id === d.id)
-  if (!tile) return
-  if (!d.moved) {
-    edit(tile)
-    return
-  }
-  if (d.target && (d.target.col !== tile.col || d.target.row !== tile.row)) {
-    emit('save', moveTile(props.tiles, tile.id, d.target.col, d.target.row))
-  }
-})
-useEventListener('pointercancel', () => {
-  drag.value = null
-})
-
-function dragStyle(id: string) {
-  const d = drag.value
-  if (!d || d.id !== id || !d.moved) return {}
-  return { transform: `translate(${d.dx}px, ${d.dy}px)` }
-}
 
 /** Arrow keys move the focused tile by one cell (edit mode); Enter opens it for editing. */
 function onTileKey(event: KeyboardEvent, tile: Tile) {
@@ -225,40 +147,11 @@ function onAuxOpen(event: MouseEvent, tile: Tile) {
 
 // ---- import / export ----
 
-function exportTiles() {
-  const blob = new Blob([JSON.stringify(exportDocument(props.tiles), null, 1)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = exportFileName()
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-const importInput = ref<HTMLInputElement | null>(null)
-const importPlan = ref<{ tiles: Tile[]; skipped: number; file: string } | null>(null)
-const importError = ref<string | null>(null)
-
-async function onImportFile(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
-  if (!file) return
-  importError.value = null
-  try {
-    const result = parseImport(await file.text(), fitColumns.value)
-    if (!result.tiles.length) throw new ImportError(t().tiles.importNoTiles)
-    importPlan.value = { ...result, file: file.name }
-  } catch (err) {
-    importError.value = err instanceof ImportError ? err.message : t().tiles.importUnreadable
-  }
-}
-
-function applyImport() {
-  const plan = importPlan.value
-  importPlan.value = null
-  if (plan) emit('save', plan.tiles)
-}
+const { exportTiles, importInput, importPlan, importError, onImportFile, applyImport } = useTileTransfer({
+  tiles: () => props.tiles,
+  columns: fitColumns,
+  save: (tiles) => emit('save', tiles),
+})
 </script>
 
 <template>
