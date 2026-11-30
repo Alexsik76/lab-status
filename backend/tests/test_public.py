@@ -187,10 +187,12 @@ async def test_public_endpoint_answers_the_document() -> None:
     state = main_module.app.state
     state.inventory = SimpleNamespace(ensure_fresh=ensure_fresh, parts=SimpleNamespace(inventory=None))
     state.tiles_source = SimpleNamespace(latest=latest, updated_at=None)
-    state.hub = StreamHub([])
+    # One source, so the panel filter runs over a source (an empty hub never evaluated it).
+    state.hub = StreamHub([SimpleNamespace(name="wan", attach=lambda *_: None)])
     transport = httpx.ASGITransport(app=main_module.app)
     async with httpx.AsyncClient(transport=transport, base_url="http://api") as api:
         response = await api.get("/api/public")
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-cache"
     assert response.json()["tiles"] == []
+    assert response.json()["panels"] == {"wan": None, "proxmox": None, "truenas": None, "power": None}

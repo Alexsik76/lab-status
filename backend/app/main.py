@@ -168,6 +168,10 @@ async def public() -> JSONResponse:
     return JSONResponse(await public_document(), headers={"Cache-Control": "no-cache"})
 
 
+#: Sources of the information panels, by stream name.
+PANEL_SOURCES = ("wan", "proxmox", "metrics", "truenas", "power")
+
+
 async def _public_panels(hub: StreamHub) -> dict[str, object]:
     """The panels for the public view. Without a page open the sources do not run: each is
     polled here at most once per its period (the WAN sampler runs all the time anyway)."""
