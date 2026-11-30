@@ -541,15 +541,18 @@ docker compose --env-file .env.local up --build
 `#/home` (first in the page switch; `#/` stays the Hosts page) shows link tiles on a grid of
 214 x 84 px cells. Each tile has a logo, a name, a status dot and one live line.
 
-**Storage.** One file, `tiles.json`, in `TILES_DIR` (inside the container `/data/tiles`, bound
-from `TILES_HOST_DIR` on the stack's host in `docker-compose.yml`). The directory is meant to be
-a network share mounted on the host (NFS or SMB), not a Docker volume. The backend refuses
-writes unless the directory is on a network file system (read from `/proc/self/mountinfo`;
-`TILES_REQUIRE_NETWORK_FS=0` turns the check off for development), so an unset or unmounted
-share leaves the page read-only with a notice instead of keeping the list on the host's own
-disk. A save writes a temporary file and moves it into place; the version it replaces is
-copied to `backups/` (the latest 20 are kept). The file can be edited by hand; the backend
-reloads it when its modification time changes.
+**Storage.** One file, `tiles.json`, in `TILES_DIR` (inside the container `/data/tiles`). In
+`docker-compose.yml` that directory is the volume `tiles`, an SMB share mounted by Docker
+(`type: cifs`) from `TILES_SMB_PATH` (`//<nas>/<share>/<folder>`, the folder must exist) with
+`TILES_SMB_USER` / `TILES_SMB_PASSWORD` (no comma in the password: it is part of the mount
+options). Access depends on the share user's login, not on the address of the host running the
+stack, so the stack can move between hosts unchanged. Docker keeps a volume's options once it
+is created: after changing them, remove the volume (it holds no data itself) and redeploy. The
+backend refuses writes unless the directory is on a network file system (read from
+`/proc/self/mountinfo`; `TILES_REQUIRE_NETWORK_FS=0` turns the check off for development),
+so a local directory never silently holds the list. A save writes a temporary file and moves
+it into place; the version it replaces is copied to `backups/` (the latest 20 are kept). The
+file can be edited by hand; the backend reloads it when its modification time changes.
 
 ```
 { "version": 1, "revision": 7, "updatedAt": "...",
