@@ -156,6 +156,27 @@ describe('PublicApp view switch', () => {
     wrapper.unmount()
   })
 
+  it('keeps its place while absent, so the counts line does not move', async () => {
+    setSite(SITE)
+    stubFetch(DOC, true, { probe: 'down' })
+    const { wrapper } = await mountLive()
+    const header = wrapper.find('.public-header').element
+    const slot = wrapper.find('.view-switch-slot')
+    expect(slot.exists()).toBe(true)
+    expect(slot.find('.view-switch').exists()).toBe(false)
+    // Title, the switch's slot, then the counts: the same order as with the switch shown.
+    expect(header.children[1]).toBe(slot.element)
+    expect(header.children[2].classList.contains('homelab-counts')).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('has no slot when the view settings are not built in', async () => {
+    stubFetch(DOC, true)
+    const { wrapper } = await mountLive()
+    expect(wrapper.find('.view-switch-slot').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('is absent when the probe does not answer within 1.5 s', async () => {
     vi.useFakeTimers()
     setSite(SITE)

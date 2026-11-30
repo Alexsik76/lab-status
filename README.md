@@ -719,7 +719,8 @@ address is used only when the switch is moved; it is not in the markup.
 - **Public page → full page.** On load, every 5 s while the tab is visible and when it is
   shown again, the page requests `SITE_PROBE_URL` (no cookies, no referrer, 1.5 s timeout).
   Only while it answers is the switch there (moving it opens `SITE_FULL_URL`); otherwise
-  it is not in the markup at all. It hides at the latest 6.5 s after the home network is
+  it is not in the markup at all. Its place after the title is kept empty meanwhile (when both settings are
+  built in), so the counts line does not move as the switch comes and goes. It hides at the latest 6.5 s after the home network is
   gone, at once on `offline`, and moving it checks once more before leaving (home gone: the
   switch disappears instead). The page never redirects by itself.
 - **Full page → public page.** Moving the switch opens `SITE_PUBLIC_URL`; without that

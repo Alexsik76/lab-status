@@ -9,6 +9,9 @@
   --radius-md: 6px;
   /* Header controls (Hosts | ARP switch, refresh block): one height, one hover background. */
   --header-control-height: 35px;
+  /* The view switch "public · lab" (ViewSwitch.vue); the public page keeps this room for it. */
+  --view-switch-width: 160px;
+  --view-switch-height: 24px;
   --radius-lg: 8px;
   --radius-pill: 9999px;
 

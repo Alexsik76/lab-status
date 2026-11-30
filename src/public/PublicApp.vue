@@ -73,6 +73,8 @@ async function loadOnce(): Promise<void> {
  */
 const SITE = typeof __PUBLIC_SITE__ === 'undefined' ? { fullUrl: null, probeUrl: null } : __PUBLIC_SITE__
 const fullUrl = ref<string | null>(null)
+/** Both view settings are built in, so the switch may appear: its place is kept from the start. */
+const siteConfigured = Boolean(SITE.fullUrl && SITE.probeUrl)
 let probeRound = 0
 async function probe(): Promise<boolean> {
   if (!SITE.fullUrl || !SITE.probeUrl) return false
@@ -209,7 +211,10 @@ const cards = computed(() =>
   <main class="public-app">
     <header class="public-header">
       <span class="homelab-title">homelab</span>
-      <ViewSwitch v-if="fullUrl" current="public" :href="fullUrl" @go="goFull" />
+      <!-- The switch comes and goes with the home network; its slot stays, so nothing after it moves. -->
+      <span v-if="siteConfigured" class="view-switch-slot">
+        <ViewSwitch v-if="fullUrl" current="public" :href="fullUrl" @go="goFull" />
+      </span>
       <span v-if="summary" class="homelab-counts">{{ summary }}</span>
       <LangSwitch class="public-lang" />
     </header>
@@ -282,6 +287,12 @@ a {
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--color-text-title);
+}
+.view-switch-slot {
+  display: inline-flex;
+  flex: none;
+  width: var(--view-switch-width);
+  height: var(--view-switch-height);
 }
 .homelab-counts {
   color: var(--color-text-muted);
