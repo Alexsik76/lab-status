@@ -446,6 +446,17 @@ Its events are `status`, `snapshot`, `upsert` and `remove`.
   everything else keeps its previous sources. Containers are not affected (they share
   their host's MAC).
 
+## Interface language
+
+Both pages are in Ukrainian or English, switched with the "укр · eng" buttons at the right end
+of the header (`src/components/LangSwitch.vue`). The choice is kept in this browser
+(`localStorage`, key `lab-status.lang`); the first visit follows the browser's language
+(Ukrainian for `uk`, `ru` and `be`, English otherwise). The texts are in two dictionaries of the
+same shape, `src/i18n/uk.ts` (the reference) and `src/i18n/en.ts`; the type checker and a test
+make sure every text exists in both. Numbers use the language's decimal separator; dates in
+tooltips use its weekday and month names. Tile names, product names and messages from the
+servers are shown as they are.
+
 ## Layout
 
 | Path | Purpose |
