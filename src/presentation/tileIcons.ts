@@ -39,6 +39,7 @@ export const TILE_ICONS: readonly TileIconEntry[] = [
   icon('hpe', 'HPE', [], { invert: true }),
   icon('ilo', 'iLO', [], { invert: true }),
   icon('jira', 'Jira'),
+  icon('label-studio', 'Label Studio', ['labelstudio'], { src: '/tile-icons/label-studio.png' }),
   { slug: 'lab-status', label: 'lab-status', src: '/favicon.png', aliases: ['labstatus'], widget: 'labstatus' },
   icon('microsoft', 'Microsoft', ['office', 'outlook', 'azure']),
   icon('n8n', 'n8n'),
