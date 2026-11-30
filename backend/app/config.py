@@ -43,6 +43,13 @@ class Settings:
     ha_token: str = ""
     #: Seconds the stream sources keep running after the last page disconnected.
     stream_grace_s: float = 10.0
+    #: TrueNAS base URL (https), an API key of a read-only user and that user's name (pool
+    #: sizes for the TrueNAS tile, JSON-RPC over WebSocket); the `truenas` source is off
+    #: unless the URL and key are set. TLS is not verified.
+    truenas_url: str = ""
+    truenas_token: str = ""
+    truenas_user: str = ""
+    truenas_period_s: float = 300.0
     #: Directory of the Home page's tiles (`tiles.json` and its backups), meant to be a
     #: network share; the tiles are read-only unless it is set and, with
     #: `tiles_require_network_fs`, on a network file system.
@@ -83,6 +90,10 @@ class Settings:
             stream_grace_s=float(env.get("STREAM_GRACE_S") or 10.0),
             ha_url=env.get("HA_URL", "").rstrip("/"),
             ha_token=env.get("HA_TOKEN", ""),
+            truenas_url=env.get("TRUENAS_URL", "").rstrip("/"),
+            truenas_token=env.get("TRUENAS_TOKEN", ""),
+            truenas_user=env.get("TRUENAS_USER", ""),
+            truenas_period_s=float(env.get("TRUENAS_PERIOD_S") or 300.0),
             tiles_dir=env.get("TILES_DIR", ""),
             tiles_require_network_fs=env.get("TILES_REQUIRE_NETWORK_FS", "1").strip().lower() not in ("0", "false", "no"),
             tiles_period_s=float(env.get("TILES_PERIOD_S") or 60.0),

@@ -21,6 +21,7 @@ from .polling import PollingSource
 from .proxmox import proxmox_sources
 from .routeros import RouterOsConnection
 from .services import ServicesSource
+from .truenas import TrueNasSource
 from .tiles import RevisionConflict, StoreUnavailable, TileList, TileStore, TilesSource, UnknownTile
 from .wifi import WifiSource
 from .zigbee import ZigbeeSource
@@ -69,8 +70,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     tile_store.load()
     app.state.tiles = tile_store
     tiles = TilesSource(tile_store, tiles_http, settings.tiles_period_s)
+    extra = []
+    if settings.truenas_url and settings.truenas_token:
+        extra.append(
+            TrueNasSource(
+                settings.truenas_url, settings.truenas_token, settings.truenas_user, period_s=settings.truenas_period_s
+            )
+        )
     app.state.hub = StreamHub(
-        [arp, inventory, services, wifi, zigbee, tiles, *proxmox_sources(settings, proxmox_http), *containers],
+        [arp, inventory, services, wifi, zigbee, tiles, *extra, *proxmox_sources(settings, proxmox_http), *containers],
         grace_s=settings.stream_grace_s,
     )
     try:

@@ -2,9 +2,9 @@
 import type { SourceStatus } from './stream'
 
 /** Special live data from a source the dashboard already reads; `none` turns it off. */
-export type TileWidget = 'none' | 'portainer' | 'proxmox' | 'homeassistant' | 'netbox' | 'labstatus'
+export type TileWidget = 'none' | 'portainer' | 'proxmox' | 'homeassistant' | 'netbox' | 'labstatus' | 'truenas'
 
-export const TILE_WIDGETS: readonly TileWidget[] = ['none', 'portainer', 'proxmox', 'homeassistant', 'netbox', 'labstatus']
+export const TILE_WIDGETS: readonly TileWidget[] = ['none', 'portainer', 'proxmox', 'homeassistant', 'netbox', 'labstatus', 'truenas']
 
 export interface Tile {
   /** `[A-Za-z0-9_-]{1,40}`, stable across edits (the click counter follows it). */

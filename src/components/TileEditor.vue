@@ -63,11 +63,12 @@ const autoWidget = computed(() => {
 })
 
 const WIDGET_LABELS: Record<Exclude<TileWidget, 'none'>, string> = {
-  portainer: 'Portainer: контейнери',
+  portainer: 'Portainer: ноди, стеки, контейнери',
   proxmox: 'Proxmox: завантаження CPU',
   homeassistant: 'Home Assistant: Zigbee і Wi-Fi',
   netbox: 'NetBox: машини й гостьові ВМ',
   labstatus: 'lab-status: джерела даних',
+  truenas: 'TrueNAS: заповненість пулу',
 }
 
 const preview = computed(() => ({
@@ -75,7 +76,7 @@ const preview = computed(() => ({
   view: {
     dot: draft.check ? ('up' as const) : null,
     down: false,
-    text: draft.check ? 'доступна · 12 мс' : draft.url.replace(/^https?:\/\//, '').split('/')[0] || '—',
+    text: '',
     spark: null,
     title: '',
   },

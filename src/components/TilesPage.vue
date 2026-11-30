@@ -349,6 +349,7 @@ function applyImport() {
           :tabindex="editing ? 0 : undefined"
           :role="editing ? 'button' : undefined"
           :aria-label="editing ? `${card.tile.name}: змінити або перемістити` : undefined"
+          :target="editing ? undefined : '_blank'"
           rel="noopener"
           draggable="false"
           @click="onOpen($event, card.tile)"
