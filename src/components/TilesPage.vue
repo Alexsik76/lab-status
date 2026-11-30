@@ -350,6 +350,7 @@ function applyImport() {
           :key="card.tile.id"
           class="tile"
           :class="{
+            'tile-raised': !editing,
             'is-dragging': drag?.moved && drag.id === card.tile.id,
             'is-target': drag?.moved && drag.id !== card.tile.id && drag.target?.col === card.tile.col && drag.target?.row === card.tile.row,
           }"
@@ -469,11 +470,12 @@ function applyImport() {
   -webkit-user-drag: none;
   transition: transform 0.12s ease;
 }
-.tile:hover :deep(.tile-body) {
+/* A tile that is a link is raised (styles/raised.css); in edit mode it lies flat and lights up under the pointer. */
+.is-editing .tile:hover :deep(.tile-body) {
   border-color: var(--color-border-btn-hover);
   background: var(--color-bg-control-hover);
 }
-.tile:hover :deep(.tile-body.is-down) {
+.is-editing .tile:hover :deep(.tile-body.is-down) {
   background: oklch(0.24 0.05 27);
 }
 .is-editing .tile {
