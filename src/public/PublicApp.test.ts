@@ -218,6 +218,9 @@ describe('PublicApp view switch', () => {
     expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('false')
     expect(wrapper.findAll('a.tile')).toHaveLength(0)
     expect(localStorage.getItem('lab-status.lab')).toBeNull()
+    // The reason is said, with a direct link to the full page.
+    expect(wrapper.find('.lab-failed').text()).toContain('не відповіла')
+    expect(wrapper.find('.lab-failed a').attributes('href')).toBe('https://status.example.net/')
     wrapper.unmount()
   })
 
