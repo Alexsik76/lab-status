@@ -49,9 +49,26 @@ SUCCESS = {"result": {"response_type": "SUCCESS"}}
 
 def test_parses_pools_and_wrapped_numbers() -> None:
     assert parse_pools(POOLS) == [
-        {"name": "tank", "status": "ONLINE", "healthy": True, "size": 7000, "allocated": 4500},
-        {"name": "fast", "status": "DEGRADED", "healthy": False, "size": 1000, "allocated": 100},
+        {"name": "tank", "status": "ONLINE", "healthy": True, "size": 7000, "allocated": 4500, "disks": 0, "scrubAt": None},
+        {"name": "fast", "status": "DEGRADED", "healthy": False, "size": 1000, "allocated": 100, "disks": None, "scrubAt": None},
     ]
+
+
+def test_counts_disks_and_reads_the_last_scrub() -> None:
+    topology = {
+        "data": [
+            {"type": "MIRROR", "children": [{"type": "DISK", "children": []}, {"type": "DISK", "children": []}]},
+            {"type": "DISK", "children": []},
+        ],
+        "cache": [{"type": "DISK", "children": []}],
+        "log": [],
+    }
+    scan = {"function": "SCRUB", "state": "FINISHED", "end_time": {"$date": 1767960000000}}
+    [pool] = parse_pools([{"name": "tank", "topology": topology, "scan": scan}])
+    assert pool["disks"] == 4
+    assert pool["scrubAt"] == "2026-01-09T12:00:00Z"
+    [running] = parse_pools([{"name": "tank", "scan": {**scan, "state": "SCANNING"}}])
+    assert running["scrubAt"] is None
 
 
 def test_websocket_url() -> None:

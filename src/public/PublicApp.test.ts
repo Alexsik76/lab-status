@@ -31,7 +31,7 @@ describe('parsePublic', () => {
       extra: 'secret',
     })
     expect(doc.services).toEqual([DOC.services[0]])
-    expect(Object.keys(doc).sort()).toEqual(['counts', 'services', 'updatedAt'])
+    expect(Object.keys(doc).sort()).toEqual(['counts', 'panels', 'services', 'updatedAt'])
   })
 
   it('drops entries without an http(s) URL or a name', () => {

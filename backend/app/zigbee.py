@@ -173,8 +173,8 @@ async def _receive(ws: Connection) -> Json:
     return message
 
 
-async def read_registries(ws: Connection, token: str) -> list[Any]:
-    """Authenticate on an open connection, then send `COMMANDS`; their results, in order."""
+async def read_registries(ws: Connection, token: str, commands: tuple[str, ...] = COMMANDS) -> list[Any]:
+    """Authenticate on an open connection, then send `commands`; their results, in order."""
     hello = await _receive(ws)
     if hello.get("type") != "auth_required":
         raise ZigbeeError("Home Assistant did not ask for authentication.")
@@ -185,7 +185,7 @@ async def read_registries(ws: Connection, token: str) -> list[Any]:
     if answer.get("type") != "auth_ok":
         raise ZigbeeError("Home Assistant did not confirm authentication.")
     results: list[Any] = []
-    for number, command in enumerate(COMMANDS, start=1):
+    for number, command in enumerate(commands, start=1):
         await ws.send(json.dumps({"id": number, "type": command}))
         while True:
             message = await _receive(ws)
