@@ -33,7 +33,7 @@ independent sources:
 A second page, `#/topology`, draws the physical network from NetBox cabling (see
 [Topology](#topology)).
 
-A Home page, `#/home`, shows link tiles in place of a browser's bookmark folder (see
+The Home page, `#/` (the page that opens first; the older `#/home` still works), shows link tiles in place of a browser's bookmark folder (see
 [Home page (tiles)](#home-page-tiles)).
 
 A third page, `#/arp`, lists the router's ARP table live, each entry matched to the
@@ -356,7 +356,7 @@ wireless clients and their lines, pointing at a client its access point. The leg
 wavy Wi-Fi line and the radio port while the Wi-Fi layer is not hidden, and the beads and the
 coordinator port while the Zigbee layer is not hidden.
 
-**Navigation.** A Hosts machine's card links to `#/?focus=<deviceId>`. Such a card carries a
+**Navigation.** A Hosts machine's card links to `#/hosts?focus=<deviceId>` (an older `#/?focus=<deviceId>` link still opens Hosts). Such a card carries a
 small permanent `↗` in its top-right corner; on hover or keyboard focus the card lifts by 3 px
 with a shadow, its name and the mark turn amber, and the mark blinks three times quickly, then
 pulses while the hover lasts. The border stays normal and the cursor stays the default arrow (no
@@ -501,7 +501,7 @@ The environment variables have no `VITE_` prefix: they are never bundled into cl
 
 ## Information panels
 
-The Home page (`#/home`) shows a band of four panels above the tiles; each appears only when
+The Home page (`#/`) shows a band of four panels above the tiles; each appears only when
 its source runs. The public page shows the same panels, read-only (see [Public view](#public-view)).
 
 | Panel | Source | Shows |
@@ -633,7 +633,7 @@ local DNS to the internal reverse proxy, which forwards to `8081` (the full page
 
 ## Home page (tiles)
 
-`#/home` (first in the page switch; `#/` stays the Hosts page) shows link tiles on a grid of
+`#/` (first in the page switch and the page that opens by default; Hosts is `#/hosts`, and the older `#/home` still opens Home) shows link tiles on a grid of
 214 x 84 px cells. Each tile has a logo, a name, a status dot and one live line.
 
 **Storage.** One file, `tiles.json`, in `TILES_DIR` (inside the container `/data/tiles`). In

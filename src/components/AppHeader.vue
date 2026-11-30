@@ -53,10 +53,10 @@ const liveText = computed(() =>
 
     <nav class="page-switch" :class="`on-${page}`" aria-label="Pages">
       <span class="switch-thumb" aria-hidden="true"></span>
-      <a href="#/home" class="switch-item" :class="{ 'is-active': page === 'home' }" :aria-current="page === 'home' ? 'page' : undefined">
+      <a href="#/" class="switch-item" :class="{ 'is-active': page === 'home' }" :aria-current="page === 'home' ? 'page' : undefined">
         Home
       </a>
-      <a href="#/" class="switch-item" :class="{ 'is-active': page === 'hosts' }" :aria-current="page === 'hosts' ? 'page' : undefined">
+      <a href="#/hosts" class="switch-item" :class="{ 'is-active': page === 'hosts' }" :aria-current="page === 'hosts' ? 'page' : undefined">
         Hosts
       </a>
       <a href="#/topology" class="switch-item" :class="{ 'is-active': page === 'topology' }" :aria-current="page === 'topology' ? 'page' : undefined">
