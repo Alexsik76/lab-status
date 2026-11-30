@@ -25,6 +25,8 @@ export interface Tile {
   pinned: boolean
   /** The backend checks the address (reachability and response time). */
   check: boolean
+  /** Shown on the public page (the public port); true for tiles saved before the flag existed. */
+  public: boolean
   /** null: chosen from the icon. */
   widget: TileWidget | null
 }

@@ -23,6 +23,7 @@ const tile = (id: string, col: number, row: number, extra: Partial<Tile> = {}): 
   clicks: 0,
   pinned: false,
   check: true,
+  public: true,
   widget: null,
   ...extra,
 })

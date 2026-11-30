@@ -2,19 +2,30 @@ import type { DatacenterSummary } from '../presentation/panels'
 import type { PowerData, WanData } from './panels'
 
 /** `GET /api/public`: the public view's data (backend/app/public.py). */
-export type PublicState = 'up' | 'down' | 'unknown'
+export interface PublicTileStatus {
+  up: boolean
+  /** Time to the response headers, null when no answer came. */
+  ms: number | null
+  /** When `up` last changed (ISO 8601, UTC). */
+  since: string | null
+}
 
-export interface PublicService {
+export interface PublicTile {
+  id: string
   name: string
-  url: string
-  state: PublicState
+  /** A bundled icon's slug or an uploaded image (`data:image/...`); never an address. */
+  icon: string | null
+  col: number
+  row: number
+  check: boolean
+  /** null: not checked, or no result for the current address yet. */
+  status: PublicTileStatus | null
 }
 
 export interface PublicCounts {
   machines: number | null
   guests: number | null
   containers: number | null
-  services: { up: number; total: number }
 }
 
 export interface PublicPool {
@@ -36,7 +47,7 @@ export interface PublicPanels {
 }
 
 export interface PublicDocument {
-  services: PublicService[]
+  tiles: PublicTile[]
   counts: PublicCounts
   updatedAt: string | null
   panels: PublicPanels

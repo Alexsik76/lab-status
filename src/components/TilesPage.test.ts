@@ -5,7 +5,7 @@ import type { Tile } from '../types/tiles'
 import TilesPage from './TilesPage.vue'
 
 const tile = (id: string, name: string, col: number, row: number, extra: Partial<Tile> = {}): Tile => ({
-  id, name, url: `https://${id}.example.test/`, icon: null, col, row, clicks: 0, pinned: false, check: true, widget: null, ...extra,
+  id, name, url: `https://${id}.example.test/`, icon: null, col, row, clicks: 0, pinned: false, check: true, public: true, widget: null, ...extra,
 })
 const live: TileLiveContext = {
   online: true, containers: { running: 3, total: 3, nodes: 1, stacks: 2 }, proxmox: null, zigbee: null, wifi: null, lab: null, sources: null, nas: null,

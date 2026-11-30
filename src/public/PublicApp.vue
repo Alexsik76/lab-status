@@ -1,16 +1,21 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import InfoPanels from '../components/InfoPanels.vue'
+import { useElementSize, useIntervalFn } from '@vueuse/core'
+import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import TileCard from '../components/TileCard.vue'
+import { flowOrder, gridExtent } from '../domain/tiles'
+import InfoPanels from '../components/InfoPanels.vue'
 import { powerView, proxmoxView, truenasView, wanView } from '../presentation/panels'
 import { resolveIcon } from '../presentation/tileIcons'
-import type { TileView } from '../presentation/tileLive'
-import type { PublicDocument, PublicService } from '../types/public'
-import { countsLine, fetchPublic, hostLabel, PUBLIC_PERIOD_MS } from './api'
+import { tileView, type TileLiveContext } from '../presentation/tileLive'
+import type { TileCheck } from '../types/tiles'
+import type { PublicDocument, PublicTile } from '../types/public'
+import { countsLine, fetchPublic, PUBLIC_PERIOD_MS } from './api'
 
 /**
- * The public page: the services marked public in NetBox with their state, and totals without
- * names. It reads only GET /api/public, once a minute while the tab is visible.
+ * The public page: the Home page's tiles marked public, for viewing only: not links, and no
+ * address anywhere (the data carries none); no editing, import or export, no other pages.
+ * Totals without names in the header. It reads only GET /api/public, once a minute while the
+ * tab is visible.
  */
 const doc = ref<PublicDocument | null>(null)
 const failed = ref(false)
@@ -61,66 +66,81 @@ const panels = computed(() => {
 
 const summary = computed(() => (doc.value ? countsLine(doc.value.counts) : ''))
 
-const health = computed(() => {
-  const s = doc.value?.counts.services
-  if (!s || s.total === 0) return null
-  return `служби працюють: ${s.up} з ${s.total}`
-})
+/** The Home page's grid: the same cell and gap, the saved layout when it fits, else reading order. */
+const CELL_W = 214
+const CELL_H = 84
+const GAP = 12
 
-const updated = computed(() => {
-  const at = doc.value?.updatedAt
-  if (!at) return null
-  const date = new Date(at)
-  if (Number.isNaN(date.getTime())) return null
-  return date.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })
-})
+const gridWrap = ref<HTMLElement | null>(null)
+const { width } = useElementSize(gridWrap)
+const tiles = computed(() => doc.value?.tiles ?? [])
+const fitColumns = computed(() => Math.max(1, Math.floor((width.value + GAP) / (CELL_W + GAP))))
+const extent = computed(() => gridExtent(tiles.value))
+const placed = computed(() => extent.value.cols <= fitColumns.value)
 
-const STATE_TEXT = { up: 'доступна', down: 'недоступна', unknown: 'стан невідомий' } as const
+const gridStyle = computed(() =>
+  placed.value
+    ? {
+        gridTemplateColumns: `repeat(${fitColumns.value}, ${CELL_W}px)`,
+        gridTemplateRows: `repeat(${Math.max(1, extent.value.rows)}, ${CELL_H}px)`,
+      }
+    : { gridTemplateColumns: `repeat(auto-fill, minmax(min(${CELL_W}px, 100%), 1fr))`, gridAutoRows: `${CELL_H}px` },
+)
+const cellStyle = (tile: PublicTile) => (placed.value ? { gridColumn: tile.col + 1, gridRow: tile.row + 1 } : {})
 
-function view(service: PublicService): TileView {
-  return {
-    dot: service.state,
-    down: service.state === 'down',
-    text: hostLabel(service.url),
-    spark: null,
-    title: `${service.name}: ${STATE_TEXT[service.state]}`,
-  }
+/** The clock of "down for N min", moved twice a minute. */
+const now = shallowRef(new Date())
+useIntervalFn(() => {
+  now.value = new Date()
+}, 30_000)
+
+/** No live widgets on the public page: only the reachability of each address. */
+const LIVE: TileLiveContext = {
+  online: true,
+  containers: null,
+  proxmox: null,
+  zigbee: null,
+  wifi: null,
+  lab: null,
+  sources: null,
+  nas: null,
 }
 
-const tiles = computed(() =>
-  (doc.value?.services ?? []).map((service) => ({
-    service,
-    icon: resolveIcon({ name: service.name, url: service.url, icon: null }),
-    view: view(service),
-  })),
+function check(tile: PublicTile): TileCheck | undefined {
+  if (!tile.status) return undefined
+  return { url: '', up: tile.status.up, code: 0, ms: tile.status.ms, error: '', since: tile.status.since ?? '' }
+}
+
+const cards = computed(() =>
+  (placed.value ? tiles.value : flowOrder(tiles.value)).map((tile) => {
+    // The tile's address is not known here: the view is computed for an empty one.
+    const view = tileView({ url: '', check: tile.check }, check(tile), null, LIVE, now.value)
+    const state = !tile.check ? '' : !tile.status ? ': стан невідомий' : tile.status.up ? ': доступна' : ': недоступна'
+    return { tile, icon: resolveIcon({ name: tile.name, url: '', icon: tile.icon }), view: { ...view, title: '' }, label: `${tile.name}${state}` }
+  }),
 )
 </script>
 
 <template>
   <main class="public-app">
     <header class="public-header">
-      <div class="header-left">
-        <span class="homelab-title">homelab</span>
-        <span v-if="summary" class="homelab-counts">{{ summary }}</span>
-      </div>
-      <div class="header-right">
-        <span v-if="health" class="health">{{ health }}</span>
-        <span v-if="updated" class="updated">оновлено {{ updated }}</span>
-      </div>
+      <span class="homelab-title">homelab</span>
+      <span v-if="summary" class="homelab-counts">{{ summary }}</span>
     </header>
 
     <InfoPanels v-bind="panels" />
 
-    <p v-if="failed && !doc" class="notice">Дані тимчасово недоступні.</p>
-    <p v-else-if="doc && tiles.length === 0" class="notice">Публічних служб немає.</p>
-
-    <ul v-if="tiles.length" class="public-grid" aria-label="Публічні служби">
-      <li v-for="t in tiles" :key="t.service.url">
-        <a class="tile" :href="t.service.url" target="_blank" rel="noopener noreferrer" :aria-label="t.view.title" :title="t.view.title">
-          <TileCard :name="t.service.name" :icon="t.icon" :view="t.view" />
-        </a>
-      </li>
-    </ul>
+    <div ref="gridWrap" class="tiles-wrap">
+      <p v-if="failed && !doc" class="notice">Дані тимчасово недоступні.</p>
+      <p v-else-if="doc && cards.length === 0" class="notice">Плиток немає.</p>
+      <ul v-if="cards.length" class="tiles-grid" :style="gridStyle" aria-label="Служби">
+        <li v-for="card in cards" :key="card.tile.id" :style="cellStyle(card.tile)">
+          <div class="tile" role="group" :aria-label="card.label">
+            <TileCard :name="card.tile.name" :icon="card.icon" :view="card.view" />
+          </div>
+        </li>
+      </ul>
+    </div>
   </main>
 </template>
 
@@ -153,22 +173,13 @@ a {
 
 .public-header {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 6px 16px;
+  gap: 4px 14px;
   min-height: var(--header-control-height);
   font-family: var(--font-mono);
   font-size: 13px;
   color: var(--color-text-dim);
-}
-.header-left,
-.header-right {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  min-width: 0;
 }
 .homelab-title {
   font-family: var(--font-sans);
@@ -177,16 +188,14 @@ a {
   letter-spacing: 0.02em;
   color: var(--color-text-title);
 }
-.homelab-counts,
-.updated {
+.homelab-counts {
   color: var(--color-text-muted);
   font-size: 12px;
 }
-.health {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-}
 
+.tiles-wrap {
+  min-width: 0;
+}
 .notice {
   margin: 0;
   font-family: var(--font-mono);
@@ -194,16 +203,14 @@ a {
   color: var(--color-text-muted);
 }
 
-.public-grid {
+.tiles-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(212px, 228px));
-  grid-auto-rows: 88px;
   gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.public-grid li {
+.tiles-grid li {
   min-width: 0;
 }
 .tile {
@@ -211,24 +218,10 @@ a {
   height: 100%;
   border-radius: var(--radius-lg);
 }
-.tile:hover :deep(.tile-body) {
-  border-color: var(--color-border-btn-hover);
-  background: var(--color-bg-control-hover);
-}
-.tile:hover :deep(.tile-body.is-down) {
-  background: oklch(0.24 0.05 27);
-}
-.tile:focus-visible {
-  outline: 2px solid var(--color-text-secondary);
-  outline-offset: 2px;
-}
 
 @media (max-width: 560px) {
   .public-app {
     padding: 14px 16px 20px;
-  }
-  .public-grid {
-    grid-template-columns: 1fr;
   }
 }
 </style>

@@ -31,7 +31,7 @@ export function newTileId(taken: Iterable<string> = []): string {
 }
 
 /** Columns and rows the tiles span (0 x 0 for none). */
-export function gridExtent(tiles: readonly Tile[]): { cols: number; rows: number } {
+export function gridExtent(tiles: readonly Pick<Tile, 'col' | 'row'>[]): { cols: number; rows: number } {
   let cols = 0
   let rows = 0
   for (const t of tiles) {
@@ -42,7 +42,7 @@ export function gridExtent(tiles: readonly Tile[]): { cols: number; rows: number
 }
 
 /** Reading order: row by row, left to right (the layout of narrow screens). */
-export function flowOrder(tiles: readonly Tile[]): Tile[] {
+export function flowOrder<T extends Pick<Tile, 'col' | 'row'>>(tiles: readonly T[]): T[] {
   return [...tiles].sort((a, b) => a.row - b.row || a.col - b.col)
 }
 
@@ -146,6 +146,7 @@ export function parseImport(text: string, cols = 7): ImportResult {
       clicks: typeof entry.clicks === 'number' && Number.isInteger(entry.clicks) && entry.clicks > 0 ? entry.clicks : 0,
       pinned: entry.pinned === true,
       check: entry.check !== false,
+      public: entry.public !== false,
       widget,
     }
     if (isCell(entry.col, GRID_COLUMNS) && isCell(entry.row, GRID_ROWS) && !cells.has(cellKey(entry.col, entry.row))) {

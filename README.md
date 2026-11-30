@@ -592,26 +592,33 @@ backend route are not proxied, and there is no fallback that answers an unknown 
 page. `backend/tests/test_public_port.py` runs nginx with that file and checks it. Port
 `8081` is unchanged.
 
-**Marking a service public.** In NetBox, give the service the tag with slug `public` and set
-its `public_url` custom field to its internet address (http or https). Both are required;
-the tag alone shows nothing. The tile's name is the service's description, else its name.
+**What is public.** The Home page's tiles whose "Публічна" flag is set in the tile editor
+(the tile field `public`; tiles saved before the flag existed count as public), for viewing
+only: icon, name and state. They are not links, and no address appears anywhere (not in the
+text, a tooltip or the page's markup, not in the data). No editing, import or export, no other
+pages. The header shows the totals. A tile whose logo is found only by its address (not by its
+name) shows a letter there; choose the icon in the editor to fix that. Icons given as an image
+URL are not shown (a letter instead); uploaded images and bundled icons are.
 
 **`GET /api/public`** is built from an allow-list (`backend/app/public.py`):
 
 ```
-{ "services":  [{ "name", "url": public_url, "state": "up" | "down" | "unknown" }],
-  "counts":    { "machines", "guests", "containers", "services": { "up", "total" } },
-  "updatedAt": ISO time of the last service check round, or null }
+{ "tiles":     [{ "id", "name", "icon", "col", "row", "check",
+                  "status": { "up", "ms", "since" } | null }],
+  "counts":    { "machines", "guests", "containers" },
+  "updatedAt": ISO time of the last tile check round, or null,
+  "panels":    see [Information panels](#information-panels) }
 ```
 
-`state` is the service's own check when it is the one flagged `check`, else the check of its
-parent's checked service, else `unknown`. Counts leave out objects with status `inventory`;
-guests are KVM and LXC virtual machines, containers Docker ones. Internal addresses, names of
-machines and guests, MACs, check errors and custom fields never enter the document. The
-endpoint reads the same cached sources as the stream (at most one NetBox cycle per inventory
-period and one round of checks per services period, whatever the number of visitors) and
-answers with `Cache-Control: public, max-age=30`. The page reloads it once a minute while
-visible.
+`icon` is a bundled icon's slug or an uploaded image, else null. `status` is the tile's
+reachability check reduced to its result (no HTTP code, no error text);
+null when the tile is not checked or has no result for its current address yet. Live widget
+data (Proxmox load, containers, Zigbee, Wi-Fi, NAS fill), click counters, pin flags and the
+storage state are not included. Counts leave out objects with status `inventory`; guests are
+KVM and LXC virtual machines, containers Docker ones. The endpoint reads the same cached
+sources as the stream (at most one NetBox cycle per inventory period and one round of tile
+checks per tiles period, whatever the number of visitors) and answers with
+`Cache-Control: public, max-age=30`. The page reloads it once a minute while visible.
 
 Setting up the public entrance (outside this repository): a Cloudflare Tunnel public hostname
 pointing at `http://<docker host>:8082`; inside the network, the same name resolved by the
@@ -637,7 +644,7 @@ file can be edited by hand; the backend reloads it when its modification time ch
 
 ```
 { "version": 1, "revision": 7, "updatedAt": "...",
-  "tiles": [{ "id", "name", "url", "icon", "col", "row", "clicks", "pinned", "check", "widget" }] }
+  "tiles": [{ "id", "name", "url", "icon", "col", "row", "clicks", "pinned", "check", "public", "widget" }] }
 ```
 
 - `icon`: null (picked by name or host from the bundled set in `public/tile-icons/`, else a
@@ -646,7 +653,8 @@ file can be edited by hand; the backend reloads it when its modification time ch
 - `clicks`: openings counted (`POST /api/tiles/<id>/click`, sent with `sendBeacon`); kept for a
   later ordering by use, which is not implemented. Counting changes neither the revision nor the
   stream. `pinned` marks tiles such an ordering must leave in place.
-- `check`: the backend checks the address. `widget`: the special live line (`portainer`,
+- `check`: the backend checks the address. `public`: shown on the public page (see
+  [Public view](#public-view); true when missing). `widget`: the special live line (`portainer`,
   `proxmox`, `homeassistant`, `netbox`, `labstatus`, `truenas`, or `none`; null: chosen from the icon).
 
 **API.** `GET /api/tiles`; `PUT /api/tiles` with `{revision, tiles}` replaces the whole list
