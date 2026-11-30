@@ -514,6 +514,8 @@ servers are shown as they are.
 | `POWER_BATTERY_CAPACITY_WH`, `POWER_BATTERY_RESERVE_PCT` | api | optional: battery capacity and the charge kept in reserve (default `0`), for the outage runtime estimate; no estimate without a capacity |
 | `POWER_PERIOD_S` | api | optional: power polling period, default `30` |
 | `SITE_PUBLIC_URL` | web | optional: the public page's address, see [Switching views](#switching-views) |
+| `SITE_PROXMOX_URL` | web | optional: the shared Proxmox Web UI (`https`); the server headers of Proxmox VE nodes link there with the node preselected |
+| `SITE_HOST_URLS` | web | optional: primary addresses of other servers, `<NetBox device>=<https address>` pairs, comma-separated; a server without one links to its raw service address |
 | `RELAY_URL`, `RELAY_KEY` | api | optional: the public page's relay (`wss://<public domain>/home`) and its key, see [Public view](#public-view) |
 | `RELAY_PERIOD_S` | api | optional: the relay sends the document at most once per this many seconds, default and minimum `1` |
 | `BACKEND_URL` | dev server | optional: where the backend runs, default `http://127.0.0.1:8000` |

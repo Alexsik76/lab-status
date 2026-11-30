@@ -5,6 +5,7 @@ import type { Machine } from '../domain/model'
 import { clientTooltip, type WifiGrid } from '../domain/wifi'
 import { routeHash } from '../presentation/route'
 import { WIFI_GRID_OPEN_KEY } from '../presentation/layers'
+import { readStored, writeStored } from '../storage'
 import { vlanColor } from '../presentation/topologyLayout'
 import type { RawTopologyVlan } from '../types/topology'
 
@@ -22,21 +23,10 @@ const props = defineProps<{
   error: string | null
 }>()
 
-const readOpen = () => {
-  try {
-    return globalThis.localStorage?.getItem(WIFI_GRID_OPEN_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-const open = ref(readOpen())
+const open = ref(readStored(WIFI_GRID_OPEN_KEY) === '1')
 const toggle = () => {
   open.value = !open.value
-  try {
-    globalThis.localStorage?.setItem(WIFI_GRID_OPEN_KEY, open.value ? '1' : '0')
-  } catch {
-    /* not remembered */
-  }
+  writeStored(WIFI_GRID_OPEN_KEY, open.value ? '1' : '0')
 }
 
 const vlanName = computed(() => new Map(props.vlans.map((v) => [v.vid, v.name])))

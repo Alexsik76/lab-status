@@ -9,6 +9,7 @@
  * it follow a change of language.
  */
 import { ref, watch } from 'vue'
+import { readStored, STORAGE_KEYS, writeStored } from '../storage'
 import { en } from './en'
 import { uk, type Messages } from './uk'
 
@@ -16,16 +17,11 @@ export type Lang = 'uk' | 'en'
 export type { Messages }
 
 export const LANGS: readonly Lang[] = ['uk', 'en']
-const STORE_KEY = 'lab-status.lang'
 const DICTIONARIES: Record<Lang, Messages> = { uk, en }
 
 function stored(): Lang | null {
-  try {
-    const value = globalThis.localStorage?.getItem(STORE_KEY)
-    return value === 'uk' || value === 'en' ? value : null
-  } catch {
-    return null
-  }
+  const value = readStored(STORAGE_KEYS.lang)
+  return value === 'uk' || value === 'en' ? value : null
 }
 
 /** The browser's preference: Ukrainian for Ukrainian, Russian and Belarusian, else English. */
@@ -47,11 +43,7 @@ export const lang = ref<Lang>(initial())
 
 export function setLang(value: Lang): void {
   lang.value = value
-  try {
-    globalThis.localStorage?.setItem(STORE_KEY, value)
-  } catch {
-    // Storage blocked: the choice lasts until the page is closed.
-  }
+  writeStored(STORAGE_KEYS.lang, value)
 }
 
 /** The current dictionary. */

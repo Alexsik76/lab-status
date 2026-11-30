@@ -1,11 +1,17 @@
+import { t, type Messages } from '../i18n'
+
 export type ApiErrorKind = 'invalid'
 
-/** A backend payload the page cannot use, with a message that is safe to show to the user. */
+/** A backend payload the page cannot use; `text` gives the message in the interface language. */
 export class ApiError extends Error {
   readonly kind: ApiErrorKind
 
-  constructor(kind: ApiErrorKind, message: string, options?: ErrorOptions) {
-    super(message, options)
+  constructor(
+    kind: ApiErrorKind,
+    readonly text: (messages: Messages) => string,
+    options?: ErrorOptions,
+  ) {
+    super(text(t()), options)
     this.name = 'ApiError'
     this.kind = kind
   }
@@ -13,5 +19,6 @@ export class ApiError extends Error {
 
 /** Message for any thrown value, for display in the UI. */
 export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.text(t())
   return error instanceof Error ? error.message : String(error)
 }

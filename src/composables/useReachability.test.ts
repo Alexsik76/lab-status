@@ -7,6 +7,8 @@ const SITE: SiteLinks = {
   publicUrl: 'https://public.example.org/',
   fullUrl: 'https://status.example.net/',
   probeUrl: 'https://probe.example.net/',
+  proxmoxUrl: null,
+  hostUrls: {},
 }
 
 /** Which addresses answer; the rest fail like an unreachable network. */

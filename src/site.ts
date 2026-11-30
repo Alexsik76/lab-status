@@ -1,3 +1,4 @@
+import { httpsUrl, obj } from './api/validate'
 import { SITE_URL } from './config'
 
 /**
@@ -13,26 +14,34 @@ export interface SiteLinks {
   fullUrl: string | null
   /** An address that answers only inside the home network (the public page probes it). */
   probeUrl: string | null
+  /** The shared Proxmox Web UI: the server headers of Proxmox VE nodes link there. */
+  proxmoxUrl: string | null
+  /** Primary (domain) address of other servers, keyed by NetBox device name. */
+  hostUrls: Readonly<Record<string, string>>
 }
 
-export const NO_SITE: SiteLinks = { publicUrl: null, fullUrl: null, probeUrl: null }
+export const NO_SITE: SiteLinks = { publicUrl: null, fullUrl: null, probeUrl: null, proxmoxUrl: null, hostUrls: {} }
 
-/** An https address without credentials, normalised; anything else is null. */
-export function httpsUrl(value: unknown): string | null {
-  if (typeof value !== 'string' || !value) return null
-  let url: URL
-  try {
-    url = new URL(value)
-  } catch {
-    return null
+function hostUrls(value: unknown): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const entry of typeof value === 'string' ? value.split(',') : []) {
+    const at = entry.indexOf('=')
+    const name = entry.slice(0, at).trim()
+    const url = httpsUrl(entry.slice(at + 1).trim())
+    if (at > 0 && name && url) out[name] = url
   }
-  if (url.protocol !== 'https:' || url.username || url.password) return null
-  return url.href
+  return out
 }
 
 export function parseSite(body: unknown): SiteLinks {
-  const raw = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
-  return { publicUrl: httpsUrl(raw.publicUrl), fullUrl: httpsUrl(raw.fullUrl), probeUrl: httpsUrl(raw.probeUrl) }
+  const raw = obj(body) ?? {}
+  return {
+    publicUrl: httpsUrl(raw.publicUrl),
+    fullUrl: httpsUrl(raw.fullUrl),
+    probeUrl: httpsUrl(raw.probeUrl),
+    proxmoxUrl: httpsUrl(raw.proxmoxUrl),
+    hostUrls: hostUrls(raw.hostUrls),
+  }
 }
 
 export async function fetchSite(fetcher: typeof fetch = fetch): Promise<SiteLinks> {

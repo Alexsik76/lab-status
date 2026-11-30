@@ -1,3 +1,4 @@
+import { readStored, STORAGE_KEYS, writeStored } from '../storage'
 import { nodeTier, type CableStyle, type SpeedBucket, type TopologyGraph, type TopologyGroup, type TopologyNode, type TopologyPort } from '../domain/topology'
 
 /**
@@ -736,21 +737,13 @@ export function fitScale(containerWidth: number, diagramWidth: number, min = MIN
   return Math.min(1, Math.max(min, containerWidth / diagramWidth))
 }
 
-export const ZOOM_STORAGE_KEY = 'lab-status.topology.zoom'
+export const ZOOM_STORAGE_KEY = STORAGE_KEYS.topologyZoom
 
 /** The remembered view, "whole" by default; never throws (private mode). */
 export function loadZoomMode(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): ZoomMode {
-  try {
-    return storage?.getItem(ZOOM_STORAGE_KEY) === 'detail' ? 'detail' : 'whole'
-  } catch {
-    return 'whole'
-  }
+  return readStored(ZOOM_STORAGE_KEY, storage) === 'detail' ? 'detail' : 'whole'
 }
 
 export function saveZoomMode(mode: ZoomMode, storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage): void {
-  try {
-    storage?.setItem(ZOOM_STORAGE_KEY, mode)
-  } catch {
-    /* not remembered */
-  }
+  writeStored(ZOOM_STORAGE_KEY, mode, storage)
 }

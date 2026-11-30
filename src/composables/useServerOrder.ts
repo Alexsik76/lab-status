@@ -1,11 +1,11 @@
 import { ref, watch } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import type { Machine } from '../domain/model'
+import { STORAGE_KEYS } from '../storage'
 
-const STORAGE_KEY = 'homelab_server_order'
 
 export function useServerOrder(initialMachines: () => Machine[]) {
-  const savedOrder = useLocalStorage<string[]>(STORAGE_KEY, [], { flush: 'sync' })
+  const savedOrder = useLocalStorage<string[]>(STORAGE_KEYS.serverOrder, [], { flush: 'sync' })
   const orderedMachines = ref<Machine[]>([])
 
   function applyOrder(machines: Machine[], order: string[]): Machine[] {

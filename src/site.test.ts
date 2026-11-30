@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { answers, fetchSite, httpsUrl, parseSite, publicDataUrl } from './site'
+import { httpsUrl } from './api/validate'
+import { answers, fetchSite, NO_SITE, parseSite, publicDataUrl } from './site'
 
 describe('site settings', () => {
   it('accepts only https addresses without credentials', () => {
@@ -14,20 +15,29 @@ describe('site settings', () => {
 
   it('parses the document field by field', () => {
     expect(parseSite({ publicUrl: 'https://public.example.org', fullUrl: 'ftp://x', probeUrl: null })).toEqual({
+      ...NO_SITE,
       publicUrl: 'https://public.example.org/',
-      fullUrl: null,
-      probeUrl: null,
     })
-    expect(parseSite('nonsense')).toEqual({ publicUrl: null, fullUrl: null, probeUrl: null })
+    expect(parseSite('nonsense')).toEqual(NO_SITE)
+  })
+
+  it('reads the server header links', () => {
+    const site = parseSite({
+      proxmoxUrl: 'https://pve.example.org',
+      hostUrls: 'storage=https://storage.example.org, printer=http://printer.example.org,=https://x.example.org,broken',
+    })
+    expect(site.proxmoxUrl).toBe('https://pve.example.org/')
+    expect(site.hostUrls).toEqual({ storage: 'https://storage.example.org/' })
+    expect(parseSite({ proxmoxUrl: '', hostUrls: '' })).toEqual(NO_SITE)
   })
 
   it('turns everything off when the settings cannot be read', async () => {
     const failing = vi.fn(async () => {
       throw new TypeError('Failed to fetch')
     }) as unknown as typeof fetch
-    expect(await fetchSite(failing)).toEqual({ publicUrl: null, fullUrl: null, probeUrl: null })
+    expect(await fetchSite(failing)).toEqual(NO_SITE)
     const notFound = vi.fn(async () => new Response('', { status: 404 })) as unknown as typeof fetch
-    expect(await fetchSite(notFound)).toEqual({ publicUrl: null, fullUrl: null, probeUrl: null })
+    expect(await fetchSite(notFound)).toEqual(NO_SITE)
   })
 
   it('builds the public data address', () => {
