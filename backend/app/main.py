@@ -33,6 +33,8 @@ from .wifi import WifiSource
 from .zigbee import ZigbeeSource
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+#: httpx logs every outgoing request at INFO (~10k lines a day of Proxmox polling); keep its warnings only.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 #: The stream's heartbeat: a named event (an EventSource never sees SSE comments), so the page
 #: notices a lost connection within two missed beats (~5 s) instead of waiting for TCP.
