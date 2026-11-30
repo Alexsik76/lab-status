@@ -1,6 +1,7 @@
 import { computed, onScopeDispose, readonly, ref, shallowRef } from 'vue'
 import { applyArpEvent, indexArpPresence, samePresence, type ArpPresenceIndex, type ArpRows } from '../domain/arp'
 import type { ArpEvent, ArpMirrorState } from '../types/arp'
+import { t } from '../i18n'
 import { useEventStream, type EventStream } from './useEventStream'
 
 export type ArpPhase = 'loading' | 'live' | 'failed'
@@ -39,8 +40,8 @@ export function useArp(stream: EventStream = useEventStream()) {
   })
 
   const errorMessage = computed(() => {
-    if (streamFailed.value) return 'The ARP stream of the status backend is unreachable.'
-    if (mirrorState.value === 'error') return `The router session failed: ${mirrorError.value ?? 'unknown error'}.`
+    if (streamFailed.value) return t().sources.arpStreamDown
+    if (mirrorState.value === 'error') return t().sources.arpSession(mirrorError.value)
     return null
   })
 
