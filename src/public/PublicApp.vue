@@ -419,7 +419,7 @@ a {
 /*
  * The lab view: tiles are links and look pressable. Each rises 4 px and casts a soft dark shadow
  * (the rise comes in smoothly when the view opens), a little more under the pointer. The
- * background, the layout and the pointer stay as they are.
+ * tile itself (colours, border), the layout and the pointer stay as they are.
  */
 .tile.is-link {
   transform: translateY(-4px);
@@ -427,11 +427,10 @@ a {
   animation: lab-rise 0.4s ease-out both;
 }
 .tile.is-link :deep(.tile-body) {
-  border-top-color: oklch(1 0 0 / 0.14);
   box-shadow:
     0 2px 4px oklch(0 0 0 / 0.6),
     0 10px 20px 2px oklch(0 0 0 / 0.85);
-  transition: box-shadow 0.18s ease-out, border-color 0.18s ease-out;
+  transition: box-shadow 0.18s ease-out;
   animation: lab-shadow 0.4s ease-out both;
 }
 .tile.is-link:hover,
@@ -440,7 +439,6 @@ a {
 }
 .tile.is-link:hover :deep(.tile-body),
 .tile.is-link:focus-visible :deep(.tile-body) {
-  border-color: var(--color-border-btn-hover);
   box-shadow:
     0 3px 6px oklch(0 0 0 / 0.6),
     0 16px 28px 4px oklch(0 0 0 / 0.9);
