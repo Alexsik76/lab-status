@@ -334,6 +334,19 @@ export const uk = {
     decimal: comma,
   },
 
+  sources: {
+    streamDown: 'Потік даних бекенда недоступний.',
+    failed: 'Не вдалося прочитати джерело даних.',
+    wifi: 'Wi-Fi: не вдалося прочитати дані маршрутизатора.',
+    zigbee: 'Zigbee: не вдалося прочитати дані Home Assistant.',
+    proxmox: 'Не вдалося опитати Proxmox.',
+    services: 'Не вдалося перевірити служби.',
+    containers: 'Не вдалося прочитати стани контейнерів.',
+    inventory: 'Не вдалося прочитати NetBox.',
+    arpStreamDown: 'Потік ARP бекенда недоступний.',
+    arpSession: (error: string | null) => `Збій сеансу з маршрутизатором: ${error ?? 'невідома помилка'}.`,
+  },
+
   publicPage: {
     homeLost: (since: string | null) => `Дім не на зв'язку${since ? ` з ${since}` : ''}. Показано останні отримані дані.`,
     unavailable: 'Дані тимчасово недоступні.',

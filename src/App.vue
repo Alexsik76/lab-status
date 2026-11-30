@@ -14,7 +14,7 @@ import TilesPage from './components/TilesPage.vue'
 import { useArp } from './composables/useArp'
 import { useEventStream } from './composables/useEventStream'
 import { useReachability } from './composables/useReachability'
-import { usePolledSource } from './composables/usePolledSource'
+import { usePolledSource, whenValid } from './composables/usePolledSource'
 import { useFocusTarget } from './composables/useFocusTarget'
 import { useLab } from './composables/useLab'
 import { useSourceStatuses } from './composables/useSourceStatuses'
@@ -119,8 +119,8 @@ const tileLive = computed<TileLiveContext>(() => {
 })
 
 /* The information panels above the tiles. */
-const wan = usePolledSource('wan', isWanData)
-const power = usePolledSource('power', isPowerData)
+const wan = usePolledSource('wan', whenValid(isWanData))
+const power = usePolledSource('power', whenValid(isPowerData))
 const panelNow = shallowRef(new Date())
 useIntervalFn(() => {
   panelNow.value = new Date()

@@ -318,6 +318,19 @@ export const en: Messages = {
     decimal: dot,
   },
 
+  sources: {
+    streamDown: 'The status backend stream is unreachable.',
+    failed: 'The data source could not be read.',
+    wifi: 'Wi-Fi: the router could not be read.',
+    zigbee: 'Zigbee: Home Assistant could not be read.',
+    proxmox: 'Proxmox polling failed.',
+    services: 'Service checks failed.',
+    containers: 'Container states could not be read.',
+    inventory: 'NetBox could not be read.',
+    arpStreamDown: 'The ARP stream of the status backend is unreachable.',
+    arpSession: (error) => `The router session failed: ${error ?? 'unknown error'}.`,
+  },
+
   publicPage: {
     homeLost: (since) => `Home is offline${since ? ` since ${since}` : ''}. Showing the last data received.`,
     unavailable: 'Data is temporarily unavailable.',

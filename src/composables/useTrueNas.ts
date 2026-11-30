@@ -1,6 +1,5 @@
-import { computed, onScopeDispose, shallowRef } from 'vue'
-import type { PolledEvent, SourceStatus } from '../types/stream'
-import { useEventStream, type EventStream } from './useEventStream'
+import type { EventStream } from './useEventStream'
+import { usePolledSource } from './usePolledSource'
 
 /** A storage pool as the `truenas` source sends it (backend/app/sources/truenas.py); sizes in bytes. */
 export interface TrueNasPool {
@@ -15,15 +14,13 @@ export interface TrueNasPool {
   scrubAt?: string | null
 }
 
+const readPools = (data: unknown) => {
+  const pools = (data as { pools?: unknown } | null)?.pools
+  return Array.isArray(pools) ? (pools as TrueNasPool[]) : undefined
+}
+
 /** TrueNAS pools (`truenas` events of the shared stream), for the TrueNAS tile. */
-export function useTrueNas(stream: EventStream = useEventStream()) {
-  const pools = shallowRef<TrueNasPool[] | null>(null)
-  const status = shallowRef<SourceStatus | null>(null)
-  onScopeDispose(
-    stream.on<PolledEvent<{ pools?: unknown }>>('truenas', (event) => {
-      if (event.type === 'status') status.value = event
-      else if (Array.isArray(event.data?.pools)) pools.value = event.data.pools as TrueNasPool[]
-    }),
-  )
-  return { pools: computed(() => pools.value), status: computed(() => status.value) }
+export function useTrueNas(stream?: EventStream) {
+  const { data, status } = usePolledSource('truenas', readPools, { stream })
+  return { pools: data, status }
 }
