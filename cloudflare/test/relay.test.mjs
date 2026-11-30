@@ -1,5 +1,5 @@
 // Integration test of the service against a running `wrangler dev` (local workerd):
-//   printf 'HOME_KEY=test-home-key\n' > .dev.vars; npx wrangler dev --port 8787 &; npm test
+//   printf 'HOME_KEY=test-home-key\n' > ../.dev.vars; npx wrangler dev --port 8787 &; npm test
 // Skipped when nothing answers at RELAY_TEST_URL (default http://127.0.0.1:8787).
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'

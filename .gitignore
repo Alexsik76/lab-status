@@ -7,3 +7,7 @@ dist-public
 .venv
 __pycache__
 .pytest_cache
+
+# Wrangler (wrangler.jsonc is at the root): local state and secrets
+.wrangler/
+.dev.vars

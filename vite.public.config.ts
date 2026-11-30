@@ -4,7 +4,7 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 // The public page: its own entry and its own output directory, deployed to Cloudflare
-// (cloudflare/wrangler.jsonc), so none of the full page's code reaches it.
+// (wrangler.jsonc at the root, code in cloudflare/), so none of the full page's code reaches it.
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 
 /** An https address without credentials, else '' (the feature that needs it stays off). */
