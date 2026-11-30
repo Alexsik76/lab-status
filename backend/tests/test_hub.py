@@ -1,7 +1,7 @@
 import asyncio
 
 from app.hub import Event, Source, StreamHub
-from app.main import format_sse
+from app.api.stream import format_sse
 from app.polling import PollingSource
 
 
@@ -265,11 +265,11 @@ async def test_a_polling_source_polls_while_a_page_is_connected_and_not_after_th
 
 async def test_stream_sends_a_named_ping_while_quiet(monkeypatch) -> None:
     """The page's liveness check needs an event it can see: SSE comments never reach an EventSource."""
-    from app import main as main_module
+    from app.api import stream as stream_module
 
-    monkeypatch.setattr(main_module, "PING_S", 0.01)
+    monkeypatch.setattr(stream_module, "PING_S", 0.01)
     hub = StreamHub([], grace_s=0.01)
-    events = main_module._stream_events(hub)
+    events = stream_module.stream_events(hub)
     assert await anext(events) == "retry: 5000\n\n"
     assert await anext(events) == "event: ping\ndata: {}\n\n"
     assert await anext(events) == "event: ping\ndata: {}\n\n"
@@ -279,12 +279,12 @@ async def test_stream_sends_a_named_ping_while_quiet(monkeypatch) -> None:
 
 
 async def test_stream_asks_for_a_reconnect_after_its_lifetime(monkeypatch) -> None:
-    from app import main as main_module
+    from app.api import stream as stream_module
 
-    monkeypatch.setattr(main_module, "PING_S", 0.01)
-    monkeypatch.setattr(main_module, "STREAM_MAX_S", 0.05)
+    monkeypatch.setattr(stream_module, "PING_S", 0.01)
+    monkeypatch.setattr(stream_module, "STREAM_MAX_S", 0.05)
     hub = StreamHub([], grace_s=0.01)
-    events = [e async for e in main_module._stream_events(hub)]
+    events = [e async for e in stream_module.stream_events(hub)]
     assert events[0] == "retry: 5000\n\n"
     assert events[-1] == "event: reconnect\ndata: {}\n\n"
     assert set(events[1:-1]) == {"event: ping\ndata: {}\n\n"}
