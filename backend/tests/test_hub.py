@@ -1,8 +1,8 @@
 import asyncio
 
-from app.hub import Event, Source, StreamHub
+from app.stream.hub import Event, Source, StreamHub
 from app.api.stream import format_sse
-from app.polling import PollingSource
+from app.stream.polling import PollingSource
 
 
 class PushSource(Source):

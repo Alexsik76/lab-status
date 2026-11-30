@@ -1,8 +1,8 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 
-from app.hub import StreamHub
-from app.polling import NotReady, PollingSource
+from app.stream.hub import StreamHub
+from app.stream.polling import NotReady, PollingSource
 
 
 class Clock:

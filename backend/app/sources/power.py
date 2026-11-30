@@ -29,8 +29,14 @@ from typing import Any
 
 import websockets
 
-from .polling import PollingSource
-from .zigbee import Connect, ZigbeeError, default_connect, read_registries, websocket_url
+from ..stream.polling import PollingSource
+from .zigbee import (
+    Connect,
+    ZigbeeError,
+    default_connect,
+    read_registries,
+    websocket_url,
+)
 
 log = logging.getLogger(__name__)
 

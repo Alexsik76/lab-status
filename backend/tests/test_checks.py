@@ -1,9 +1,9 @@
 import httpx
 import pytest
 
-from app import checks
-from app.checks import ServiceChecker
-from app.netbox import Target
+from app.sources import checks
+from app.sources.checks import ServiceChecker
+from app.clients.netbox import Target
 
 
 @pytest.fixture(autouse=True)

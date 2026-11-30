@@ -3,10 +3,10 @@ from collections.abc import AsyncIterator
 
 import pytest
 
-from app.arp import ClientHints
-from app.netbox import MacMatch
-from app.routeros import Reply, RouterOsConnection
-from app.wifi import EMPTY, WifiSource, band_of, build_wifi, radio_state, read_menus, uptime_text
+from app.sources.arp import ClientHints
+from app.clients.netbox import MacMatch
+from app.clients.routeros import Reply, RouterOsConnection
+from app.sources.wifi import EMPTY, WifiSource, band_of, build_wifi, radio_state, read_menus, uptime_text
 
 # Invented network: three access points (one known to NetBox by MAC, one by name, one unknown).
 CAPS = [

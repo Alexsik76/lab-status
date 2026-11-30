@@ -11,7 +11,7 @@ from typing import Any
 
 import httpx
 
-from .netbox import Target
+from ..clients.netbox import Target
 
 log = logging.getLogger(__name__)
 

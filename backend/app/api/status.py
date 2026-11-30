@@ -1,11 +1,11 @@
 from fastapi import APIRouter, HTTPException, Request
 
-from ..containers import ContainersSource
-from ..hub import StreamHub
-from ..inventory import InventoryUnavailable
-from ..polling import PollingSource
-from ..relay import PublicRelay
-from ..services import ServicesSource
+from ..public.relay import PublicRelay
+from ..sources.containers import ContainersSource
+from ..sources.inventory import InventoryUnavailable
+from ..sources.services import ServicesSource
+from ..stream.hub import StreamHub
+from ..stream.polling import PollingSource
 from ..tiles import TilesSource
 
 router = APIRouter()

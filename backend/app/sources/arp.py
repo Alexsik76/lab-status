@@ -12,9 +12,9 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
-from .hub import Event, Source
-from .netbox import MacMatch
-from .routeros import RouterOsConnection, RouterOsError, describe, log_detail
+from ..clients.netbox import MacMatch
+from ..clients.routeros import RouterOsConnection, RouterOsError, describe, log_detail
+from ..stream.hub import Event, Source
 
 log = logging.getLogger(__name__)
 

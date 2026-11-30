@@ -377,7 +377,7 @@ it. An unknown id is ignored. The focus wins over the page's restored scroll pos
 
 ## Wi-Fi source
 
-The `wifi` source (`backend/app/wifi.py`) uses the router connection settings of the ARP mirror
+The `wifi` source (`backend/app/sources/wifi.py`) uses the router connection settings of the ARP mirror
 (`ROUTEROS_*`, no new variables) and reads, on one session per cycle, `/caps-man/interface`,
 `/caps-man/configuration`, `/caps-man/datapath`, `/caps-man/remote-cap`, `/caps-man/radio` and
 `/caps-man/registration-table` (the legacy CAPsMAN). `/caps-man/security` is never read, and no
@@ -408,7 +408,7 @@ passphrase or security profile is copied into the event. Its `data`:
 
 ## Zigbee source
 
-The `zigbee` source (`backend/app/zigbee.py`) reads Home Assistant, read-only, through the
+The `zigbee` source (`backend/app/sources/zigbee.py`) reads Home Assistant, read-only, through the
 WebSocket API, which a non-admin user may use (`POST /api/template` is admin-only). Once per
 cycle it opens one connection to `{HA_URL}/api/websocket` (`ws://` or `wss://` after the scheme
 of `HA_URL`), authenticates with the token, sends `config/device_registry/list`,
@@ -470,6 +470,7 @@ servers are shown as they are.
 | `src/presentation/` | display helpers: layout, links, platform icons, hardware text, the clock's bits and colours, routes, the topology's ELK input and drawing |
 | `src/__fixtures__/` | synthetic responses covering all topology cases, used by the tests |
 | `backend/app/` | FastAPI: stream hub and polling base, ARP mirror, inventory cycle (NetBox), Proxmox, Portainer container states, service checks |
+| `backend/app/*/` | The layout: `config.py` (settings, a class per service), `assembly.py` (builds and wires the parts), `api/` (routes), `stream/` (hub, polling base), `clients/` (RouterOS, NetBox, Portainer), `sources/` (one module per stream source), `tiles/` (models, store, checks, icons), `public/` (the public document, its panels, the relay) |
 | `backend/tests/` | pytest suite |
 | `nginx/default.conf.template` | nginx config: the page and the backend's endpoints; it needs no variables |
 | `Dockerfile` | stage 1: Node builds the app; stage 2: `nginx:alpine` serves `dist/` |
@@ -530,10 +531,10 @@ its source runs. The public page shows the same panels, read-only (see [Public v
 
 | Panel | Source | Shows |
 |---|---|---|
-| External link | `wan` (backend/app/wan.py): RouterOS API, every 10 s, all the time | state, current receive / send rate, the last hour per minute, time since the link came up |
+| External link | `wan` (backend/app/sources/wan.py): RouterOS API, every 10 s, all the time | state, current receive / send rate, the last hour per minute, time since the link came up |
 | Proxmox datacenter | `proxmox` + `metrics` (no new reads) | CPU (weighted by cores), memory and storage arcs as Proxmox's datacenter summary counts them (a shared storage once), the hour's CPU and memory lines, nodes and running guests |
 | TrueNAS storage | `truenas` (`pool.query`) | every pool's fill (warning colour from 80 %, alarm from 90 %), disks, state, the oldest pool's last scrub |
-| Power | `power` (backend/app/power.py): Home Assistant `get_states`, every 30 s | flows sun / grid / battery / house; during an outage its length and how long the battery lasts at the present discharge |
+| Power | `power` (backend/app/sources/power.py): Home Assistant `get_states`, every 30 s | flows sun / grid / battery / house; during an outage its length and how long the battery lasts at the present discharge |
 
 The `wan` source samples even with no page open, on one RouterOS API session kept between
 cycles, so the hour's graph is complete when a page opens. It reads the router's counters
@@ -544,7 +545,7 @@ The `power` source's: `{"pv", "grid", "load", "battery", "soc", "batteryTemp", "
 discharge). The TrueNAS pools also carry `disks` and `scrubAt`.
 
 `GET /api/public` carries the panels under `panels`, built from an allow-list
-(backend/app/panels.py): numbers, states and pool names only; Proxmox as a summary without
+(backend/app/public/panels.py): numbers, states and pool names only; Proxmox as a summary without
 node, guest or storage names. Without an open page the panel sources are polled for the public
 document at most once per their period.
 
@@ -619,7 +620,7 @@ visitors ──wss /live──▶ Cloudflare (static page + relay object) ◀─
   relay sends home's state and the latest document at once, then every change. A visitor that
   sends anything is disconnected. At most `MAX_VIEWERS` (default 200) at once; more get 503.
 - **`/home`** (WebSocket, `Authorization: Bearer <HOME_KEY>`): home's single connection
-  (`app/relay.py`). A new one replaces the old.
+  (`app/public/relay.py`). A new one replaces the old.
 - **`GET /api/public`**: the latest document as JSON (`Access-Control-Allow-Origin: *`, kept in
   the edge cache for 5 s), for a first load without WebSocket and for the full page's check
   whether the public entrance answers. Everything else is 404.
@@ -677,7 +678,7 @@ pages. The header shows the totals. A tile whose logo is found only by its addre
 name) shows a letter there; choose the icon in the editor to fix that. Icons given as an image
 URL are not shown (a letter instead); uploaded images and bundled icons are.
 
-**The document** (`GET /api/public`) is built from an allow-list (`backend/app/public.py`):
+**The document** (`GET /api/public`) is built from an allow-list (`backend/app/public/document.py`):
 
 ```
 { "tiles":     [{ "id", "name", "icon", "col", "row", "check",

@@ -24,10 +24,10 @@ import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from ..clients.netbox import MacMatch
+from ..clients.routeros import RouterOsConnection, RouterOsError, describe
+from ..stream.polling import PollingSource
 from .arp import ClientHints
-from .netbox import MacMatch
-from .polling import PollingSource
-from .routeros import RouterOsConnection, RouterOsError, describe
 
 log = logging.getLogger(__name__)
 

@@ -12,8 +12,8 @@ from urllib.parse import quote
 
 import httpx
 
-from .config import Proxmox
-from .polling import NotReady, PollingSource
+from ..config import Proxmox
+from ..stream.polling import NotReady, PollingSource
 
 log = logging.getLogger(__name__)
 

@@ -17,14 +17,14 @@ import asyncio
 import json
 import logging
 import ssl
-from datetime import UTC, datetime
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Any, Protocol
 
 import websockets
 from websockets.asyncio.client import connect as ws_connect
 
-from .polling import PollingSource
+from ..stream.polling import PollingSource
 
 log = logging.getLogger(__name__)
 ws_log = logging.getLogger(__name__ + ".websocket")

@@ -3,7 +3,7 @@ import socket
 
 import pytest
 
-from app.routeros import RouterOsConnection, RouterOsError, describe, encode_length, encode_sentence, parse_sentence, read_length, read_sentence
+from app.clients.routeros import RouterOsConnection, RouterOsError, describe, encode_length, encode_sentence, parse_sentence, read_length, read_sentence
 
 
 def _reader(data: bytes) -> asyncio.StreamReader:

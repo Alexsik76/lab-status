@@ -4,8 +4,8 @@ import time
 
 import httpx
 
-from app import tiles as tiles_module
-from app.public import build_public
+from app.tiles import source as tiles_source
+from app.public.document import build_public
 from app.tiles import Tile, TilesSource
 
 INVENTORY = {
@@ -128,7 +128,7 @@ async def test_latest_checks_once_per_period(monkeypatch) -> None:
         await asyncio.sleep(0.01)
         return {"up": True, "code": 200, "ms": 5, "error": ""}
 
-    monkeypatch.setattr(tiles_module, "check_url", fake_check)
+    monkeypatch.setattr(tiles_source, "check_url", fake_check)
     store = _Store()
     source = TilesSource(store, httpx.AsyncClient(), period_s=60)  # type: ignore[arg-type]
     results = await asyncio.gather(*(source.latest() for _ in range(5)))
@@ -149,7 +149,7 @@ def test_tiles_saved_before_the_flag_are_public() -> None:
 
 
 def test_panels_copy_only_allowed_fields() -> None:
-    from app.panels import build_panels
+    from app.public.panels import build_panels
 
     resources = [
         {"type": "node", "node": "hv-one", "status": "online", "cpu": 0.1, "maxcpu": 8, "mem": 4, "maxmem": 16},
@@ -190,7 +190,7 @@ async def test_public_endpoint_answers_the_document() -> None:
     from types import SimpleNamespace
 
     from app import main as main_module
-    from app.hub import StreamHub
+    from app.stream.hub import StreamHub
 
     async def ensure_fresh() -> None:
         return None

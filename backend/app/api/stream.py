@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 
-from ..hub import Message, StreamHub
+from ..stream.hub import Message, StreamHub
 
 router = APIRouter()
 

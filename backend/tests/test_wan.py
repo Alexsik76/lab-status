@@ -1,10 +1,9 @@
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
-import pytest
 
-from app.routeros import Reply
-from app.wan import History, WanSource, parse_router_datetime, route_interface
+from app.clients.routeros import Reply
+from app.sources.wan import History, WanSource, parse_router_datetime, route_interface
 
 NOW = datetime(2026, 1, 10, 12, 0, 30, tzinfo=UTC)
 

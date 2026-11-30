@@ -9,7 +9,7 @@ from websockets.asyncio.server import ServerConnection, serve
 from websockets.datastructures import Headers
 from websockets.http11 import Response
 
-from app.zigbee import (
+from app.sources.zigbee import (
     COMMANDS,
     EMPTY,
     ZigbeeSource,

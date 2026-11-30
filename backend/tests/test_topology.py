@@ -1,4 +1,4 @@
-from app.topology import build_topology
+from app.sources.topology import build_topology
 
 
 def iface(id_: int, device: int, name: str, **extra) -> dict:

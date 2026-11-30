@@ -1,7 +1,7 @@
 import type { DatacenterSummary } from '../presentation/panels'
 import type { PowerData, WanData } from './panels'
 
-/** `GET /api/public`: the public view's data (backend/app/public.py). */
+/** `GET /api/public`: the public view's data (backend/app/public/document.py). */
 export interface PublicTileStatus {
   up: boolean
   /** Time to the response headers, null when no answer came. */
@@ -38,7 +38,7 @@ export interface PublicPool {
   scrubAt: string | null
 }
 
-/** The information panels (backend/app/panels.py); a panel is null when its source has no data. */
+/** The information panels (backend/app/public/panels.py); a panel is null when its source has no data. */
 export interface PublicPanels {
   wan: WanData | null
   proxmox: DatacenterSummary | null

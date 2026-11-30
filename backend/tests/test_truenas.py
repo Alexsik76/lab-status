@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from app.truenas import TrueNasError, TrueNasSource, parse_pools, websocket_url
+from app.sources.truenas import TrueNasError, TrueNasSource, parse_pools, websocket_url
 
 POOLS = [
     {"name": "tank", "status": "ONLINE", "healthy": True, "size": 7000, "allocated": 4500, "topology": {}},

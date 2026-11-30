@@ -7,19 +7,11 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app import tiles as tiles_module
-from app.tiles import (
-    NOT_CONFIGURED,
-    NOT_NETWORK,
-    RevisionConflict,
-    StoreUnavailable,
-    TileList,
-    TileStore,
-    TilesSource,
-    UnknownTile,
-    filesystem_type,
-    is_network_fs,
-)
+from app.tiles import models as tiles_models
+from app.tiles import source as tiles_source
+from app.tiles import store as tiles_store
+from app.tiles import RevisionConflict, StoreUnavailable, TileList, TilesSource, TileStore, UnknownTile
+from app.tiles.store import NOT_CONFIGURED, NOT_NETWORK, filesystem_type, is_network_fs
 
 
 class Clock:
@@ -43,7 +35,7 @@ def store_in(directory: Path, fs: str = "nfs4", require: bool = True) -> TileSto
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(tiles_module, "RETRY_DELAY_S", 0)
+    monkeypatch.setattr(tiles_source, "RETRY_DELAY_S", 0)
 
 
 # ---- validation ----
@@ -89,7 +81,7 @@ def test_accepts_icon_slug_url_and_small_data_url() -> None:
 
 
 def test_rejects_an_oversized_uploaded_icon() -> None:
-    big = "data:image/png;base64," + "A" * tiles_module.MAX_ICON_DATA_BYTES
+    big = "data:image/png;base64," + "A" * tiles_models.MAX_ICON_DATA_BYTES
     with pytest.raises(ValidationError, match="too large"):
         TileList(revision=0, tiles=[tile("a", icon=big)])
 
@@ -112,7 +104,7 @@ async def test_saves_atomically_bumps_revision_and_keeps_backups(tmp_path: Path)
 
 
 async def test_keeps_only_the_latest_backups(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(tiles_module, "BACKUPS_KEPT", 3)
+    monkeypatch.setattr(tiles_store, "BACKUPS_KEPT", 3)
     store = store_in(tmp_path)
     for revision in range(6):
         await store.replace(TileList(revision=revision, tiles=[tile("a", revision)]))

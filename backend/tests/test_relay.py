@@ -1,12 +1,12 @@
-"""The public page's relay (app/relay.py) against a fake service connection."""
+"""The public page's relay (app/public/relay.py) against a fake service connection."""
 
 import asyncio
 import json
 
 import pytest
 
-from app.hub import Event, Source, StreamHub
-from app.relay import PublicRelay, parse_viewers
+from app.stream.hub import Event, Source, StreamHub
+from app.public.relay import PublicRelay, parse_viewers
 
 
 class FakeConnection:

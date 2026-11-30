@@ -36,8 +36,8 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Any
 
-from .polling import PollingSource, iso, utc_now
-from .routeros import RouterOsConnection, RouterOsError, describe
+from ..clients.routeros import RouterOsConnection, RouterOsError, describe
+from ..stream.polling import PollingSource, iso, utc_now
 
 log = logging.getLogger(__name__)
 

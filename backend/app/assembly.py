@@ -7,23 +7,23 @@ from dataclasses import dataclass, field
 import httpx
 
 from .api.public import public_document
-from .arp import ArpSource
-from .checks import ServiceChecker
+from .clients.netbox import NetBoxClient
+from .clients.routeros import RouterOsConnection
 from .config import Settings
-from .containers import containers_sources
-from .hub import Source, StreamHub
-from .inventory import InventorySource
-from .netbox import NetBoxClient
-from .power import PowerSource
-from .proxmox import proxmox_sources
-from .relay import PublicRelay, websocket_connect
-from .routeros import RouterOsConnection
-from .services import ServicesSource
-from .tiles import TileStore, TilesSource
-from .truenas import TrueNasSource
-from .wan import WanSource
-from .wifi import WifiSource
-from .zigbee import ZigbeeSource
+from .public.relay import PublicRelay, websocket_connect
+from .sources.arp import ArpSource
+from .sources.checks import ServiceChecker
+from .sources.containers import containers_sources
+from .sources.inventory import InventorySource
+from .sources.power import PowerSource
+from .sources.proxmox import proxmox_sources
+from .sources.services import ServicesSource
+from .sources.truenas import TrueNasSource
+from .sources.wan import WanSource
+from .sources.wifi import WifiSource
+from .sources.zigbee import ZigbeeSource
+from .stream.hub import Source, StreamHub
+from .tiles import TilesSource, TileStore
 
 
 @dataclass

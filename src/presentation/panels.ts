@@ -159,7 +159,7 @@ function combined(
 
 /**
  * The datacenter in numbers, without names (the public view gets the same from the backend,
- * backend/app/panels.py). CPU as a fraction (0..1).
+ * backend/app/public/panels.py). CPU as a fraction (0..1).
  */
 export interface DatacenterSummary {
   nodes: number
