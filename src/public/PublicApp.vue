@@ -3,6 +3,8 @@ import { useElementSize, useIntervalFn } from '@vueuse/core'
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import TileCard from '../components/TileCard.vue'
 import { flowOrder, gridExtent } from '../domain/tiles'
+import InfoPanels from '../components/InfoPanels.vue'
+import { powerView, proxmoxView, truenasView, wanView } from '../presentation/panels'
 import { resolveIcon } from '../presentation/tileIcons'
 import { tileView, type TileLiveContext } from '../presentation/tileLive'
 import type { TileCheck } from '../types/tiles'
@@ -25,6 +27,7 @@ async function load(): Promise<void> {
   controller = new AbortController()
   try {
     doc.value = await fetchPublic(controller.signal)
+    loadedAt.value = new Date()
     failed.value = false
   } catch (exc) {
     if ((exc as Error).name !== 'AbortError') failed.value = true
@@ -46,6 +49,19 @@ onUnmounted(() => {
   clearInterval(timer)
   controller?.abort()
   document.removeEventListener('visibilitychange', onVisibility)
+})
+
+/* The information panels, read-only; their clock moves with each load. */
+const loadedAt = ref(new Date())
+const panels = computed(() => {
+  const p = doc.value?.panels
+  const now = loadedAt.value
+  return {
+    wan: p?.wan ? wanView(p.wan, null, true, now) : null,
+    proxmox: p?.proxmox ? proxmoxView(p.proxmox, null, true) : null,
+    truenas: p?.truenas ? truenasView(p.truenas.pools, null, true, now) : null,
+    power: p?.power ? powerView(p.power, null, true, now) : null,
+  }
 })
 
 const summary = computed(() => (doc.value ? countsLine(doc.value.counts) : ''))
@@ -111,6 +127,8 @@ const cards = computed(() =>
       <span class="homelab-title">homelab</span>
       <span v-if="summary" class="homelab-counts">{{ summary }}</span>
     </header>
+
+    <InfoPanels v-bind="panels" />
 
     <div ref="gridWrap" class="tiles-wrap">
       <p v-if="failed && !doc" class="notice">Дані тимчасово недоступні.</p>

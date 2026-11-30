@@ -5,7 +5,9 @@ One polling source, `truenas`. Each cycle opens a short JSON-RPC 2.0 WebSocket c
 (`auth.login_ex`, mechanism `API_KEY_PLAIN`, with `TRUENAS_USER`; without a user name the older
 `auth.login_with_api_key`), calls `pool.query` and closes. TrueNAS 25.x deprecates the REST API
 and refuses it for such keys, hence the WebSocket. Published as
-`{"pools": [{"name", "status", "healthy", "size", "allocated"}]}` (bytes). The source is off
+`{"pools": [{"name", "status", "healthy", "size", "allocated", "disks", "scrubAt"}]}` (sizes in
+bytes; `disks` the leaf disks of the pool's topology; `scrubAt` the end of the last finished
+scrub, ISO 8601 UTC; either may be null). The source is off
 unless `TRUENAS_URL` and `TRUENAS_TOKEN` are set. TLS is not verified (a NAS often has a
 self-signed certificate), like the other upstreams. Plain http:// is refused: TrueNAS revokes
 an API key that was sent over an unencrypted connection.
@@ -15,6 +17,7 @@ import asyncio
 import json
 import logging
 import ssl
+from datetime import UTC, datetime
 from collections.abc import Awaitable, Callable
 from typing import Any, Protocol
 
@@ -75,6 +78,35 @@ def _number(value: Any) -> int | None:
     return int(value) if isinstance(value, int | float) else None
 
 
+def count_disks(topology: Any) -> int | None:
+    """Leaf disks of a pool's `topology` (every vdev group: data, special, log, cache, spare...)."""
+    if not isinstance(topology, dict):
+        return None
+
+    def leaves(node: Any) -> int:
+        if not isinstance(node, dict):
+            return 0
+        children = node.get("children")
+        if isinstance(children, list) and children:
+            return sum(leaves(child) for child in children)
+        return 1 if node.get("type") == "DISK" else 0
+
+    return sum(leaves(vdev) for group in topology.values() if isinstance(group, list) for vdev in group)
+
+
+def scrub_finished_at(scan: Any) -> str | None:
+    """End of the last finished scrub (ISO 8601 UTC); `end_time` is `{"$date": ms}` over JSON-RPC."""
+    if not isinstance(scan, dict) or scan.get("function") != "SCRUB" or scan.get("state") != "FINISHED":
+        return None
+    end = scan.get("end_time")
+    if isinstance(end, dict):
+        end = end.get("$date")
+    if isinstance(end, bool) or not isinstance(end, int | float) or end <= 0:
+        return None
+    seconds = end / 1000 if end > 1e11 else end
+    return datetime.fromtimestamp(seconds, UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
 def parse_pools(body: Any) -> list[dict[str, Any]]:
     if not isinstance(body, list):
         raise TrueNasError("TrueNAS returned an unexpected pool list.")
@@ -89,6 +121,8 @@ def parse_pools(body: Any) -> list[dict[str, Any]]:
                 "healthy": item.get("healthy") if isinstance(item.get("healthy"), bool) else None,
                 "size": _number(item.get("size")),
                 "allocated": _number(item.get("allocated")),
+                "disks": count_disks(item.get("topology")),
+                "scrubAt": scrub_finished_at(item.get("scan")),
             }
         )
     return pools

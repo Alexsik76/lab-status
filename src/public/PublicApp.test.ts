@@ -33,7 +33,7 @@ describe('parsePublic', () => {
   it('keeps only the allowed fields', () => {
     const doc = parsePublic({ ...DOC, tiles: [{ ...DOC.tiles[0], clicks: 9, pinned: true }], extra: 'x' })
     expect(doc.tiles).toEqual([DOC.tiles[0]])
-    expect(Object.keys(doc).sort()).toEqual(['counts', 'tiles', 'updatedAt'])
+    expect(Object.keys(doc).sort()).toEqual(['counts', 'panels', 'tiles', 'updatedAt'])
   })
 
   it('drops tiles without a name or a free cell, any address, and icons that are addresses', () => {

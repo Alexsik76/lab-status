@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useEventListener } from '@vueuse/core'
-import { computed, defineAsyncComponent, onMounted, provide, reactive, ref, watch, watchEffect } from 'vue'
+import { useEventListener, useIntervalFn } from '@vueuse/core'
+import { computed, defineAsyncComponent, onMounted, provide, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
 import AppHeader from './components/AppHeader.vue'
 import ArpPage from './components/ArpPage.vue'
 import ErrorPage from './components/ErrorPage.vue'
@@ -9,8 +9,10 @@ import LabTree from './components/LabTree.vue'
 import LoadingSpinner from './components/LoadingSpinner.vue'
 import NoticeBanner from './components/NoticeBanner.vue'
 import OfflineBanner from './components/OfflineBanner.vue'
+import InfoPanels from './components/InfoPanels.vue'
 import TilesPage from './components/TilesPage.vue'
 import { useArp } from './composables/useArp'
+import { usePolledSource } from './composables/usePolledSource'
 import { useFocusTarget } from './composables/useFocusTarget'
 import { useLab } from './composables/useLab'
 import { useSourceStatuses } from './composables/useSourceStatuses'
@@ -24,6 +26,8 @@ import { buildSparkline } from './domain/proxmox'
 import { statusPhaseKey, topologyDevicesKey } from './injection'
 import { parseRoute, routeHash, type Page } from './presentation/route'
 import { nasStorage, proxmoxSummary, truenasFill, type TileLiveContext } from './presentation/tileLive'
+import { datacenterSummary, isPowerData, isWanData, powerView, proxmoxView, truenasView, wanView } from './presentation/panels'
+import type { SourceStatus } from './types/stream'
 
 /** The Topology page and elkjs come in their own chunk, loaded on the first visit. */
 const TopologyPage = defineAsyncComponent({
@@ -88,6 +92,29 @@ const tileLive = computed<TileLiveContext>(() => {
     lab: counts ? { machines: counts.machines, guests: counts.guests, containers: counts.containers } : null,
     nas: (truenas.pools.value ? truenasFill(truenas.pools.value) : null) ?? (proxmox ? nasStorage(proxmox.resources) : null),
     sources: statuses.length ? { live: statuses.filter((s) => s?.state === 'live').length, total: statuses.length } : null,
+  }
+})
+
+/* The information panels above the tiles. */
+const wan = usePolledSource('wan', isWanData)
+const power = usePolledSource('power', isPowerData)
+const panelNow = shallowRef(new Date())
+useIntervalFn(() => {
+  panelNow.value = new Date()
+}, 10_000)
+const panels = computed(() => {
+  const now = panelNow.value
+  const online = tileLive.value.online
+  const proxmox = labState.proxmoxData.value
+  const proxmoxStatus: SourceStatus | null =
+    lab.proxmoxPhase === 'failed' && lab.proxmoxError
+      ? { type: 'status', state: 'error', error: lab.proxmoxError, updatedAt: null, periodS: 0 }
+      : null
+  return {
+    wan: wan.present.value ? wanView(wan.data.value, wan.status.value, online, now) : null,
+    proxmox: proxmoxView(proxmox ? datacenterSummary(proxmox.resources, proxmox.rrdByNode) : null, proxmoxStatus, online),
+    truenas: truenasView(truenas.pools.value, truenas.status.value, online, now),
+    power: power.present.value ? powerView(power.data.value, power.status.value, online, now) : null,
   }
 })
 
@@ -159,7 +186,11 @@ onMounted(() => {
         @save="tiles.save"
         @open="tiles.countClick"
         @dismiss-error="tiles.dismissError"
-      />
+      >
+        <template #panels>
+          <InfoPanels v-bind="panels" />
+        </template>
+      </TilesPage>
 
       <ArpPage
         v-else-if="page === 'arp'"

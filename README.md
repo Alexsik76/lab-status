@@ -482,6 +482,15 @@ Its events are `status`, `snapshot`, `upsert` and `remove`.
 | `HA_URL` | api | optional: Home Assistant base URL, e.g. `http://192.0.2.30:8123` |
 | `HA_TOKEN` | api | optional: Home Assistant long-lived access token (a non-admin user is enough), used for read-only WebSocket registry reads; the `zigbee` source is off unless both are set |
 | `STREAM_GRACE_S` | api | optional: seconds the stream sources keep running after the last page disconnected, default `10` |
+| `ROUTEROS_WAN_INTERFACE` | api | optional: the router's WAN interface for the link panel (`wan` source); default: the interface of the active default route. The `wan` source runs whenever `ROUTEROS_HOST` is set |
+| `WAN_PERIOD_S` | api | optional: link sampling period, default `10` |
+| `POWER_PV_ENTITY`, `POWER_GRID_ENTITY`, `POWER_LOAD_ENTITY`, `POWER_BATTERY_ENTITY` | api | optional: Home Assistant entity ids of the inverter's solar, grid, house load and battery power (W or kW) for the power panel (`power` source); the source is off unless `HA_URL`, `HA_TOKEN` and at least one `POWER_*_ENTITY` are set |
+| `POWER_BATTERY_SOC_ENTITY`, `POWER_BATTERY_TEMP_ENTITY` | api | optional: battery charge (%) and temperature entities |
+| `POWER_GRID_STATE_ENTITY` | api | optional: grid presence: a binary entity (`on` / `off`) or a grid voltage sensor (V); its `last_changed` is the start of an outage |
+| `POWER_GRID_INVERT`, `POWER_BATTERY_INVERT` | api | optional: `1` when the integration reports grid power positive on export, or battery power positive on charge (the page expects import / discharge positive) |
+| `POWER_GRID_MIN_VOLTAGE` | api | optional: voltage from which the grid counts as present, default `100` |
+| `POWER_BATTERY_CAPACITY_WH`, `POWER_BATTERY_RESERVE_PCT` | api | optional: battery capacity and the charge kept in reserve (default `0`), for the outage runtime estimate; no estimate without a capacity |
+| `POWER_PERIOD_S` | api | optional: power polling period, default `30` |
 | `BACKEND_URL` | dev server | optional: where the backend runs, default `http://127.0.0.1:8000` |
 
 The browser calls its own origin only:
@@ -489,6 +498,31 @@ The browser calls its own origin only:
 
 In nginx and the Vite dev server, requests are strictly limited to the required endpoints and methods.
 The environment variables have no `VITE_` prefix: they are never bundled into client assets.
+
+## Information panels
+
+The Home page (`#/home`) shows a band of four panels above the tiles; each appears only when
+its source runs. The public page shows the same panels, read-only (see [Public view](#public-view)).
+
+| Panel | Source | Shows |
+|---|---|---|
+| External link | `wan` (backend/app/wan.py): RouterOS API, every 10 s, all the time | state, current receive / send rate, the last hour per minute, time since the link came up |
+| Proxmox datacenter | `proxmox` + `metrics` (no new reads) | CPU (weighted by cores), memory and storage arcs as Proxmox's datacenter summary counts them (a shared storage once), the hour's CPU and memory lines, nodes and running guests |
+| TrueNAS storage | `truenas` (`pool.query`) | every pool's fill (warning colour from 80 %, alarm from 90 %), disks, state, the oldest pool's last scrub |
+| Power | `power` (backend/app/power.py): Home Assistant `get_states`, every 30 s | flows sun / grid / battery / house; during an outage its length and how long the battery lasts at the present discharge |
+
+The `wan` source samples even with no page open, on one RouterOS API session kept between
+cycles, so the hour's graph is complete when a page opens. It reads the router's counters
+over the local network only; nothing is sent over the external link. Its data:
+`{"running", "rxBps", "txBps", "upSince", "history": [[epoch_s, rx, tx]]}`.
+The `power` source's: `{"pv", "grid", "load", "battery", "soc", "batteryTemp", "gridUp",
+"gridChangedAt", "runtimeS"}` (W, %, °C; grid positive on import, battery positive on
+discharge). The TrueNAS pools also carry `disks` and `scrubAt`.
+
+`GET /api/public` carries the panels under `panels`, built from an allow-list
+(backend/app/panels.py): numbers, states and pool names only; Proxmox as a summary without
+node, guest or storage names. Without an open page the panel sources are polled for the public
+document at most once per their period.
 
 ## Local development
 
@@ -572,7 +606,8 @@ URL are not shown (a letter instead); uploaded images and bundled icons are.
 { "tiles":     [{ "id", "name", "icon", "col", "row", "check",
                   "status": { "up", "ms", "since" } | null }],
   "counts":    { "machines", "guests", "containers" },
-  "updatedAt": ISO time of the last tile check round, or null }
+  "updatedAt": ISO time of the last tile check round, or null,
+  "panels":    see [Information panels](#information-panels) }
 ```
 
 `icon` is a bundled icon's slug or an uploaded image, else null. `status` is the tile's

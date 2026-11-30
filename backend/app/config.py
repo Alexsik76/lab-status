@@ -3,6 +3,12 @@
 import os
 from dataclasses import dataclass, field
 
+from .power import PowerEntities
+
+
+def _flag(value: str | None) -> bool:
+    return (value or "").strip().lower() in ("1", "true", "yes")
+
 
 def _csv(value: str | None) -> frozenset[str]:
     return frozenset(part.strip() for part in (value or "").split(",") if part.strip())
@@ -58,6 +64,14 @@ class Settings:
     #: Period of the tiles' reachability checks.
     tiles_period_s: float = 60.0
 
+    #: The router's WAN interface for the `wan` source; empty: the active default route's.
+    routeros_wan_interface: str = ""
+    wan_period_s: float = 10.0
+    #: Home Assistant entities of the inverter for the `power` source (see app/power.py); the
+    #: source is off unless HA is configured and at least one entity is set.
+    power_entities: PowerEntities = field(default_factory=PowerEntities)
+    power_period_s: float = 30.0
+
     @property
     def proxmox_enabled(self) -> bool:
         return bool(self.proxmox_url and self.proxmox_token)
@@ -97,4 +111,21 @@ class Settings:
             tiles_dir=env.get("TILES_DIR", ""),
             tiles_require_network_fs=env.get("TILES_REQUIRE_NETWORK_FS", "1").strip().lower() not in ("0", "false", "no"),
             tiles_period_s=float(env.get("TILES_PERIOD_S") or 60.0),
+            routeros_wan_interface=env.get("ROUTEROS_WAN_INTERFACE", "").strip(),
+            wan_period_s=float(env.get("WAN_PERIOD_S") or 10.0),
+            power_entities=PowerEntities(
+                pv=env.get("POWER_PV_ENTITY", "").strip(),
+                grid=env.get("POWER_GRID_ENTITY", "").strip(),
+                load=env.get("POWER_LOAD_ENTITY", "").strip(),
+                battery=env.get("POWER_BATTERY_ENTITY", "").strip(),
+                soc=env.get("POWER_BATTERY_SOC_ENTITY", "").strip(),
+                battery_temp=env.get("POWER_BATTERY_TEMP_ENTITY", "").strip(),
+                grid_state=env.get("POWER_GRID_STATE_ENTITY", "").strip(),
+                grid_invert=_flag(env.get("POWER_GRID_INVERT")),
+                battery_invert=_flag(env.get("POWER_BATTERY_INVERT")),
+                grid_min_voltage=float(env.get("POWER_GRID_MIN_VOLTAGE") or 100.0),
+                battery_capacity_wh=float(env.get("POWER_BATTERY_CAPACITY_WH") or 0.0),
+                battery_reserve_pct=float(env.get("POWER_BATTERY_RESERVE_PCT") or 0.0),
+            ),
+            power_period_s=float(env.get("POWER_PERIOD_S") or 30.0),
         )
