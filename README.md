@@ -696,10 +696,12 @@ invalid one turns off what needs it:
 | `SITE_FULL_URL` | Cloudflare build variable of the public page | the full page (its internal name) |
 | `SITE_PROBE_URL` | Cloudflare build variable of the public page | an address that answers only inside the home network; the page's content security policy allows connections to it and to the site itself only |
 
-- **Public page → full page.** On load, when the tab is shown again and on `online`, the page
-  requests `SITE_PROBE_URL` (no cookies, no referrer, 1.5 s timeout), also every 30 s while the tab is visible, on a network change and when the live feed reconnects; `offline` hides the button at once, and a click checks once more before leaving. Only when it answers
-  does a "Повна версія" button appear, linking to `SITE_FULL_URL`; otherwise the button is not
-  in the markup at all. The page never redirects by itself.
+- **Public page → full page.** On load, every 5 s while the tab is visible and when it is
+  shown again, the page requests `SITE_PROBE_URL` (no cookies, no referrer, 1.5 s timeout).
+  Only while it answers is a "Повна версія" button there, linking to `SITE_FULL_URL`; otherwise
+  the button is not in the markup at all. It hides at the latest 6.5 s after the home network
+  is gone, at once on `offline`, and a click checks once more before leaving (home gone: the
+  button disappears instead). The page never redirects by itself.
 - **Full page → public page.** The header has a "Public view" button (`SITE_PUBLIC_URL`).
   The page also leaves by itself when it loses the home network: when the event stream is
   lost (above), links to lab services become inactive at once (drawn grey, closed to pointer

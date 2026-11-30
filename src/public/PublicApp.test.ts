@@ -159,21 +159,45 @@ describe('PublicApp full-version button', () => {
     wrapper.unmount()
   })
 
-  it('hides within 30 s once the home network is gone, without a reload', async () => {
+  it('hides within 6.5 s once the home network is gone, without a reload', async () => {
     vi.useFakeTimers()
     setSite(SITE)
-    const probe: { probe: 'up' | 'down' } = { probe: 'up' }
+    const probe: { probe: 'up' | 'hang' } = { probe: 'up' }
     stubFetch(DOC, true, probe)
     const { wrapper } = await mountLive()
     await vi.advanceTimersByTimeAsync(0)
     expect(wrapper.find('a.full-view').exists()).toBe(true)
-    probe.probe = 'down'
-    await vi.advanceTimersByTimeAsync(30_000)
+    // The worst case: the network goes right after a check, and the next one times out.
+    probe.probe = 'hang'
+    await vi.advanceTimersByTimeAsync(6_499)
+    expect(wrapper.find('a.full-view').exists()).toBe(true)
+    await vi.advanceTimersByTimeAsync(1)
     expect(wrapper.find('a.full-view').exists()).toBe(false)
     probe.probe = 'up'
-    await vi.advanceTimersByTimeAsync(30_000)
+    await vi.advanceTimersByTimeAsync(5_000)
     expect(wrapper.find('a.full-view').exists()).toBe(true)
     wrapper.unmount()
+  })
+
+  it('does not probe while the tab is hidden, and checks at once when it is shown', async () => {
+    vi.useFakeTimers()
+    setSite(SITE)
+    let visibility: DocumentVisibilityState = 'visible'
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility })
+    const fetchMock = stubFetch(DOC, true, { probe: 'up' })
+    const { wrapper } = await mountLive()
+    await vi.advanceTimersByTimeAsync(0)
+    visibility = 'hidden'
+    document.dispatchEvent(new Event('visibilitychange'))
+    const before = fetchMock.calls.length
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(fetchMock.calls.length).toBe(before)
+    visibility = 'visible'
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetchMock.calls.length).toBe(before + 1)
+    wrapper.unmount()
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
   })
 
   it('hides at once when the browser goes offline', async () => {
@@ -183,24 +207,6 @@ describe('PublicApp full-version button', () => {
     expect(wrapper.find('a.full-view').exists()).toBe(true)
     window.dispatchEvent(new Event('offline'))
     await flushPromises()
-    expect(wrapper.find('a.full-view').exists()).toBe(false)
-    wrapper.unmount()
-  })
-
-  it('checks again when the live feed reconnects after a drop', async () => {
-    vi.useFakeTimers()
-    setSite(SITE)
-    const probe: { probe: 'up' | 'down' } = { probe: 'up' }
-    const fetchMock = stubFetch(DOC, true, probe)
-    const { wrapper, ws } = await mountLive()
-    await vi.advanceTimersByTimeAsync(0)
-    const before = fetchMock.calls.length
-    probe.probe = 'down'
-    ws.drop()
-    await vi.advanceTimersByTimeAsync(1_000) // the feed's first retry
-    FakeWebSocket.latest().open()
-    await vi.advanceTimersByTimeAsync(0)
-    expect(fetchMock.calls.length).toBe(before + 1)
     expect(wrapper.find('a.full-view').exists()).toBe(false)
     wrapper.unmount()
   })

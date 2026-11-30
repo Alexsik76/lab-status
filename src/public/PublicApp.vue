@@ -65,9 +65,8 @@ async function loadOnce(): Promise<void> {
 /*
  * The "Повна версія" button exists only while this browser reaches the home network: the
  * probe address (a build setting) answers only there, within PROBE_TIMEOUT_MS. Checked on
- * load, every PROBE_PERIOD_MS while the tab is visible, when the tab is shown again, when the
- * network changes or the live feed reconnects (a network switch drops it), and once more on
- * a click, before leaving; `offline` hides it at once. Never a redirect by itself.
+ * load, every PROBE_PERIOD_MS while the tab is visible, when the tab is shown again, and once
+ * more on a click, before leaving; `offline` hides it at once. Never a redirect by itself.
  */
 const SITE = typeof __PUBLIC_SITE__ === 'undefined' ? { fullUrl: null, probeUrl: null } : __PUBLIC_SITE__
 const fullUrl = ref<string | null>(null)
@@ -86,9 +85,6 @@ async function openFull(event: MouseEvent): Promise<void> {
   const target = fullUrl.value
   if (target && (await probe())) window.location.assign(target)
 }
-function onNetwork(): void {
-  void probe()
-}
 function onOffline(): void {
   probeRound++
   fullUrl.value = null
@@ -99,7 +95,6 @@ function onVisibility(): void {
 useIntervalFn(() => {
   if (document.visibilityState === 'visible') void probe()
 }, PROBE_PERIOD_MS)
-const connection = (navigator as Navigator & { connection?: EventTarget }).connection
 
 onMounted(() => {
   let opened = false
@@ -120,11 +115,8 @@ onMounted(() => {
         if (sentAt) lastFromHome.value = sentAt
       },
       connected(open) {
-        if (open) {
-          // The first open is the load's own probe; a reopen follows a drop, often a network switch.
-          if (opened) void probe()
-          opened = true
-        } else homeOnline.value = null
+        if (open) opened = true
+        else homeOnline.value = null
       },
     },
   })
@@ -133,18 +125,14 @@ onMounted(() => {
     if (!opened && !doc.value) void loadOnce()
   }, 3_000)
   void probe()
-  window.addEventListener('online', onNetwork)
   window.addEventListener('offline', onOffline)
-  connection?.addEventListener?.('change', onNetwork)
   document.addEventListener('visibilitychange', onVisibility)
 })
 onUnmounted(() => {
   feed?.close()
   fallback?.abort()
   document.removeEventListener('visibilitychange', onVisibility)
-  window.removeEventListener('online', onNetwork)
   window.removeEventListener('offline', onOffline)
-  connection?.removeEventListener?.('change', onNetwork)
 })
 
 /* The information panels, read-only. */
