@@ -23,13 +23,6 @@ export const STREAM_LIVENESS_MS = 5_000
 
 /** The page's settings for switching between the full and the public view (nginx, from the stack's env). */
 export const SITE_URL = '/site.json'
-/** How long the public page waits for the home-network probe. */
-export const PROBE_TIMEOUT_MS = 1_500
-/**
- * While the public page is visible, the probe repeats this often: the button hides at the latest
- * this plus PROBE_TIMEOUT_MS (6.5 s) after the home network is gone, in any browser.
- */
-export const PROBE_PERIOD_MS = 5_000
 /** How long the full page waits for its own origin and for the public entrance when the stream is lost. */
 export const REACH_TIMEOUT_MS = 3_000
 /** While the stream stays lost, the full page checks again this often. */

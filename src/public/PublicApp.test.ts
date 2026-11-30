@@ -25,7 +25,7 @@ const DOC = {
   updatedAt: '2026-01-02T10:15:00Z',
 }
 
-const SITE = { fullUrl: 'https://status.example.net/', probeUrl: 'https://probe.example.net/' }
+const SITE = { fullUrl: 'https://status.example.net/' }
 
 /** The page's WebSocket: the test opens it and sends the service's messages. */
 class FakeWebSocket {
@@ -59,27 +59,18 @@ class FakeWebSocket {
   }
 }
 
-/** GET /api/public answers `body`; the probe answers as given. */
-function stubFetch(body: unknown, ok = true, options: { probe?: 'up' | 'down' | 'hang' } = {}) {
+/** GET /api/public answers `body`. */
+function stubFetch(body: unknown, ok = true) {
   const calls: string[] = []
-  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input)
-    calls.push(url)
-    if (url.startsWith('https://probe.')) {
-      if (options.probe === 'up') return { ok: true, status: 204, json: async () => null }
-      if (options.probe === 'hang')
-        return new Promise((_resolve, reject) =>
-          init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))),
-        )
-      throw new TypeError('Failed to fetch')
-    }
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    calls.push(String(input))
     return { ok, status: ok ? 200 : 503, json: async () => body }
   })
   vi.stubGlobal('fetch', fetchMock)
   return Object.assign(fetchMock, { calls })
 }
 
-function setSite(site: { fullUrl: string | null; probeUrl: string | null } | undefined) {
+function setSite(site: { fullUrl: string | null } | undefined) {
   ;(globalThis as Record<string, unknown>).__PUBLIC_SITE__ = site
 }
 
@@ -133,109 +124,72 @@ describe('parsePublic', () => {
 })
 
 describe('PublicApp view switch', () => {
-  it('appears only when the home-network probe answers', async () => {
+  it('appears only when the service says this browser is at home, and sends no request for it', async () => {
     setSite(SITE)
-    const fetchMock = stubFetch(DOC, true, { probe: 'up' })
-    const { wrapper } = await mountLive()
+    const fetchMock = stubFetch(DOC)
+    const { wrapper, ws } = await mountLive()
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
+    ws.receive({ type: 'here', home: true })
+    await flushPromises()
     const view = wrapper.find('.view-switch')
     expect(view.exists()).toBe(true)
     expect(view.attributes('role')).toBe('switch')
     expect(view.attributes('aria-checked')).toBe('false')
     // The address is used on the move only; it is not in the markup.
     expect(wrapper.html()).not.toContain('status.example.net')
-    expect(fetchMock.calls).toContain('https://probe.example.net/')
-    wrapper.unmount()
-  })
-
-  it('is absent from the markup when the probe fails', async () => {
-    setSite(SITE)
-    stubFetch(DOC, true, { probe: 'down' })
-    const { wrapper } = await mountLive()
-    expect(wrapper.find('.view-switch').exists()).toBe(false)
-    expect(wrapper.html()).not.toContain('status.example.net')
-    wrapper.unmount()
-  })
-
-  it('is absent when the probe does not answer within 1.5 s', async () => {
-    vi.useFakeTimers()
-    setSite(SITE)
-    stubFetch(DOC, true, { probe: 'hang' })
-    const { wrapper } = await mountLive()
-    await vi.advanceTimersByTimeAsync(1_500)
+    expect(fetchMock.calls).toEqual([])
+    ws.receive({ type: 'here', home: false })
     await flushPromises()
     expect(wrapper.find('.view-switch').exists()).toBe(false)
     wrapper.unmount()
   })
 
-  it('hides within 6.5 s once the home network is gone, without a reload', async () => {
-    vi.useFakeTimers()
+  it('keeps its place while hidden, so the counts do not move', async () => {
     setSite(SITE)
-    const probe: { probe: 'up' | 'hang' } = { probe: 'up' }
-    stubFetch(DOC, true, probe)
+    stubFetch(DOC)
     const { wrapper } = await mountLive()
-    await vi.advanceTimersByTimeAsync(0)
-    expect(wrapper.find('.view-switch').exists()).toBe(true)
-    // The worst case: the network goes right after a check, and the next one times out.
-    probe.probe = 'hang'
-    await vi.advanceTimersByTimeAsync(6_499)
-    expect(wrapper.find('.view-switch').exists()).toBe(true)
-    await vi.advanceTimersByTimeAsync(1)
-    expect(wrapper.find('.view-switch').exists()).toBe(false)
-    probe.probe = 'up'
-    await vi.advanceTimersByTimeAsync(5_000)
-    expect(wrapper.find('.view-switch').exists()).toBe(true)
+    expect(wrapper.find('.view-slot').exists()).toBe(true)
+    expect(wrapper.find('.view-slot').element.nextElementSibling?.classList.contains('homelab-counts')).toBe(true)
     wrapper.unmount()
   })
 
-  it('does not probe while the tab is hidden, and checks at once when it is shown', async () => {
-    vi.useFakeTimers()
+  it('opens the full page on a click', async () => {
     setSite(SITE)
-    let visibility: DocumentVisibilityState = 'visible'
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility })
-    const fetchMock = stubFetch(DOC, true, { probe: 'up' })
-    const { wrapper } = await mountLive()
-    await vi.advanceTimersByTimeAsync(0)
-    visibility = 'hidden'
-    document.dispatchEvent(new Event('visibilitychange'))
-    const before = fetchMock.calls.length
-    await vi.advanceTimersByTimeAsync(20_000)
-    expect(fetchMock.calls.length).toBe(before)
-    visibility = 'visible'
-    document.dispatchEvent(new Event('visibilitychange'))
-    await vi.advanceTimersByTimeAsync(0)
-    expect(fetchMock.calls.length).toBe(before + 1)
+    stubFetch(DOC)
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    const { wrapper, ws } = await mountLive()
+    ws.receive({ type: 'here', home: true })
+    await flushPromises()
+    await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
+    expect(assign).toHaveBeenCalledWith('https://status.example.net/')
     wrapper.unmount()
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
   })
 
-  it('hides at once when the browser goes offline', async () => {
+  it('hides when the feed closes or the browser goes offline', async () => {
     setSite(SITE)
-    stubFetch(DOC, true, { probe: 'up' })
-    const { wrapper } = await mountLive()
-    expect(wrapper.find('.view-switch').exists()).toBe(true)
+    stubFetch(DOC)
+    const { wrapper, ws } = await mountLive()
+    ws.receive({ type: 'here', home: true })
+    await flushPromises()
     window.dispatchEvent(new Event('offline'))
     await flushPromises()
     expect(wrapper.find('.view-switch').exists()).toBe(false)
-    wrapper.unmount()
-  })
-
-  it('checks once more when moved and stays when home is gone', async () => {
-    setSite(SITE)
-    const probe: { probe: 'up' | 'down' } = { probe: 'up' }
-    stubFetch(DOC, true, probe)
-    const { wrapper } = await mountLive()
-    probe.probe = 'down'
-    await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
+    ws.receive({ type: 'here', home: true })
+    await flushPromises()
+    expect(wrapper.find('.view-switch').exists()).toBe(true)
+    ws.drop()
     await flushPromises()
     expect(wrapper.find('.view-switch').exists()).toBe(false)
     wrapper.unmount()
   })
 
-  it('is absent without settings, and does not probe', async () => {
-    const fetchMock = stubFetch(DOC, true, { probe: 'up' })
-    const { wrapper } = await mountLive()
+  it('is absent without the full page\'s address, even at home', async () => {
+    stubFetch(DOC)
+    const { wrapper, ws } = await mountLive()
+    ws.receive({ type: 'here', home: true })
+    await flushPromises()
     expect(wrapper.find('.view-switch').exists()).toBe(false)
-    expect(fetchMock.calls.some((u) => u.startsWith('https://probe.'))).toBe(false)
     wrapper.unmount()
   })
 })

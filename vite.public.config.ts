@@ -20,10 +20,10 @@ function httpsUrl(value: string | undefined): string {
 
 /**
  * Response headers of the static files (Workers static assets read `_headers`): the content
- * security policy allows connections to this site itself (its live feed) and to the probe only.
+ * security policy allows connections to this site itself (its live feed) only.
  */
-function headersFile(probeUrl: string): Plugin {
-  const connect = ["'self'", probeUrl ? new URL(probeUrl).origin : ''].filter(Boolean).join(' ')
+function headersFile(): Plugin {
+  const connect = "'self'"
   const csp = [
     "default-src 'self'",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
@@ -63,14 +63,13 @@ export default defineConfig(({ mode }) => {
   // Build variables (set in the Cloudflare build settings, not in the repository).
   const env = loadEnv(mode, process.cwd(), '')
   const fullUrl = httpsUrl(env.SITE_FULL_URL)
-  const probeUrl = httpsUrl(env.SITE_PROBE_URL)
   const backendUrl = env.BACKEND_URL || 'http://127.0.0.1:8000'
   return {
     root: here('./src/public'),
     publicDir: here('./public'),
-    plugins: [vue(), headersFile(probeUrl)],
+    plugins: [vue(), headersFile()],
     define: {
-      __PUBLIC_SITE__: JSON.stringify({ fullUrl: fullUrl || null, probeUrl: probeUrl || null }),
+      __PUBLIC_SITE__: JSON.stringify({ fullUrl: fullUrl || null }),
     },
     build: { outDir: here('./dist-public'), emptyOutDir: true },
     server: {
