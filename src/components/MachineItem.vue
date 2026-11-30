@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { computed, inject } from 'vue'
 import type { Machine } from '../domain/model'
 import { topologyDevicesKey } from '../injection'
@@ -40,7 +41,7 @@ const hostPort = computed(() => serviceInfo.value.portText)
 const titleUrl = computed(() => resolveHostDomainUrl(props.machine) ?? serviceInfo.value.url)
 const titleTooltip = computed(() => urlHostLabel(titleUrl.value))
 const ipTooltip = computed(() =>
-  hostUrl.value ? `Direct: ${urlHostLabel(hostUrl.value)}` : undefined,
+  hostUrl.value ? t().common.direct(urlHostLabel(hostUrl.value)) : undefined,
 )
 
 /** Units in one flow, widest first: each asks for a share of the row, CSS wraps them into rows. */
@@ -76,10 +77,10 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
       <div class="host-header">
         <span
           class="drag-handle"
-          title="Drag to reorder servers"
+          :title="t().hosts.dragReorder"
           role="button"
           tabindex="0"
-          aria-label="Drag to move"
+          :aria-label="t().hosts.dragMove"
           @click.stop.prevent
         >
           <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor">
@@ -106,8 +107,8 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
           v-if="topologyHref"
           :href="topologyHref"
           class="topology-link"
-          title="Show on topology"
-          aria-label="Show on topology"
+          :title="t().hosts.showOnTopology"
+          :aria-label="t().hosts.showOnTopology"
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
             <rect x="4.5" y="1" width="5" height="3.4" rx="0.8" />
@@ -222,7 +223,7 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
 
       <!-- Empty notice if no guests or apps -->
       <div v-if="isEmpty" class="empty no-guests">
-        No VMs or containers registered in NetBox
+        {{ t().hosts.noGuests }}
       </div>
     </div>
   </li>

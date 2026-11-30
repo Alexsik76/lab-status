@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { computed } from 'vue'
 import type { Container, Guest, Stack, TagItem } from '../domain/model'
 import { formatMemory } from '../format'
@@ -23,7 +24,7 @@ const guestUrl = computed(() => serviceInfo.value.url)
 const directUrl = computed(() => secondaryDirectUrl(serviceInfo.value))
 const guestTooltip = computed(() => urlHostLabel(guestUrl.value))
 const directTooltip = computed(() =>
-  directUrl.value ? `Direct: ${urlHostLabel(directUrl.value)}` : undefined,
+  directUrl.value ? t().common.direct(urlHostLabel(directUrl.value)) : undefined,
 )
 const guestPort = computed(() => serviceInfo.value.portText)
 
@@ -160,7 +161,7 @@ const singleItems = computed<SingleItem[]>(() => {
     </div>
 
     <div v-else class="empty-notice">
-      No containers.
+      {{ t().hosts.noContainers }}
     </div>
   </div>
 </template>

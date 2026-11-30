@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { ref } from 'vue'
 import { useSortable } from '@vueuse/integrations/useSortable'
 import type { LabTree } from '../domain/model'
@@ -22,7 +23,7 @@ useSortable(listRef, orderedMachines, {
 </script>
 
 <template>
-  <ul ref="listRef" class="lab-tree" aria-label="Lab inventory">
+  <ul ref="listRef" class="lab-tree" :aria-label="t().hosts.treeLabel">
     <MachineItem
       v-for="machine in orderedMachines"
       :key="machine.id"
@@ -32,8 +33,8 @@ useSortable(listRef, orderedMachines, {
 
   <section v-if="tree.unplaced.length" class="unplaced">
     <div class="unplaced-header">
-      <h2 class="unplaced-title">Not placed</h2>
-      <p class="unplaced-desc">These containers have no resolvable host in NetBox.</p>
+      <h2 class="unplaced-title">{{ t().hosts.unplacedTitle }}</h2>
+      <p class="unplaced-desc">{{ t().hosts.unplacedDesc }}</p>
     </div>
     <div class="unplaced-grid">
       <ContainerItem

@@ -600,7 +600,7 @@ describe('App', () => {
     vi.stubGlobal('fetch', fetchMock)
     const wrapper = await mountApp()
     await vi.waitFor(() => expect(wrapper.findAll('.machine-node')).toHaveLength(5))
-    await vi.waitFor(() => expect(wrapper.find('.public-view').exists()).toBe(true))
+    await vi.waitFor(() => expect(wrapper.find('.view-switch').exists()).toBe(true))
     expect(wrapper.find('main').classes()).not.toContain('links-off')
 
     homeReachable = false
@@ -615,10 +615,8 @@ describe('App', () => {
     const click = new MouseEvent('click', { bubbles: true, cancelable: true })
     external.dispatchEvent(click)
     expect(click.defaultPrevented).toBe(true)
-    const escape = new MouseEvent('click', { bubbles: true, cancelable: true })
-    wrapper.find('.public-view').element.dispatchEvent(escape)
-    expect(escape.defaultPrevented).toBe(false)
-    escape.preventDefault() // no navigation in the test
+    // The view switch is not a link: the dead-link guard does not touch it.
+    expect(wrapper.find('.view-switch').element.closest('a')).toBeNull()
     external.remove()
 
     homeReachable = true

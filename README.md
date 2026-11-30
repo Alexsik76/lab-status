@@ -446,6 +446,17 @@ Its events are `status`, `snapshot`, `upsert` and `remove`.
   everything else keeps its previous sources. Containers are not affected (they share
   their host's MAC).
 
+## Interface language
+
+Both pages are in Ukrainian or English, switched with the "укр · eng" buttons at the right end
+of the header (`src/components/LangSwitch.vue`). The choice is kept in this browser
+(`localStorage`, key `lab-status.lang`); the first visit follows the browser's language
+(Ukrainian for `uk`, `ru` and `be`, English otherwise). The texts are in two dictionaries of the
+same shape, `src/i18n/uk.ts` (the reference) and `src/i18n/en.ts`; the type checker and a test
+make sure every text exists in both. Numbers use the language's decimal separator; dates in
+tooltips use its weekday and month names. Tile names, product names and messages from the
+servers are shown as they are.
+
 ## Layout
 
 | Path | Purpose |
@@ -696,11 +707,21 @@ invalid one turns off what needs it:
 | `SITE_FULL_URL` | Cloudflare build variable of the public page | the full page (its internal name) |
 | `SITE_PROBE_URL` | Cloudflare build variable of the public page | an address that answers only inside the home network; the page's content security policy allows connections to it and to the site itself only |
 
-- **Public page → full page.** On load, when the tab is shown again and on `online`, the page
-  requests `SITE_PROBE_URL` (no cookies, no referrer, 1.5 s timeout). Only when it answers
-  does a "Повна версія" button appear, linking to `SITE_FULL_URL`; otherwise the button is not
-  in the markup at all. The page never redirects by itself.
-- **Full page → public page.** The header has a "Public view" button (`SITE_PUBLIC_URL`).
+**The view switch.** Both pages have the same switch right after the "homelab" title,
+"public · lab" (`src/components/ViewSwitch.vue`), with the thumb on the current view. The
+thumb is dragged to the other end with a mouse, pen or finger; let go before the middle, it
+springs back. A plain click or tap does nothing, so a stray touch does not leave the page.
+Keyboard: Tab to it (`role="switch"`), then Space, Enter or an arrow key. The other view's
+address is used only when the switch is moved; it is not in the markup.
+
+- **Public page → full page.** On load, every 5 s while the tab is visible and when it is
+  shown again, the page requests `SITE_PROBE_URL` (no cookies, no referrer, 1.5 s timeout).
+  Only while it answers is the switch there (moving it opens `SITE_FULL_URL`); otherwise
+  it is not in the markup at all. It hides at the latest 6.5 s after the home network is
+  gone, at once on `offline`, and moving it checks once more before leaving (home gone: the
+  switch disappears instead). The page never redirects by itself.
+- **Full page → public page.** Moving the switch opens `SITE_PUBLIC_URL`; without that
+  setting the switch is not shown.
   The page also leaves by itself when it loses the home network: when the event stream is
   lost (above), links to lab services become inactive at once (drawn grey, closed to pointer
   and keyboard) with a notice, and two requests run in parallel: the page's own `/site.json`
@@ -714,9 +735,9 @@ The probe address (outside this repository) is a name the local DNS resolves to 
 reverse proxy, which answers it with an empty `204` and
 `Access-Control-Allow-Origin: <public page origin>`, over https only, and nothing else
 (an `OPTIONS` preflight answered alike, with `Access-Control-Allow-Private-Network: true`).
-From outside it does not resolve, or does not answer, so the button never appears there.
+From outside it does not resolve, or does not answer, so the switch never appears there.
 Browsers that guard requests from a public site to the local network (Chrome's Local Network
-Access) ask the visitor at home once for permission; denied, the button stays hidden.
+Access) ask the visitor at home once for permission; denied, the switch stays hidden.
 
 ## Home page (tiles)
 

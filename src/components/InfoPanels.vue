@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import type { PowerView, ProxmoxView, TrueNasView, WanView } from '../presentation/panels'
 
 /** The Home page's band of information panels; each one appears only when its source runs. */
@@ -23,18 +24,18 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
 
 <template>
   <div v-if="wan || proxmox || truenas || power" class="panels">
-    <section v-if="wan" class="panel panel-wan" aria-label="Зовнішній канал">
+    <section v-if="wan" class="panel panel-wan" :aria-label="t().panels.wan">
       <header class="ph">
-        <h2 class="pt">Зовнішній канал</h2>
+        <h2 class="pt">{{ t().panels.wan }}</h2>
         <span class="badge" :class="`tone-${wan.badge.tone}`" :title="wan.badge.title"><i></i>{{ wan.badge.text }}</span>
       </header>
       <div class="rates">
         <div>
-          <div class="lbl lbl-rx">↓ прийом</div>
+          <div class="lbl lbl-rx">{{ t().panels.rx }}</div>
           <div class="big">{{ wan.rx.value }}<small>{{ wan.rx.unit }}</small></div>
         </div>
         <div>
-          <div class="lbl lbl-tx">↑ віддача</div>
+          <div class="lbl lbl-tx">{{ t().panels.tx }}</div>
           <div class="big">{{ wan.tx.value }}<small>{{ wan.tx.unit }}</small></div>
         </div>
       </div>
@@ -52,9 +53,9 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
       </footer>
     </section>
 
-    <section v-if="proxmox" class="panel panel-proxmox" aria-label="Датацентр Proxmox">
+    <section v-if="proxmox" class="panel panel-proxmox" :aria-label="t().panels.proxmox">
       <header class="ph">
-        <h2 class="pt">Датацентр Proxmox</h2>
+        <h2 class="pt">{{ t().panels.proxmox }}</h2>
         <span class="badge" :class="`tone-${proxmox.badge.tone}`" :title="proxmox.badge.title"><i></i>{{ proxmox.badge.text }}</span>
       </header>
       <div class="gauges">
@@ -77,9 +78,9 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
       </div>
     </section>
 
-    <section v-if="truenas" class="panel panel-truenas" aria-label="Сховище TrueNAS">
+    <section v-if="truenas" class="panel panel-truenas" :aria-label="t().panels.truenas">
       <header class="ph">
-        <h2 class="pt">Сховище TrueNAS</h2>
+        <h2 class="pt">{{ t().panels.truenas }}</h2>
         <span class="badge" :class="`tone-${truenas.badge.tone}`" :title="truenas.badge.title"><i></i>{{ truenas.badge.text }}</span>
       </header>
       <div class="pools">
@@ -94,12 +95,12 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
       <footer class="foot"><span>{{ truenas.scrub }}</span></footer>
     </section>
 
-    <section v-if="power" class="panel panel-power" aria-label="Живлення">
+    <section v-if="power" class="panel panel-power" :aria-label="t().panels.power">
       <header class="ph">
-        <h2 class="pt">Живлення</h2>
+        <h2 class="pt">{{ t().panels.power }}</h2>
         <span v-if="power.badge" class="badge" :class="`tone-${power.badge.tone}`" :title="power.badge.title"><i></i>{{ power.badge.text }}</span>
       </header>
-      <svg class="flow" viewBox="0 0 368 158" role="img" aria-label="Потоки живлення">
+      <svg class="flow" viewBox="0 0 368 158" role="img" :aria-label="t().panels.powerFlows">
         <g fill="none" stroke-width="2" stroke-linecap="round">
           <path d="M184 53 V79" :class="['spoke', 'c-pv', power.flows.pv && `run-${power.flows.pv}`]" />
           <path d="M81 79 H184" :class="['spoke', 'c-grid', power.flows.grid && `run-${power.flows.grid}`]" />
@@ -109,21 +110,21 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
         <g text-anchor="middle">
           <g v-if="power.pv !== null">
             <circle cx="184" cy="27" r="26" class="node n-pv" />
-            <text x="184" y="24" class="nl">сонце</text><text x="184" y="38" class="nv">{{ power.pv }}</text>
+            <text x="184" y="24" class="nl">{{ t().panels.sun }}</text><text x="184" y="38" class="nv">{{ power.pv }}</text>
           </g>
           <g v-if="power.grid !== null">
             <circle cx="52" cy="79" r="29" class="node n-grid" :class="{ 'is-down': power.gridDown }" />
-            <text x="52" y="76" class="nl">мережа</text>
+            <text x="52" y="76" class="nl">{{ t().panels.grid }}</text>
             <text x="52" y="91" class="nv" :class="{ 'is-dim': power.gridDown }">{{ power.grid }}</text>
           </g>
           <g v-if="power.load !== null">
             <circle cx="316" cy="79" r="29" class="node n-load" />
-            <text x="316" y="76" class="nl">дім</text><text x="316" y="91" class="nv">{{ power.load }}</text>
+            <text x="316" y="76" class="nl">{{ t().panels.home }}</text><text x="316" y="91" class="nv">{{ power.load }}</text>
           </g>
           <g v-if="power.soc !== null">
             <circle cx="184" cy="131" r="26" class="node n-bat" />
             <circle cx="184" cy="131" r="26" class="soc" :stroke-dasharray="ring(power.soc)" transform="rotate(-90 184 131)" />
-            <text x="184" y="128" class="nl">батарея</text><text x="184" y="142" class="nv">{{ power.soc }} %</text>
+            <text x="184" y="128" class="nl">{{ t().panels.battery }}</text><text x="184" y="142" class="nv">{{ power.soc }} %</text>
           </g>
         </g>
       </svg>

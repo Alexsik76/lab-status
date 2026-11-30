@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import type { SpeedBucket } from '../domain/topology'
 import type { RawTopologyVlan } from '../types/topology'
 import { cableWidth, styleColor, vlanColor } from '../presentation/topologyLayout'
@@ -24,14 +25,14 @@ const unknown = styleColor({ kind: 'unknown', vlan: null })
 </script>
 
 <template>
-  <aside class="topo-legend" aria-label="Legend">
+  <aside class="topo-legend" :aria-label="t().topology.legend">
     <ul class="legend-group">
       <li v-if="hasTrunk">
         <svg width="26" height="10" aria-hidden="true">
           <line x1="1" y1="5" x2="25" y2="5" :stroke="trunk" stroke-width="5" />
           <line x1="1" y1="5" x2="25" y2="5" stroke="var(--color-bg-page)" stroke-width="2" />
         </svg>
-        trunk
+        {{ t().topology.trunk }}
       </li>
       <li v-for="v in vlans" :key="v.vid">
         <svg width="26" height="10" aria-hidden="true">
@@ -43,7 +44,7 @@ const unknown = styleColor({ kind: 'unknown', vlan: null })
         <svg width="26" height="10" aria-hidden="true">
           <line x1="1" y1="5" x2="25" y2="5" :stroke="unknown" stroke-width="3" />
         </svg>
-        no VLAN data
+        {{ t().topology.noVlanData }}
       </li>
     </ul>
     <ul v-if="wifi" class="legend-group">
@@ -57,7 +58,7 @@ const unknown = styleColor({ kind: 'unknown', vlan: null })
         <span class="legend-jack" style="--jack-color: var(--color-text-secondary)">
           <TopologyJack shape="radio" kind="access" :north="false" />
         </span>
-        radio
+        {{ t().topology.radio }}
       </li>
     </ul>
     <ul v-if="zigbee" class="legend-group">
@@ -71,7 +72,7 @@ const unknown = styleColor({ kind: 'unknown', vlan: null })
         <span class="legend-jack" style="--jack-color: var(--color-zigbee)">
           <TopologyJack shape="zigbee" kind="zigbee" :north="false" />
         </span>
-        coordinator
+        {{ t().topology.coordinator }}
       </li>
     </ul>
     <ul v-if="speeds.length" class="legend-group">

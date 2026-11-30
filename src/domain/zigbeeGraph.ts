@@ -30,8 +30,6 @@ export const ZIGBEE_FRAME_PORT_ID = 'zigbee:frame-port'
 export const ZIGBEE_EDGE_ID = 'zigbee:line'
 export const zigbeeNodeId = (id: string) => `zigbee:${id}`
 /** On the frame (its title attribute): the line is not the mesh. */
-export const ZIGBEE_MESH_NOTE = 'Zigbee devices of the coordinator; the real mesh routes are not shown'
-
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 
 export function zigbeePlanKey(plan: ZigbeePlan | null): string {

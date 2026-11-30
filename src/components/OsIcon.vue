@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { computed, ref, watch } from 'vue'
 import { iconUrl } from '../presentation/icons'
 
@@ -36,7 +37,7 @@ const kind = computed<'image' | 'docker' | 'server'>(() => (src.value ? 'image' 
 const title = computed(() => {
   if (kind.value === 'docker') return 'Docker'
   if (kind.value === 'image') return props.label || props.icon || ''
-  return props.label || 'Server'
+  return props.label || t().hosts.server
 })
 
 const THEMES = {

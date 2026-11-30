@@ -1,8 +1,14 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { TileLiveContext } from '../presentation/tileLive'
 import type { Tile } from '../types/tiles'
 import TilesPage from './TilesPage.vue'
+import { lang } from '../i18n'
+
+// The texts checked here are the Ukrainian ones.
+beforeEach(() => {
+  lang.value = 'uk'
+})
 
 const tile = (id: string, name: string, col: number, row: number, extra: Partial<Tile> = {}): Tile => ({
   id, name, url: `https://${id}.example.test/`, icon: null, col, row, clicks: 0, pinned: false, check: true, public: true, widget: null, ...extra,

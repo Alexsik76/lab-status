@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { computed } from 'vue'
 import type { Container } from '../domain/model'
 import { urlHostLabel } from '../presentation/hostLinks'
@@ -22,13 +23,13 @@ const portText = computed(() => serviceInfo.value.portText)
 /** Raw (ip:port) URL, linked separately only when the primary link is the public domain. */
 const directUrl = computed(() => secondaryDirectUrl(serviceInfo.value))
 const directTooltip = computed(() =>
-  directUrl.value ? `Direct: ${urlHostLabel(directUrl.value)}` : undefined,
+  directUrl.value ? t().common.direct(urlHostLabel(directUrl.value)) : undefined,
 )
 
 const titleText = computed(() => {
   const parts = [props.container.name]
   if (props.container.dockerStatus) parts.push(props.container.dockerStatus)
-  if (props.container.image) parts.push(`image: ${props.container.image}`)
+  if (props.container.image) parts.push(t().hosts.image(props.container.image))
   const host = urlHostLabel(serviceInfo.value.url)
   if (host) parts.push(host)
   return parts.join(' | ')

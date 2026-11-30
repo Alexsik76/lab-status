@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { computed, ref } from 'vue'
 import type { Machine } from '../domain/model'
 import { clientTooltip, type WifiGrid } from '../domain/wifi'
@@ -41,11 +42,11 @@ const toggle = () => {
 const vlanName = computed(() => new Map(props.vlans.map((v) => [v.vid, v.name])))
 const rowColor = (vid: number | null) => (vid === null ? 'var(--color-border-dashed)' : vlanColor(vid))
 const vlanText = (vid: number | null) => {
-  if (vid === null) return 'no VLAN'
+  if (vid === null) return t().topology.wifi.noVlan
   const name = vlanName.value.get(vid)
   return name ? `VLAN ${vid} ${name}` : `VLAN ${vid}`
 }
-const bandText = (band: string | null) => (band ? `${band} GHz` : 'band unknown')
+const bandText = (band: string | null) => t().topology.wifi.band(band)
 const chipHref = (deviceId: string | null) => (deviceId && props.machines.has(deviceId) ? routeHash('hosts', deviceId) : null)
 
 const columns = computed(() => props.grid?.columns ?? [])
@@ -62,10 +63,10 @@ const gridStyle = computed(() => ({ gridTemplateColumns: `minmax(150px, max-cont
     </h2>
 
     <template v-if="open">
-    <p v-if="!grid && error" class="empty-state">Wi-Fi data is unavailable. {{ error }}</p>
-    <p v-else-if="!grid" class="empty-state">Reading the wireless networks…</p>
-    <p v-else-if="error" class="empty-state">Wi-Fi data is unavailable. {{ error }}</p>
-    <p v-else-if="!grid.rows.length || !grid.columns.length" class="empty-state">The router reports no wireless networks.</p>
+    <p v-if="!grid && error" class="empty-state">{{ t().topology.wifi.unavailable }} {{ error }}</p>
+    <p v-else-if="!grid" class="empty-state">{{ t().topology.wifi.reading }}</p>
+    <p v-else-if="error" class="empty-state">{{ t().topology.wifi.unavailable }} {{ error }}</p>
+    <p v-else-if="!grid.rows.length || !grid.columns.length" class="empty-state">{{ t().topology.wifi.none }}</p>
 
     <div v-else class="wifi-scroll">
       <div class="wifi-grid" :style="gridStyle">
@@ -92,17 +93,17 @@ const gridStyle = computed(() => ({ gridTemplateColumns: `minmax(150px, max-cont
             :style="{ '--row-color': rowColor(row.network.vlan) }"
             :data-ap="columns[i].id"
           >
-            <span v-if="cell.kind === 'disabled'" class="radio-off">radio disabled</span>
+            <span v-if="cell.kind === 'disabled'" class="radio-off">{{ t().topology.wifi.radioDisabled }}</span>
             <template v-else-if="cell.kind === 'radio'">
-              <span class="radio" :class="{ 'is-down': cell.radio.state === 'down' }" :title="cell.radio.state === 'down' ? 'radio down' : undefined">
+              <span class="radio" :class="{ 'is-down': cell.radio.state === 'down' }" :title="cell.radio.state === 'down' ? t().topology.wifi.radioDown : undefined">
                 <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
                   <circle cx="6" cy="9" r="1.3" fill="currentColor" />
                   <path d="M3.4 6.6 A3.6 3.6 0 0 1 8.6 6.6 M1.4 4.6 A6.4 6.4 0 0 1 10.6 4.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
                 </svg>
-                <span class="channel">{{ cell.radio.channel !== null ? `${cell.radio.channel} MHz` : 'channel unknown' }}</span>
-                <span v-if="cell.radio.state === 'down'" class="radio-state">down</span>
+                <span class="channel">{{ t().topology.wifi.channel(cell.radio.channel) }}</span>
+                <span v-if="cell.radio.state === 'down'" class="radio-state">{{ t().topology.wifi.down }}</span>
               </span>
-              <span v-if="!cell.clients.length" class="no-clients">no clients</span>
+              <span v-if="!cell.clients.length" class="no-clients">{{ t().topology.wifi.noClients }}</span>
               <span v-else class="chips">
                 <component
                   :is="chipHref(client.deviceId) ? 'a' : 'span'"

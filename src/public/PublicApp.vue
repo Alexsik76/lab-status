@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import LangSwitch from '../components/LangSwitch.vue'
+import ViewSwitch from '../components/ViewSwitch.vue'
+import { t } from '../i18n'
 import { useElementSize, useIntervalFn } from '@vueuse/core'
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import TileCard from '../components/TileCard.vue'
@@ -11,7 +14,7 @@ import type { TileCheck } from '../types/tiles'
 import type { PublicDocument, PublicTile } from '../types/public'
 import { countsLine, fetchPublic } from './api'
 import { createLiveFeed, liveUrl, LIVE_STALE_MS } from './live'
-import { PROBE_TIMEOUT_MS } from '../config'
+import { PROBE_PERIOD_MS, PROBE_TIMEOUT_MS } from '../config'
 import { answers } from '../site'
 
 /**
@@ -63,22 +66,35 @@ async function loadOnce(): Promise<void> {
 }
 
 /*
- * The "Повна версія" button exists only while this browser reaches the home network: the
+ * The view switch exists only while this browser reaches the home network: the
  * probe address (a build setting) answers only there, within PROBE_TIMEOUT_MS. Checked on
- * load, when the tab is shown again and when the browser comes online; never a redirect.
+ * load, every PROBE_PERIOD_MS while the tab is visible, when the tab is shown again, and once
+ * more when the switch is moved, before leaving; `offline` hides it at once. Never a redirect by itself.
  */
 const SITE = typeof __PUBLIC_SITE__ === 'undefined' ? { fullUrl: null, probeUrl: null } : __PUBLIC_SITE__
 const fullUrl = ref<string | null>(null)
-async function probe(): Promise<void> {
-  if (!SITE.fullUrl || !SITE.probeUrl) return
-  fullUrl.value = (await answers(SITE.probeUrl, PROBE_TIMEOUT_MS)) ? SITE.fullUrl : null
+let probeRound = 0
+async function probe(): Promise<boolean> {
+  if (!SITE.fullUrl || !SITE.probeUrl) return false
+  const mine = ++probeRound
+  const ok = await answers(SITE.probeUrl, PROBE_TIMEOUT_MS)
+  if (mine === probeRound) fullUrl.value = ok ? SITE.fullUrl : null
+  return ok
 }
-function onOnline(): void {
-  void probe()
+/** The switch was moved to "lab": leave only if home still answers. */
+async function goFull(target: string): Promise<void> {
+  if (await probe()) window.location.assign(target)
+}
+function onOffline(): void {
+  probeRound++
+  fullUrl.value = null
 }
 function onVisibility(): void {
   if (document.visibilityState === 'visible') void probe()
 }
+useIntervalFn(() => {
+  if (document.visibilityState === 'visible') void probe()
+}, PROBE_PERIOD_MS)
 
 onMounted(() => {
   let opened = false
@@ -109,14 +125,14 @@ onMounted(() => {
     if (!opened && !doc.value) void loadOnce()
   }, 3_000)
   void probe()
-  window.addEventListener('online', onOnline)
+  window.addEventListener('offline', onOffline)
   document.addEventListener('visibilitychange', onVisibility)
 })
 onUnmounted(() => {
   feed?.close()
   fallback?.abort()
   document.removeEventListener('visibilitychange', onVisibility)
-  window.removeEventListener('online', onOnline)
+  window.removeEventListener('offline', onOffline)
 })
 
 /* The information panels, read-only. */
@@ -182,7 +198,8 @@ const cards = computed(() =>
   (placed.value ? tiles.value : flowOrder(tiles.value)).map((tile) => {
     // The tile's address is not known here: the view is computed for an empty one.
     const view = tileView({ url: '', check: tile.check }, check(tile), null, LIVE, now.value)
-    const state = !tile.check ? '' : !tile.status ? ': стан невідомий' : tile.status.up ? ': доступна' : ': недоступна'
+    const states = t().publicPage.tileState
+    const state = !tile.check ? '' : !tile.status ? states.unknown : tile.status.up ? states.up : states.down
     return { tile, icon: resolveIcon({ name: tile.name, url: '', icon: tile.icon }), view: { ...view, title: '' }, label: `${tile.name}${state}` }
   }),
 )
@@ -192,20 +209,21 @@ const cards = computed(() =>
   <main class="public-app">
     <header class="public-header">
       <span class="homelab-title">homelab</span>
+      <ViewSwitch v-if="fullUrl" current="public" :href="fullUrl" @go="goFull" />
       <span v-if="summary" class="homelab-counts">{{ summary }}</span>
-      <a v-if="fullUrl" :href="fullUrl" class="full-view" rel="noreferrer">Повна версія</a>
+      <LangSwitch class="public-lang" />
     </header>
 
     <p v-if="homeLost" class="notice home-lost" role="status">
-      Дім не на зв'язку<template v-if="lostSince"> з {{ lostSince }}</template>. Показано останні отримані дані.
+      {{ t().publicPage.homeLost(lostSince || null) }}
     </p>
 
     <InfoPanels v-bind="panels" />
 
     <div ref="gridWrap" class="tiles-wrap">
-      <p v-if="failed && !doc" class="notice">Дані тимчасово недоступні.</p>
-      <p v-else-if="doc && cards.length === 0" class="notice">Плиток немає.</p>
-      <ul v-if="cards.length" class="tiles-grid" :style="gridStyle" aria-label="Служби">
+      <p v-if="failed && !doc" class="notice">{{ t().publicPage.unavailable }}</p>
+      <p v-else-if="doc && cards.length === 0" class="notice">{{ t().publicPage.noTiles }}</p>
+      <ul v-if="cards.length" class="tiles-grid" :style="gridStyle" :aria-label="t().publicPage.services">
         <li v-for="card in cards" :key="card.tile.id" :style="cellStyle(card.tile)">
           <div class="tile" role="group" :aria-label="card.label">
             <TileCard :name="card.tile.name" :icon="card.icon" :view="card.view" />
@@ -243,6 +261,11 @@ a {
   gap: 22px;
 }
 
+/* The language buttons at the right end of the header. */
+.public-lang {
+  margin-left: auto;
+}
+
 .public-header {
   display: flex;
   align-items: center;
@@ -263,22 +286,6 @@ a {
 .homelab-counts {
   color: var(--color-text-muted);
   font-size: 12px;
-}
-
-.full-view {
-  margin-left: auto;
-  padding: 2px 8px;
-  border: 1px solid var(--color-border-guest);
-  border-radius: var(--radius-sm);
-  color: var(--color-text-dim);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.full-view:hover,
-.full-view:focus-visible {
-  color: var(--color-text-title);
-  border-color: var(--color-text-dim);
 }
 
 .tiles-wrap {

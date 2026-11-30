@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TopologyNode } from '../domain/topology'
-import { ZIGBEE_MESH_NOTE } from '../domain/zigbeeGraph'
+import { t } from '../i18n'
 import { styleColor } from '../presentation/topologyLayout'
 
 /**
@@ -19,7 +19,7 @@ defineProps<{
 
 const color = (node: TopologyNode) =>
   node.kind === 'zigbee-group' ? 'var(--color-zigbee)' : styleColor(node.ports[0]?.style ?? { kind: 'unknown', vlan: null })
-const title = (node: TopologyNode) => (node.kind === 'zigbee-group' ? ZIGBEE_MESH_NOTE : undefined)
+const title = (node: TopologyNode) => (node.kind === 'zigbee-group' ? t().topology.zigbeeNote : undefined)
 </script>
 
 <template>

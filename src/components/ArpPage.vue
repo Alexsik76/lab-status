@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { computed, ref } from 'vue'
 import { compareAddresses, countViews, matchesView, type ArpRows, type ArpView } from '../domain/arp'
 import type { ArpPhase } from '../composables/useArp'
@@ -10,12 +11,7 @@ const props = defineProps<{
   errorMessage: string | null
 }>()
 
-const VIEWS: { id: ArpView; label: string }[] = [
-  { id: 'all', label: 'all' },
-  { id: 'unknown', label: 'unknown' },
-  { id: 'active', label: 'active' },
-  { id: 'disconnected', label: 'disconnected' },
-]
+const VIEWS: readonly ArpView[] = ['all', 'unknown', 'active', 'disconnected']
 
 const view = ref<ArpView>('all')
 const counts = computed(() => countViews(props.rows.values()))
@@ -29,22 +25,22 @@ const visible = computed(() =>
 <template>
   <section class="arp-page">
     <header class="arp-header">
-      <nav class="arp-views" aria-label="ARP views">
+      <nav class="arp-views" :aria-label="t().arp.viewsLabel">
         <button
           v-for="v in VIEWS"
-          :key="v.id"
+          :key="v"
           type="button"
           class="view-btn"
-          :class="{ 'is-active': view === v.id }"
-          @click="view = v.id"
+          :class="{ 'is-active': view === v }"
+          @click="view = v"
         >
-          {{ v.label }} <span class="view-count">{{ counts[v.id] }}</span>
+          {{ t().arp.views[v] }} <span class="view-count">{{ counts[v] }}</span>
         </button>
       </nav>
     </header>
 
     <NoticeBanner v-if="errorMessage">
-      {{ errorMessage }}<template v-if="rows.size"> Showing the last received table.</template>
+      {{ errorMessage }}<template v-if="rows.size">{{ t().arp.lastTable }}</template>
     </NoticeBanner>
 
     <div class="arp-table-wrap">
@@ -52,13 +48,13 @@ const visible = computed(() =>
         <thead>
           <tr>
             <th></th>
-            <th>address</th>
-            <th>mac</th>
-            <th>interface</th>
-            <th>status</th>
-            <th>netbox</th>
-            <th>port</th>
-            <th>description</th>
+            <th>{{ t().arp.columns.address }}</th>
+            <th>{{ t().arp.columns.mac }}</th>
+            <th>{{ t().arp.columns.interface }}</th>
+            <th>{{ t().arp.columns.status }}</th>
+            <th>{{ t().arp.columns.netbox }}</th>
+            <th>{{ t().arp.columns.port }}</th>
+            <th>{{ t().arp.columns.description }}</th>
           </tr>
         </thead>
         <tbody>
@@ -66,28 +62,28 @@ const visible = computed(() =>
             <td><span class="presence-dot" :title="row.presence"></span></td>
             <td class="mono">{{ row.address }}</td>
             <td class="mono dim">
-              {{ row.mac || '—' }}<span v-if="row.macSource === 'lease'" class="flag" title="MAC of the static DHCP lease: the router has no MAC for this entry">lease</span>
+              {{ row.mac || '—' }}<span v-if="row.macSource === 'lease'" class="flag" :title="t().arp.leaseMacTitle">lease</span>
             </td>
             <td class="dim">{{ row.interface }}</td>
             <td class="mono">
-              {{ row.status || '—' }}<span v-if="row.dhcp" class="flag" title="DHCP static lease">dhcp</span>
+              {{ row.status || '—' }}<span v-if="row.dhcp" class="flag" :title="t().arp.dhcpTitle">dhcp</span>
             </td>
             <td>
               <template v-if="row.netbox">
                 <a v-if="row.netbox.url" :href="row.netbox.url" target="_blank" rel="noopener" class="nb-name">{{ row.netbox.name }}</a>
                 <span v-else class="nb-name">{{ row.netbox.name }}</span>
-                <span class="nb-kind">{{ row.netbox.kind === 'vm' ? 'vm' : row.netbox.role ?? 'device' }}</span>
+                <span class="nb-kind">{{ row.netbox.kind === 'vm' ? 'vm' : row.netbox.role ?? t().arp.device }}</span>
               </template>
               <template v-else>
-                <span class="unknown-label">unknown</span>
-                <span v-if="row.lease?.name" class="lease-name" title="Name of the static DHCP lease">{{ row.lease.name }}</span>
+                <span class="unknown-label">{{ t().arp.unknown }}</span>
+                <span v-if="row.lease?.name" class="lease-name" :title="t().arp.leaseNameTitle">{{ row.lease.name }}</span>
               </template>
             </td>
             <td class="mono dim">{{ row.netbox?.interface ?? '' }}</td>
             <td class="dim">{{ row.netbox?.description ?? '' }}</td>
           </tr>
           <tr v-if="!visible.length">
-            <td colspan="8" class="empty">{{ phase === 'loading' ? 'Waiting for the router…' : 'No entries.' }}</td>
+            <td colspan="8" class="empty">{{ phase === 'loading' ? t().arp.waiting : t().arp.empty }}</td>
           </tr>
         </tbody>
       </table>

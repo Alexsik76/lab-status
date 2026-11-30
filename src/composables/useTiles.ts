@@ -3,21 +3,14 @@ import { saveTiles, sendTileClick, TilesConflictError, TilesSaveError } from '..
 import type { SourceStatus } from '../types/stream'
 import type { Tile, TileChecks, TilesDocument, TilesEvent, TilesStorageReason } from '../types/tiles'
 import { useEventStream, type EventStream } from './useEventStream'
+import { t } from '../i18n'
 
-/** Why the list cannot be saved, for the page's notice. */
-export const STORAGE_MESSAGES: Record<TilesStorageReason, string> = {
-  not_configured:
-    'Сховище плиток не підключено: на сервері немає каталогу TILES_DIR. Плитки лише для перегляду.',
-  not_network:
-    'Каталог плиток не на мережевому диску, тому зміни не зберігаються (перелік не має лишатися лише на диску сервера).',
-  unreadable: 'Файл плиток не вдалося прочитати; зміни вимкнено, щоб не перезаписати його.',
-  write_failed: 'Не вдалося записати файл плиток на мережевий диск.',
-}
+/** Why a save failed: a storage reason, or one of the save's own. */
+type SaveErrorKey = TilesStorageReason | 'conflict' | 'invalid' | 'network'
 
-const SAVE_MESSAGES = {
-  conflict: 'Перелік щойно змінено з іншого пристрою; показано чинний, вашу зміну не збережено.',
-  invalid: 'Сервер відхилив перелік як некоректний; зміну не збережено.',
-  network: 'Сервер дашборда недоступний; зміну не збережено.',
+function saveErrorText(key: SaveErrorKey): string {
+  const m = t().tiles
+  return key === 'conflict' || key === 'invalid' || key === 'network' ? m.save[key] : m.storage[key] ?? m.storage.write_failed
 }
 
 /**
@@ -31,7 +24,8 @@ export function useTiles(stream: EventStream = useEventStream()) {
   const pending = shallowRef<Tile[] | null>(null)
   const checks = shallowRef<TileChecks>({})
   const status = shallowRef<SourceStatus | null>(null)
-  const saveError = ref<string | null>(null)
+  /** The key, so the text follows the interface language. */
+  const saveErrorKey = ref<SaveErrorKey | null>(null)
   let queue: Promise<void> = Promise.resolve()
   let inFlight = 0
   /** Moves on when a save is refused: saves queued after it were built on the refused list. */
@@ -51,7 +45,7 @@ export function useTiles(stream: EventStream = useEventStream()) {
 
   function save(next: Tile[]): Promise<void> {
     pending.value = next
-    saveError.value = null
+    saveErrorKey.value = null
     inFlight += 1
     const gen = generation
     queue = queue.then(async () => {
@@ -64,12 +58,11 @@ export function useTiles(stream: EventStream = useEventStream()) {
       } catch (err) {
         if (err instanceof TilesConflictError) {
           server.value = err.current
-          saveError.value = SAVE_MESSAGES.conflict
+          saveErrorKey.value = 'conflict'
         } else if (err instanceof TilesSaveError) {
-          saveError.value =
-            err.reason === 'invalid' || err.reason === 'network' ? SAVE_MESSAGES[err.reason] : STORAGE_MESSAGES[err.reason]
+          saveErrorKey.value = err.reason
         } else {
-          saveError.value = SAVE_MESSAGES.network
+          saveErrorKey.value = 'network'
         }
         generation += 1
         pending.value = null
@@ -90,11 +83,12 @@ export function useTiles(stream: EventStream = useEventStream()) {
     writable: computed(() => server.value?.storage.writable ?? false),
     storageMessage: computed(() => {
       const reason = server.value?.storage.reason
-      return reason ? STORAGE_MESSAGES[reason] ?? STORAGE_MESSAGES.not_configured : null
+      if (!reason) return null
+      return t().tiles.storage[reason] ?? t().tiles.storage.not_configured
     }),
-    saveError: readonly(saveError),
+    saveError: computed(() => (saveErrorKey.value ? saveErrorText(saveErrorKey.value) : null)),
     dismissError: () => {
-      saveError.value = null
+      saveErrorKey.value = null
     },
     save,
     countClick: sendTileClick,

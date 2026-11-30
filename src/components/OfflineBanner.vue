@@ -2,6 +2,7 @@
 import { useDateFormat, useIntervalFn } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { ageSeconds, formatSince } from '../presentation/clock'
+import { t } from '../i18n'
 import NoticeBanner from './NoticeBanner.vue'
 
 /**
@@ -19,9 +20,8 @@ const ago = computed(() => formatSince(ageSeconds(props.since, now.value) ?? 0))
 
 <template>
   <NoticeBanner kind="error" class="offline-banner">
-    <strong class="offline-title">No connection to the status backend</strong>
-    since {{ time }} ({{ ago }}); reconnecting. Live states are unknown until it returns;
-    metrics and the rest of the page are the last data received.
+    <strong class="offline-title">{{ t().offline.title }}</strong>
+    {{ t().offline.body(time, ago) }}
   </NoticeBanner>
 </template>
 

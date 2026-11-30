@@ -2,6 +2,12 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PublicApp from './PublicApp.vue'
 import { countsLine, parsePublic, PUBLIC_URL } from './api'
+import { lang } from '../i18n'
+
+// The texts checked here are the Ukrainian ones.
+beforeEach(() => {
+  lang.value = 'uk'
+})
 
 const tile = (id: string, col: number, row: number, extra: Record<string, unknown> = {}) => ({
   id, name: id, icon: null, col, row, check: true,
@@ -122,19 +128,21 @@ describe('parsePublic', () => {
   })
 
   it('writes the counts line', () => {
-    expect(countsLine(DOC.counts)).toBe('4 machines · 7 guests · 19 containers')
+    expect(countsLine(DOC.counts)).toBe('4 машини · 7 гостей · 19 контейнерів')
   })
 })
 
-describe('PublicApp full-version button', () => {
+describe('PublicApp view switch', () => {
   it('appears only when the home-network probe answers', async () => {
     setSite(SITE)
     const fetchMock = stubFetch(DOC, true, { probe: 'up' })
     const { wrapper } = await mountLive()
-    const link = wrapper.find('a.full-view')
-    expect(link.exists()).toBe(true)
-    expect(link.text()).toBe('Повна версія')
-    expect(link.attributes('href')).toBe('https://status.example.net/')
+    const view = wrapper.find('.view-switch')
+    expect(view.exists()).toBe(true)
+    expect(view.attributes('role')).toBe('switch')
+    expect(view.attributes('aria-checked')).toBe('false')
+    // The address is used on the move only; it is not in the markup.
+    expect(wrapper.html()).not.toContain('status.example.net')
     expect(fetchMock.calls).toContain('https://probe.example.net/')
     wrapper.unmount()
   })
@@ -143,7 +151,7 @@ describe('PublicApp full-version button', () => {
     setSite(SITE)
     stubFetch(DOC, true, { probe: 'down' })
     const { wrapper } = await mountLive()
-    expect(wrapper.find('a').exists()).toBe(false)
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
     expect(wrapper.html()).not.toContain('status.example.net')
     wrapper.unmount()
   })
@@ -155,14 +163,78 @@ describe('PublicApp full-version button', () => {
     const { wrapper } = await mountLive()
     await vi.advanceTimersByTimeAsync(1_500)
     await flushPromises()
-    expect(wrapper.find('a').exists()).toBe(false)
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('hides within 6.5 s once the home network is gone, without a reload', async () => {
+    vi.useFakeTimers()
+    setSite(SITE)
+    const probe: { probe: 'up' | 'hang' } = { probe: 'up' }
+    stubFetch(DOC, true, probe)
+    const { wrapper } = await mountLive()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(wrapper.find('.view-switch').exists()).toBe(true)
+    // The worst case: the network goes right after a check, and the next one times out.
+    probe.probe = 'hang'
+    await vi.advanceTimersByTimeAsync(6_499)
+    expect(wrapper.find('.view-switch').exists()).toBe(true)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
+    probe.probe = 'up'
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(wrapper.find('.view-switch').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('does not probe while the tab is hidden, and checks at once when it is shown', async () => {
+    vi.useFakeTimers()
+    setSite(SITE)
+    let visibility: DocumentVisibilityState = 'visible'
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility })
+    const fetchMock = stubFetch(DOC, true, { probe: 'up' })
+    const { wrapper } = await mountLive()
+    await vi.advanceTimersByTimeAsync(0)
+    visibility = 'hidden'
+    document.dispatchEvent(new Event('visibilitychange'))
+    const before = fetchMock.calls.length
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(fetchMock.calls.length).toBe(before)
+    visibility = 'visible'
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetchMock.calls.length).toBe(before + 1)
+    wrapper.unmount()
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+  })
+
+  it('hides at once when the browser goes offline', async () => {
+    setSite(SITE)
+    stubFetch(DOC, true, { probe: 'up' })
+    const { wrapper } = await mountLive()
+    expect(wrapper.find('.view-switch').exists()).toBe(true)
+    window.dispatchEvent(new Event('offline'))
+    await flushPromises()
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('checks once more when moved and stays when home is gone', async () => {
+    setSite(SITE)
+    const probe: { probe: 'up' | 'down' } = { probe: 'up' }
+    stubFetch(DOC, true, probe)
+    const { wrapper } = await mountLive()
+    probe.probe = 'down'
+    await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
+    await flushPromises()
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
     wrapper.unmount()
   })
 
   it('is absent without settings, and does not probe', async () => {
     const fetchMock = stubFetch(DOC, true, { probe: 'up' })
     const { wrapper } = await mountLive()
-    expect(wrapper.find('a').exists()).toBe(false)
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
     expect(fetchMock.calls.some((u) => u.startsWith('https://probe.'))).toBe(false)
     wrapper.unmount()
   })
@@ -176,14 +248,14 @@ describe('PublicApp', () => {
     expect(fetchMock.calls).toEqual([])
     const tiles = wrapper.findAll('.tile')
     expect(tiles).toHaveLength(4)
-    expect(wrapper.find('a').exists()).toBe(false)
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
     expect(wrapper.html()).not.toContain('example.org')
-    expect(wrapper.find('[title]').exists()).toBe(false)
+    expect(wrapper.find('.tiles-grid [title]').exists()).toBe(false)
     const recipes = tiles.find((t) => t.attributes('aria-label')?.startsWith('recipes'))!
     expect(recipes.attributes('aria-label')).toBe('recipes: недоступна')
     expect(recipes.find('.tile-body').classes()).toContain('is-down')
-    expect(wrapper.text()).toContain('4 machines · 7 guests · 19 containers')
-    expect(wrapper.find('button').exists()).toBe(false)
+    expect(wrapper.text()).toContain('4 машини · 7 гостей · 19 контейнерів')
+    expect(wrapper.find('.tiles-wrap button').exists()).toBe(false)
     expect(wrapper.find('nav').exists()).toBe(false)
     expect(wrapper.find('.home-lost').exists()).toBe(false)
     expect(ws.sent).toEqual([])

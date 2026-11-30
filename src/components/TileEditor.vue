@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { isHttpUrl } from '../domain/tiles'
+import { t } from '../i18n'
 import { findIcon, resolveIcon, TILE_ICONS, tileWidget } from '../presentation/tileIcons'
 import type { Tile, TileWidget } from '../types/tiles'
 import TileCard from './TileCard.vue'
@@ -35,11 +36,11 @@ const icon = computed<string | null>(() => {
   return iconMode.value
 })
 
-const nameError = computed(() => (draft.name.trim() ? null : 'Вкажіть назву.'))
-const urlError = computed(() => (isHttpUrl(draft.url) ? null : 'Адреса має починатися з http:// або https://.'))
+const nameError = computed(() => (draft.name.trim() ? null : t().tiles.editor.nameError))
+const urlError = computed(() => (isHttpUrl(draft.url) ? null : t().tiles.editor.urlError))
 const customError = computed(() =>
   iconMode.value === 'custom' && customIcon.value && !isCustom(customIcon.value.trim())
-    ? 'Адреса зображення має починатися з http:// або https://.'
+    ? t().tiles.editor.iconUrlError
     : null,
 )
 const valid = computed(() => !nameError.value && !urlError.value && !customError.value)
@@ -57,21 +58,12 @@ const result = computed<Tile>(() => ({
 
 const autoLabel = computed(() => {
   const found = findIcon(draft.name, draft.url)
-  return found ? `Автоматично (${found.label})` : 'Автоматично (літера)'
+  return t().tiles.editor.autoIcon(found ? found.label : null)
 })
 const autoWidget = computed(() => {
   const w = tileWidget({ ...result.value, widget: null })
-  return w ? `Автоматично (${WIDGET_LABELS[w]})` : 'Автоматично (немає)'
+  return t().tiles.editor.autoWidget(w ? t().tiles.editor.widgets[w] : null)
 })
-
-const WIDGET_LABELS: Record<Exclude<TileWidget, 'none'>, string> = {
-  portainer: 'Portainer: ноди, стеки, контейнери',
-  proxmox: 'Proxmox: завантаження CPU',
-  homeassistant: 'Home Assistant: Zigbee і Wi-Fi',
-  netbox: 'NetBox: машини й гостьові ВМ',
-  labstatus: 'lab-status: джерела даних',
-  truenas: 'TrueNAS: заповненість пулу',
-}
 
 const preview = computed(() => ({
   icon: resolveIcon(result.value),
@@ -94,7 +86,7 @@ async function onUpload(event: Event) {
     customIcon.value = await scaleImage(file)
     iconMode.value = 'custom'
   } catch {
-    uploadError.value = 'Не вдалося прочитати зображення.'
+    uploadError.value = t().tiles.editor.uploadError
   }
 }
 
@@ -146,82 +138,82 @@ onMounted(() => nextTick(() => nameInput.value?.focus()))
       class="editor"
       role="dialog"
       aria-modal="true"
-      :aria-label="isNew ? 'Нова плитка' : 'Плитка'"
+      :aria-label="isNew ? t().tiles.editor.newTile : t().tiles.editor.tile"
       @submit.prevent="submit"
       @keydown.esc.prevent="emit('close')"
     >
-      <h2 class="editor-title">{{ isNew ? 'Нова плитка' : 'Плитка' }}</h2>
+      <h2 class="editor-title">{{ isNew ? t().tiles.editor.newTile : t().tiles.editor.tile }}</h2>
 
       <div class="editor-preview">
-        <TileCard :name="draft.name || 'Назва'" :icon="preview.icon" :view="preview.view" />
+        <TileCard :name="draft.name || t().tiles.editor.namePlaceholder" :icon="preview.icon" :view="preview.view" />
       </div>
 
       <label class="field">
-        <span class="field-label">Назва</span>
+        <span class="field-label">{{ t().tiles.editor.name }}</span>
         <input ref="nameInput" v-model="draft.name" maxlength="80" autocomplete="off" />
         <span v-if="touched && nameError" class="field-error">{{ nameError }}</span>
       </label>
 
       <label class="field">
-        <span class="field-label">Адреса</span>
+        <span class="field-label">{{ t().tiles.editor.url }}</span>
         <input v-model="draft.url" type="url" placeholder="https://" autocomplete="off" />
         <span v-if="touched && urlError" class="field-error">{{ urlError }}</span>
       </label>
 
       <div class="field">
-        <label class="field-label" for="tile-icon">Значок</label>
+        <label class="field-label" for="tile-icon">{{ t().tiles.editor.icon }}</label>
         <select id="tile-icon" v-model="iconMode">
           <option value="auto">{{ autoLabel }}</option>
           <option v-for="entry in TILE_ICONS" :key="entry.slug" :value="entry.slug">{{ entry.label }}</option>
-          <option value="custom">Власне зображення</option>
+          <option value="custom">{{ t().tiles.editor.customIcon }}</option>
         </select>
         <div v-if="iconMode === 'custom'" class="custom-icon">
           <input
             v-if="!customIcon.startsWith('data:')"
             v-model="customIcon"
-            placeholder="https://… (адреса зображення)"
+            :placeholder="t().tiles.editor.iconUrlPlaceholder"
             autocomplete="off"
           />
-          <span v-else class="uploaded">Завантажене зображення</span>
+          <span v-else class="uploaded">{{ t().tiles.editor.uploaded }}</span>
           <label class="btn">
-            Завантажити файл…
+            {{ t().tiles.editor.upload }}
             <input type="file" accept="image/*" class="visually-hidden" @change="onUpload" />
           </label>
-          <button v-if="customIcon" type="button" class="btn" @click="customIcon = ''">Прибрати</button>
+          <button v-if="customIcon" type="button" class="btn" @click="customIcon = ''">{{ t().tiles.editor.removeIcon }}</button>
         </div>
         <span v-if="customError" class="field-error">{{ customError }}</span>
         <span v-if="uploadError" class="field-error">{{ uploadError }}</span>
       </div>
 
       <div class="field">
-        <label class="field-label" for="tile-widget">Особливі дані</label>
+        <label class="field-label" for="tile-widget">{{ t().tiles.editor.widget }}</label>
         <select id="tile-widget" v-model="draft.widget">
           <option value="auto">{{ autoWidget }}</option>
-          <option value="none">Немає (лише доступність)</option>
-          <option v-for="(label, key) in WIDGET_LABELS" :key="key" :value="key">{{ label }}</option>
+          <option value="none">{{ t().tiles.editor.widgetNone }}</option>
+          <option v-for="(label, key) in t().tiles.editor.widgets" :key="key" :value="key">{{ label }}</option>
         </select>
       </div>
 
       <label class="check">
         <input v-model="draft.check" type="checkbox" />
-        <span>Перевіряти доступність (сервер дашборда, щохвилини)</span>
+        <span>{{ t().tiles.editor.check }}</span>
       </label>
       <label class="check">
         <input v-model="draft.public" type="checkbox" />
-        <span>Публічна: показувати на публічній сторінці</span>
+        <span>{{ t().tiles.editor.public }}</span>
       </label>
       <label class="check">
         <input v-model="draft.pinned" type="checkbox" />
-        <span>Закріпити: майбутнє автоматичне впорядкування не зсуватиме плитку</span>
+        <span>{{ t().tiles.editor.pin }}</span>
       </label>
 
       <div class="editor-actions">
         <button v-if="!isNew" type="button" class="btn btn-danger" @click="onRemove">
-          {{ confirmRemove ? 'Так, вилучити' : 'Вилучити' }}
+          {{ confirmRemove ? t().tiles.editor.confirmRemove : t().tiles.editor.remove }}
         </button>
         <span class="spacer"></span>
-        <button type="button" class="btn" @click="emit('close')">Скасувати</button>
-        <button type="submit" class="btn btn-primary" :disabled="touched && !valid">Зберегти</button>
+        <button type="button" class="btn" @click="emit('close')">{{ t().common.cancel }}</button>
+        <button type="submit" class="btn btn-primary" :disabled="touched && !valid">{{ t().tiles.editor.save }}</button>
       </div>
     </form>
   </div>

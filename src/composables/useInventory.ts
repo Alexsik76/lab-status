@@ -7,6 +7,7 @@ import type { Inventory } from '../domain/model'
 import type { RawInventory } from '../types/netbox'
 import type { PolledEvent, SourceStatus } from '../types/stream'
 import { useEventStream, type EventStream } from './useEventStream'
+import { dateLocale } from '../i18n'
 
 export const INVENTORY_STORAGE_KEY = 'lab-status:inventory'
 export const INVENTORY_SCHEMA_VERSION = 1
@@ -103,7 +104,7 @@ export function useInventory(stream: EventStream = useEventStream()) {
     }),
   )
 
-  const inventoryTimeText = useDateFormat(() => updatedAt.value ?? undefined, 'ddd D MMM YYYY · HH:mm:ss')
+  const inventoryTimeText = useDateFormat(() => updatedAt.value ?? undefined, 'ddd D MMM YYYY · HH:mm:ss', { locales: dateLocale })
 
   const message = computed(() => {
     if (parseError.value) return parseError.value

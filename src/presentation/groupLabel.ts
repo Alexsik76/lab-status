@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { DeviceRecord } from '../domain/model'
 import type { TopologyGroup } from '../domain/topology'
 import type { RawTopologyVlan } from '../types/topology'
@@ -12,8 +13,6 @@ export const isRecorder = (d: Member): boolean => /\bnvr\b/i.test(d.model ?? '')
 
 const isCamera = (d: Member): boolean => d.roleSlug === 'camera' && !isRecorder(d)
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
-
 /**
  * What a group holds. The camera group spells out its composition, `7 cameras + 1 NVR`
  * (`3 cameras` without a recorder); when some member is neither a camera nor a recorder, or is
@@ -25,10 +24,7 @@ export function groupCountText(group: TopologyGroup, devices: ReadonlyMap<string
   const members = group.memberIds.map((id) => devices.get(id))
   const cameras = members.filter((d) => d && isCamera(d)).length
   const recorders = members.filter((d) => d && isRecorder(d)).length
-  if (cameras + recorders !== total) return plural(total, 'device', 'devices')
-  const parts = [plural(cameras, 'camera', 'cameras')]
-  if (recorders > 0) parts.push(plural(recorders, 'NVR', 'NVRs'))
-  return parts.join(' + ')
+  return t().topology.groupCount(cameras, recorders, total, cameras + recorders !== total)
 }
 
 /**

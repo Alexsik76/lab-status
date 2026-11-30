@@ -5,6 +5,7 @@ import type { SourceName, SourceStatuses } from '../composables/useSourceStatuse
 import { SOURCE_NAMES } from '../composables/useSourceStatuses'
 import type { StreamState } from '../composables/useEventStream'
 import { ageSeconds, bitCount, CLOCK_RED, clockColor, formatAge, rgb, toBits } from '../presentation/clock'
+import { dateLocale, t } from '../i18n'
 
 /**
  * The header's refresh block: one button, the binary clock on top and the local time of the
@@ -26,17 +27,6 @@ const props = defineProps<{
 defineEmits<{ refresh: [] }>()
 
 const DEFAULT_PERIOD_S = 300
-const LABELS: Record<SourceName, string> = {
-  inventory: 'NetBox inventory',
-  services: 'Service checks',
-  proxmox: 'Proxmox',
-  metrics: 'Proxmox graphs',
-  containers: 'Containers',
-  arp: 'ARP',
-  wifi: 'Wi-Fi',
-  zigbee: 'Zigbee',
-  truenas: 'TrueNAS',
-}
 const STREAMING: ReadonlySet<SourceName> = new Set(['containers', 'arp'])
 
 const now = ref(Date.now())
@@ -69,23 +59,23 @@ const updated = computed<Date | null>(() => {
   return at ? new Date(at) : (props.updatedAt ?? null)
 })
 const time = useDateFormat(() => updated.value ?? undefined, 'HH:mm:ss')
-const fullTime = useDateFormat(() => updated.value ?? undefined, 'ddd D MMM YYYY · HH:mm:ss')
+const fullTime = useDateFormat(() => updated.value ?? undefined, 'ddd D MMM YYYY · HH:mm:ss', { locales: dateLocale })
 const label = computed(() => {
-  if (age.value === null) return 'Refresh, data age unknown'
-  return updated.value ? `Refresh, data ${age.value} s old, updated ${time.value}` : `Refresh, data ${age.value} s old`
+  if (age.value === null) return t().clock.ageUnknown
+  return t().clock.age(age.value, updated.value ? time.value : null)
 })
 
 const lines = computed(() =>
   SOURCE_NAMES.map((name) => {
     const status = props.statuses[name]
     let text: string
-    if (!status) text = 'no data yet'
-    else if (STREAMING.has(name)) text = paused.value ? 'paused' : status.state === 'live' ? 'live' : status.state
+    if (!status) text = t().clock.noData
+    else if (STREAMING.has(name)) text = paused.value ? t().clock.paused : status.state === 'live' ? t().clock.live : status.state
     else {
       const seconds = ageSeconds(status.updatedAt, now.value)
       text = seconds === null ? status.state : formatAge(seconds)
     }
-    return { name, label: LABELS[name], text, error: status?.error ?? null }
+    return { name, label: t().clock.sources[name], text, error: status?.error ?? null }
   }),
 )
 
@@ -148,7 +138,7 @@ const tipId = useId()
       <span class="updated-time">{{ updated ? time : '--:--:--' }}</span>
     </button>
     <span :id="tipId" class="tip" role="tooltip">
-      <span class="tip-when">{{ updated ? fullTime : 'Inventory not loaded yet' }}</span>
+      <span class="tip-when">{{ updated ? fullTime : t().clock.notLoaded }}</span>
       <span v-for="line in lines" :key="line.name" class="tip-line" :data-source="line.name">
         <span class="tip-name">{{ line.label }}</span> {{ line.text }}<template v-if="line.error"> · {{ line.error }}</template>
       </span>

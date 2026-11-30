@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 /** Placeholder machine tiles shown while the inventory is loading. */
 const ROWS = [0, 1, 2]
 </script>
 
 <template>
-  <div class="skeleton" aria-busy="true" aria-label="Loading inventory">
+  <div class="skeleton" aria-busy="true" :aria-label="t().hosts.loading">
     <div v-for="row in ROWS" :key="row" class="skeleton-tile">
       <div class="skeleton-sidebar">
         <div class="shimmer-block title-shimmer"></div>

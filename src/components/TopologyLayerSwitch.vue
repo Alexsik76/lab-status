@@ -1,15 +1,15 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { LAYERS, nextLayerState, type LayerId, type LayerStates } from '../presentation/layers'
 
 /** One button per layer, each cycling shown -> grey -> hidden. */
 defineProps<{ states: LayerStates }>()
 const emit = defineEmits<{ change: [id: LayerId, state: LayerStates[LayerId]] }>()
 
-const NEXT_TEXT = { shown: 'grey it out', grey: 'hide it', hidden: 'show it' } as const
 </script>
 
 <template>
-  <div class="layer-switch" role="group" aria-label="Layers">
+  <div class="layer-switch" role="group" :aria-label="t().topology.layersLabel">
     <button
       v-for="layer in LAYERS"
       :key="layer.id"
@@ -17,11 +17,11 @@ const NEXT_TEXT = { shown: 'grey it out', grey: 'hide it', hidden: 'show it' } a
       class="layer-btn"
       :class="`is-${states[layer.id]}`"
       :data-layer="layer.id"
-      :title="`${layer.label}: ${states[layer.id]} — click to ${NEXT_TEXT[states[layer.id]]}`"
-      :aria-label="`${layer.label} layer, ${states[layer.id]}`"
+      :title="t().topology.layerTitle(t().topology.layers[layer.id], t().topology.layerStates[states[layer.id]], t().topology.layerNext[states[layer.id]])"
+      :aria-label="t().topology.layerAria(t().topology.layers[layer.id], t().topology.layerStates[states[layer.id]])"
       @click="emit('change', layer.id, nextLayerState(states[layer.id]))"
     >
-      <span class="layer-mark" aria-hidden="true"></span>{{ layer.label }}
+      <span class="layer-mark" aria-hidden="true"></span>{{ t().topology.layers[layer.id] }}
     </button>
   </div>
 </template>

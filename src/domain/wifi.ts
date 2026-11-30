@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { WifiAp, WifiClient, WifiData, WifiNetwork, WifiRadio } from '../types/wifi'
 
 /**
@@ -66,7 +67,7 @@ export function clientTooltip(client: WifiClient): string {
     client.mac,
     client.ip,
     client.signal !== null ? `${client.signal} dBm` : null,
-    client.uptime ? `up ${client.uptime}` : null,
+    client.uptime ? t().topology.wifi.uptime(client.uptime) : null,
   ]
     .filter(Boolean)
     .join(' · ')

@@ -15,5 +15,8 @@
     "bindings": [{ "name": "RELAY", "class_name": "Relay" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Relay"] }],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Workers Builds runs `wrangler preview` for branches other than main: a separate preview
+  // address, the live site is not touched. The command needs this block, even empty.
+  "previews": {}
 }

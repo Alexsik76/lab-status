@@ -31,6 +31,7 @@ import { nasStorage, proxmoxSummary, truenasFill, type TileLiveContext } from '.
 import { datacenterSummary, isPowerData, isWanData, powerView, proxmoxView, truenasView, wanView } from './presentation/panels'
 import type { SourceStatus } from './types/stream'
 import { fetchSite, NO_SITE, type SiteLinks } from './site'
+import { t } from './i18n'
 
 /** The Topology page and elkjs come in their own chunk, loaded on the first visit. */
 const TopologyPage = defineAsyncComponent({
@@ -59,9 +60,8 @@ const route = computed(() => parseRoute(hash.value))
 const page = computed<Page>(() => route.value.page)
 const arpDisconnected = computed(() => countViews(arp.rows.value.values()).disconnected)
 
-const TITLES: Record<Page, string> = { home: 'Home', hosts: 'Hosts', topology: 'Topology', arp: 'ARP' }
 watchEffect(() => {
-  if (typeof document !== 'undefined') document.title = `Homelab · ${TITLES[page.value]}`
+  if (typeof document !== 'undefined') document.title = t().app.title(t().header.pages[page.value])
 })
 
 const machinesById = computed(
@@ -161,10 +161,10 @@ onMounted(() => {
 })
 
 /*
- * Switching views: the "Public view" button, and the automatic exit to the public page when
+ * Switching views: the view switch, and the automatic exit to the public page when
  * this page loses the home network (see useReachability). While the connection is lost the
  * links to lab services lead nowhere: they are drawn inactive and do not open (by pointer or
- * keyboard). The page's own pages (#/...) and the "Public view" button stay usable.
+ * keyboard). The page's own pages (#/...) and the view switch stay usable.
  */
 const site = shallowRef<SiteLinks>(NO_SITE)
 onMounted(async () => {
@@ -173,10 +173,10 @@ onMounted(async () => {
 const { reach, linksOff } = useReachability({ disconnectedAt: useEventStream().disconnectedAt, site })
 const reachText = computed(() =>
   reach.value === 'checking'
-    ? 'Links are disabled; checking…'
+    ? t().app.reachChecking
     : site.value.publicUrl
-      ? 'Links are disabled until it returns; the public view opens by itself once it answers.'
-      : 'Links are disabled until it returns.',
+      ? t().app.reachPublic
+      : t().app.reachPlain,
 )
 function blockDeadLinks(event: MouseEvent) {
   if (!linksOff.value) return
@@ -209,7 +209,7 @@ function blockDeadLinks(event: MouseEvent) {
     />
 
     <NoticeBanner v-if="linksOff" kind="error" class="reach-banner">
-      <strong>No connection to the home network.</strong> {{ reachText }}
+      <strong>{{ t().app.reachTitle }}</strong> {{ reachText }}
     </NoticeBanner>
 
     <Transition name="page" mode="out-in" @enter="restoreScroll" @after-enter="onPageEntered">
@@ -243,17 +243,17 @@ function blockDeadLinks(event: MouseEvent) {
       <div v-else-if="page === 'topology'" key="topology" class="hosts-page">
         <ErrorPage
           v-if="lab.view === 'fatal'"
-          :message="lab.fatalError ?? 'Unknown error.'"
+          :message="lab.fatalError ?? t().common.unknownError"
           :retrying="lab.isRefreshing"
           @retry="labState.refresh"
         />
         <template v-else>
           <OfflineBanner v-if="lab.offlineSince" :since="lab.offlineSince" />
           <NoticeBanner v-if="lab.refreshError && lab.topology">
-            The inventory could not be refreshed; the topology is from {{ lab.inventoryTimeText }}. {{ lab.refreshError }}
+            {{ t().app.topologyInventoryStale(lab.inventoryTimeText) }} {{ lab.refreshError }}
           </NoticeBanner>
           <NoticeBanner v-else-if="lab.topologyError && lab.topology">
-            The topology could not be refreshed; showing the cabling from an earlier read. {{ lab.topologyError }}
+            {{ t().app.topologyStale }} {{ lab.topologyError }}
           </NoticeBanner>
           <TopologyPage
             :topology="lab.topology"
@@ -270,7 +270,7 @@ function blockDeadLinks(event: MouseEvent) {
       <div v-else key="hosts" class="hosts-page">
         <ErrorPage
           v-if="lab.view === 'fatal'"
-          :message="lab.fatalError ?? 'Unknown error.'"
+          :message="lab.fatalError ?? t().common.unknownError"
           :retrying="lab.isRefreshing"
           @retry="labState.refresh"
         />
@@ -279,38 +279,38 @@ function blockDeadLinks(event: MouseEvent) {
 
         <template v-else>
           <NoticeBanner v-if="lab.refreshError">
-            The inventory could not be refreshed; the inventory is from {{ lab.inventoryTimeText }}. {{ lab.refreshError }}
+            {{ t().app.inventoryStale(lab.inventoryTimeText) }} {{ lab.refreshError }}
           </NoticeBanner>
           <OfflineBanner v-if="lab.offlineSince" :since="lab.offlineSince" />
           <template v-else>
             <NoticeBanner v-if="lab.statusPhase === 'failed'">
               <template v-if="lab.hasStatusData">
-                Live statuses could not be refreshed; showing last known data. {{ lab.statusError }}
+                {{ t().app.statusStale }} {{ lab.statusError }}
               </template>
               <template v-else>
-                Live statuses are unavailable; none shown. {{ lab.statusError }}
+                {{ t().app.statusNone }} {{ lab.statusError }}
               </template>
             </NoticeBanner>
             <NoticeBanner v-if="lab.containerStatusPhase === 'failed'">
               <template v-if="lab.hasContainerStatusData">
-                Live container states could not be refreshed; showing last known data. {{ lab.containerStatusError }}
+                {{ t().app.containersStale }} {{ lab.containerStatusError }}
               </template>
               <template v-else>
-                Live container states are unavailable; none shown. {{ lab.containerStatusError }}
+                {{ t().app.containersNone }} {{ lab.containerStatusError }}
               </template>
             </NoticeBanner>
             <NoticeBanner v-if="lab.proxmoxPhase === 'failed'">
               <template v-if="lab.hasProxmoxData">
-                Proxmox data could not be refreshed; showing last known data. {{ lab.proxmoxError }}
+                {{ t().app.proxmoxStale }} {{ lab.proxmoxError }}
               </template>
               <template v-else>
-                Proxmox data is unavailable; none shown. {{ lab.proxmoxError }}
+                {{ t().app.proxmoxNone }} {{ lab.proxmoxError }}
               </template>
             </NoticeBanner>
           </template>
 
           <p v-if="lab.view === 'empty'" class="empty-state">
-            NetBox returned no machines or containers.
+            {{ t().app.emptyInventory }}
           </p>
           <LabTree v-else-if="lab.tree" :tree="lab.tree" />
         </template>
