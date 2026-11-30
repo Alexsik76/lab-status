@@ -42,13 +42,22 @@ describe('interface language', () => {
     expect(messagesOf('en').header.counts(1, 3, 1, 1)).toBe('1 machine · 3 guests (1 stopped) · 1 container')
   })
 
-  it('switches with the header buttons', async () => {
+  it('switches with the header switch: click, drag and keyboard', async () => {
     const wrapper = mount(LangSwitch)
-    const [ukr, eng] = wrapper.findAll('button')
-    expect(eng.attributes('aria-pressed')).toBe('true')
-    await ukr.trigger('click')
+    wrapper.element.getBoundingClientRect = () => ({ width: 104 }) as DOMRect
+    expect(wrapper.attributes('role')).toBe('switch')
+    expect(wrapper.attributes('aria-checked')).toBe('true')
+    await wrapper.trigger('pointerdown', { clientX: 50, pointerId: 1, button: 0 })
+    await wrapper.trigger('pointerup', { clientX: 50, pointerId: 1 })
     expect(lang.value).toBe('uk')
-    expect(ukr.attributes('aria-pressed')).toBe('true')
+    expect(wrapper.attributes('aria-checked')).toBe('false')
     expect(wrapper.attributes('aria-label')).toBe('Мова інтерфейсу')
+    expect(wrapper.find('.label.on').text()).toBe('укр')
+    await wrapper.trigger('pointerdown', { clientX: 20, pointerId: 2, button: 0 })
+    await wrapper.trigger('pointermove', { clientX: 60, pointerId: 2 })
+    await wrapper.trigger('pointerup', { clientX: 60, pointerId: 2 })
+    expect(lang.value).toBe('en')
+    await wrapper.trigger('keydown', { key: 'Enter' })
+    expect(lang.value).toBe('uk')
   })
 })

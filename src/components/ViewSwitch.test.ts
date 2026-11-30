@@ -10,10 +10,9 @@ function setup(current: 'public' | 'lab') {
 }
 
 async function drag(wrapper: ReturnType<typeof setup>, dx: number) {
-  const thumb = wrapper.find('.thumb')
-  await thumb.trigger('pointerdown', { clientX: 100, pointerId: 1 })
-  await thumb.trigger('pointermove', { clientX: 100 + dx, pointerId: 1 })
-  await thumb.trigger('pointerup', { clientX: 100 + dx, pointerId: 1 })
+  await wrapper.trigger('pointerdown', { clientX: 100, pointerId: 1, button: 0 })
+  await wrapper.trigger('pointermove', { clientX: 100 + dx, pointerId: 1 })
+  await wrapper.trigger('pointerup', { clientX: 100 + dx, pointerId: 1 })
 }
 
 describe('ViewSwitch', () => {
@@ -21,6 +20,14 @@ describe('ViewSwitch', () => {
     expect(setup('public').attributes('aria-checked')).toBe('false')
     expect(setup('lab').attributes('aria-checked')).toBe('true')
     expect(setup('lab').find('.label.on').text()).toBe('lab')
+  })
+
+  it('goes to the other view on a plain click or tap', async () => {
+    const wrapper = setup('public')
+    await drag(wrapper, 0)
+    expect(wrapper.emitted('go')).toEqual([['https://other.example.org/']])
+    // The thumb stays at the far end while the page is left.
+    expect(wrapper.find('.label.on').text()).toBe('lab')
   })
 
   it('goes to the other view when dragged past the middle', async () => {
@@ -32,14 +39,12 @@ describe('ViewSwitch', () => {
     expect(toPublic.emitted('go')).toEqual([['https://other.example.org/']])
   })
 
-  it('springs back from a short drag, a drag the wrong way, or a plain click', async () => {
+  it('springs back from a short drag or a drag the wrong way', async () => {
     const wrapper = setup('public')
     await drag(wrapper, 20)
     await drag(wrapper, -60)
-    await drag(wrapper, 0)
-    await wrapper.trigger('click')
     expect(wrapper.emitted('go')).toBeUndefined()
-    expect(wrapper.attributes('aria-checked')).toBe('false')
+    expect(wrapper.find('.label.on').text()).toBe('public')
   })
 
   it('works from the keyboard', async () => {

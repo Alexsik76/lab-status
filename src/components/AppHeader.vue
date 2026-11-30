@@ -54,7 +54,8 @@ const liveText = computed(() => {
   <header class="app-header">
     <div class="header-left">
       <span class="homelab-title">homelab</span>
-      <ViewSwitch v-if="publicUrl" current="lab" :href="publicUrl" @go="go" />
+      <!-- A fixed slot: the counts after it stay put when the switch appears or hides. -->
+      <span class="view-slot"><ViewSwitch v-if="publicUrl" current="lab" :href="publicUrl" @go="go" /></span>
       <span v-if="summary" class="homelab-counts">{{ summary }}</span>
     </div>
 
@@ -78,7 +79,6 @@ const liveText = computed(() => {
     </nav>
 
     <div class="header-right">
-      <LangSwitch />
       <template v-if="page !== 'arp'">
         <RefreshClock
           :statuses="statuses"
@@ -91,6 +91,8 @@ const liveText = computed(() => {
       <span v-else class="arp-live" :class="`phase-${arpPhase}`">
         <span class="live-dot"></span>{{ liveText }}
       </span>
+      <!-- Last, at the right edge: the same place on every page, and on the public page. -->
+      <LangSwitch />
     </div>
   </header>
 </template>
@@ -122,6 +124,15 @@ const liveText = computed(() => {
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--color-text-title);
+}
+
+/* Holds the view switch, or keeps its place when the switch is not shown. */
+.view-slot {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  width: 160px;
+  height: 24px;
 }
 
 .homelab-counts {
