@@ -417,9 +417,9 @@ a {
   border-radius: var(--radius-lg);
 }
 /*
- * The lab view: tiles are links and look pressable. Each rises 4 px over a solid lower edge and
- * a shadow (the rise comes in smoothly when the view opens), and a little more under the
- * pointer. The background, the layout and the pointer stay as they are.
+ * The lab view: tiles are links and look pressable. Each rises 4 px and casts a soft dark shadow
+ * (the rise comes in smoothly when the view opens), a little more under the pointer. The
+ * background, the layout and the pointer stay as they are.
  */
 .tile.is-link {
   transform: translateY(-4px);
@@ -427,13 +427,12 @@ a {
   animation: lab-rise 0.4s ease-out both;
 }
 .tile.is-link :deep(.tile-body) {
+  border-top-color: oklch(1 0 0 / 0.14);
   box-shadow:
-    inset 0 1px 0 oklch(1 0 0 / 0.07),
-    0 4px 0 oklch(0.3 0.012 250),
-    0 5px 0 oklch(0 0 0 / 0.6),
-    0 12px 18px -6px oklch(0 0 0 / 0.8);
+    0 2px 4px oklch(0 0 0 / 0.6),
+    0 10px 20px 2px oklch(0 0 0 / 0.85);
   transition: box-shadow 0.18s ease-out, border-color 0.18s ease-out;
-  animation: lab-edge 0.4s ease-out both;
+  animation: lab-shadow 0.4s ease-out both;
 }
 .tile.is-link:hover,
 .tile.is-link:focus-visible {
@@ -443,33 +442,27 @@ a {
 .tile.is-link:focus-visible :deep(.tile-body) {
   border-color: var(--color-border-btn-hover);
   box-shadow:
-    inset 0 1px 0 oklch(1 0 0 / 0.1),
-    0 6px 0 oklch(0.3 0.012 250),
-    0 7px 0 oklch(0 0 0 / 0.6),
-    0 18px 26px -8px oklch(0 0 0 / 0.9);
+    0 3px 6px oklch(0 0 0 / 0.6),
+    0 16px 28px 4px oklch(0 0 0 / 0.9);
 }
 .tile.is-link:active {
   transform: translateY(-1px);
 }
 .tile.is-link:active :deep(.tile-body) {
   box-shadow:
-    inset 0 1px 0 oklch(1 0 0 / 0.07),
-    0 1px 0 oklch(0.3 0.012 250),
-    0 2px 0 oklch(0 0 0 / 0.6),
-    0 4px 8px -4px oklch(0 0 0 / 0.8);
+    0 1px 2px oklch(0 0 0 / 0.6),
+    0 3px 8px oklch(0 0 0 / 0.8);
 }
 @keyframes lab-rise {
   from {
     transform: none;
   }
 }
-@keyframes lab-edge {
+@keyframes lab-shadow {
   from {
     box-shadow:
-      inset 0 1px 0 oklch(1 0 0 / 0),
-      0 0 0 oklch(0.3 0.012 250),
       0 0 0 oklch(0 0 0 / 0),
-      0 0 0 -6px oklch(0 0 0 / 0);
+      0 0 0 0 oklch(0 0 0 / 0);
   }
 }
 @media (prefers-reduced-motion: reduce) {
