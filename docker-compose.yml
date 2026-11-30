@@ -35,6 +35,7 @@ services:
       - HA_TOKEN
       - TRUENAS_URL
       - TRUENAS_TOKEN
+      - TRUENAS_USER
       - TRUENAS_PERIOD_S
       - TILES_PERIOD_S
       - TILES_REQUIRE_NETWORK_FS

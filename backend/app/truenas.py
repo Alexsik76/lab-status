@@ -1,25 +1,69 @@
 """TrueNAS storage pools for the Home page's TrueNAS tile (read-only).
 
-One polling source, `truenas`: `GET /api/v2.0/pool` with an API key of a read-only user,
-published as `{"pools": [{"name", "status", "healthy", "size", "allocated"}]}` (bytes). The
-source is off unless `TRUENAS_URL` and `TRUENAS_TOKEN` are set. TLS is not verified (a NAS
-often has a self-signed certificate), like the other upstreams.
+One polling source, `truenas`. Each cycle opens a short JSON-RPC 2.0 WebSocket connection to
+`{TRUENAS_URL}/api/current` (wss:// for https://), logs in with the API key of a read-only user
+(`auth.login_ex`, mechanism `API_KEY_PLAIN`, with `TRUENAS_USER`; without a user name the older
+`auth.login_with_api_key`), calls `pool.query` and closes. TrueNAS 25.x deprecates the REST API
+and refuses it for such keys, hence the WebSocket. Published as
+`{"pools": [{"name", "status", "healthy", "size", "allocated"}]}` (bytes). The source is off
+unless `TRUENAS_URL` and `TRUENAS_TOKEN` are set. TLS is not verified (a NAS often has a
+self-signed certificate), like the other upstreams. Plain http:// is refused: TrueNAS revokes
+an API key that was sent over an unencrypted connection.
 """
 
+import asyncio
+import json
 import logging
-from typing import Any
+import ssl
+from collections.abc import Awaitable, Callable
+from typing import Any, Protocol
 
-import httpx
+import websockets
+from websockets.asyncio.client import connect as ws_connect
 
 from .polling import PollingSource
 
 log = logging.getLogger(__name__)
+ws_log = logging.getLogger(__name__ + ".websocket")
 
 TIMEOUT_S = 10.0
+MAX_MESSAGE_BYTES = 4 * 1024 * 1024
 
 
 class TrueNasError(Exception):
     pass
+
+
+class Connection(Protocol):
+    async def send(self, message: str) -> None: ...
+    async def recv(self) -> str | bytes: ...
+    async def close(self) -> None: ...
+
+
+Connect = Callable[[str], Awaitable[Connection]]
+
+
+def _insecure_context() -> ssl.SSLContext:
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    return context
+
+
+async def default_connect(url: str) -> Connection:
+    return await ws_connect(
+        url, ssl=_insecure_context(), max_size=MAX_MESSAGE_BYTES, open_timeout=TIMEOUT_S, proxy=None, logger=ws_log
+    )
+
+
+def websocket_url(url: str) -> str:
+    """`{TRUENAS_URL}/api/current` over wss://; a bare host name is taken as https://."""
+    url = url.rstrip("/")
+    if url.startswith("http://") or url.startswith("ws://"):
+        raise TrueNasError("TRUENAS_URL must use https: TrueNAS revokes an API key sent over plain HTTP.")
+    for prefix in ("https://", "wss://"):
+        url = url.removeprefix(prefix)
+    return f"wss://{url}/api/current"
 
 
 def _number(value: Any) -> int | None:
@@ -50,29 +94,68 @@ def parse_pools(body: Any) -> list[dict[str, Any]]:
     return pools
 
 
+async def call(ws: Connection, request_id: int, method: str, params: list[Any]) -> Any:
+    """One JSON-RPC call; notifications and other ids are skipped."""
+    await ws.send(json.dumps({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params}))
+    while True:
+        raw = await ws.recv()
+        try:
+            message = json.loads(raw)
+        except ValueError as exc:
+            raise TrueNasError("TrueNAS returned a message that is not valid JSON.") from exc
+        if not isinstance(message, dict) or message.get("id") != request_id:
+            continue
+        if "error" in message:
+            error = message["error"] if isinstance(message["error"], dict) else {}
+            code = error.get("code")
+            raise TrueNasError(f"TrueNAS refused {method}" + (f" (error {code})." if code is not None else "."))
+        return message.get("result")
+
+
+async def read_pools(ws: Connection, user: str, token: str) -> Any:
+    if user:
+        login = await call(
+            ws, 1, "auth.login_ex", [{"mechanism": "API_KEY_PLAIN", "username": user, "api_key": token}]
+        )
+        ok = isinstance(login, dict) and login.get("response_type") == "SUCCESS"
+    else:
+        ok = await call(ws, 1, "auth.login_with_api_key", [token]) is True
+    if not ok:
+        raise TrueNasError("TrueNAS refused the API key.")
+    return await call(ws, 2, "pool.query", [])
+
+
 class TrueNasSource(PollingSource):
-    def __init__(self, url: str, token: str, client: httpx.AsyncClient, period_s: float = 300.0) -> None:
+    def __init__(
+        self, url: str, token: str, user: str = "", connect: Connect = default_connect, period_s: float = 300.0
+    ) -> None:
         super().__init__("truenas", period_s)
-        self._url = url.rstrip("/")
-        self._headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
-        self._client = client
+        self._url = url
+        self._token = token
+        self._user = user
+        self._connect = connect
 
     async def fetch(self) -> dict[str, Any]:
-        try:
-            response = await self._client.get(f"{self._url}/api/v2.0/pool", headers=self._headers, timeout=TIMEOUT_S)
-        except httpx.TimeoutException as exc:
-            raise TrueNasError(f"TrueNAS did not respond within {TIMEOUT_S:.0f} s.") from exc
-        except httpx.HTTPError as exc:
-            raise TrueNasError("TrueNAS is unreachable.") from exc
-        if response.status_code in (401, 403):
-            raise TrueNasError("TrueNAS refused the API key.")
-        if response.is_error:
-            raise TrueNasError(f"TrueNAS responded with HTTP {response.status_code}.")
-        try:
-            body = response.json()
-        except ValueError as exc:
-            raise TrueNasError("TrueNAS returned a response that is not valid JSON.") from exc
+        url = websocket_url(self._url)
+        async with asyncio.timeout(TIMEOUT_S):
+            ws = await self._connect(url)
+            try:
+                body = await read_pools(ws, self._user, self._token)
+            finally:
+                await ws.close()
         return {"pools": parse_pools(body)}
 
     def describe_error(self, exc: Exception) -> str:
-        return str(exc) if isinstance(exc, TrueNasError) else "TrueNAS could not be read."
+        if isinstance(exc, TrueNasError):
+            message = str(exc)
+        elif isinstance(exc, TimeoutError):
+            message = f"TrueNAS did not respond within {TIMEOUT_S:.0f} s."
+        elif isinstance(exc, websockets.InvalidStatus):
+            message = f"TrueNAS responded with HTTP {exc.response.status_code}."
+        elif isinstance(exc, websockets.ConnectionClosed):
+            message = "TrueNAS closed the connection."
+        elif isinstance(exc, (OSError, websockets.InvalidHandshake, websockets.InvalidURI)):
+            message = "TrueNAS is unreachable."
+        else:
+            message = "TrueNAS could not be read."
+        return message.replace(self._token, "***") if self._token else message

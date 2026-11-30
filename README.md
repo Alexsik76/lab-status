@@ -474,8 +474,9 @@ Its events are `status`, `snapshot`, `upsert` and `remove`.
 | `PORTAINER_URL` | api | Portainer base URL, direct, e.g. `https://192.0.2.20:9443` (TLS is not verified: self-signed certificates work) |
 | `PORTAINER_TOKEN` | api | API key (`X-API-Key`) of a Portainer user with read-only access to the Docker environments; container states are off unless both are set |
 | `CONTAINERS_PERIOD_S` | api | optional: period of the full container re-list, default `300` |
-| `TRUENAS_URL` | api | optional: TrueNAS base URL, e.g. `https://192.0.2.40` (TLS is not verified) |
-| `TRUENAS_TOKEN` | api | optional: API key of a read-only TrueNAS user (role `READONLY_ADMIN`), used for `GET /api/v2.0/pool`; the `truenas` source is off unless both are set |
+| `TRUENAS_URL` | api | optional: TrueNAS base URL over https, e.g. `https://nas.example.lan` (TLS is not verified; plain http is refused, because TrueNAS revokes an API key sent over it) |
+| `TRUENAS_TOKEN` | api | optional: API key of a read-only TrueNAS user (role `READONLY_ADMIN`); the backend logs in over the JSON-RPC WebSocket `/api/current` and calls `pool.query` (TrueNAS 25.x refuses the deprecated REST API for such keys); the `truenas` source is off unless URL and key are set |
+| `TRUENAS_USER` | api | optional: that user's name, for `auth.login_ex`; without it the older `auth.login_with_api_key` is used |
 | `TRUENAS_PERIOD_S` | api | optional: pool polling period, default `300` |
 | `HA_URL` | api | optional: Home Assistant base URL, e.g. `http://192.0.2.30:8123` |
 | `HA_TOKEN` | api | optional: Home Assistant long-lived access token (a non-admin user is enough), used for read-only WebSocket registry reads; the `zigbee` source is off unless both are set |
