@@ -126,15 +126,17 @@ describe('parsePublic', () => {
   })
 })
 
-describe('PublicApp full-version button', () => {
+describe('PublicApp view switch', () => {
   it('appears only when the home-network probe answers', async () => {
     setSite(SITE)
     const fetchMock = stubFetch(DOC, true, { probe: 'up' })
     const { wrapper } = await mountLive()
-    const link = wrapper.find('a.full-view')
-    expect(link.exists()).toBe(true)
-    expect(link.text()).toBe('Повна версія')
-    expect(link.attributes('href')).toBe('https://status.example.net/')
+    const view = wrapper.find('.view-switch')
+    expect(view.exists()).toBe(true)
+    expect(view.attributes('role')).toBe('switch')
+    expect(view.attributes('aria-checked')).toBe('false')
+    // The address is used on the move only; it is not in the markup.
+    expect(wrapper.html()).not.toContain('status.example.net')
     expect(fetchMock.calls).toContain('https://probe.example.net/')
     wrapper.unmount()
   })
@@ -143,7 +145,7 @@ describe('PublicApp full-version button', () => {
     setSite(SITE)
     stubFetch(DOC, true, { probe: 'down' })
     const { wrapper } = await mountLive()
-    expect(wrapper.find('a').exists()).toBe(false)
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
     expect(wrapper.html()).not.toContain('status.example.net')
     wrapper.unmount()
   })
@@ -155,7 +157,7 @@ describe('PublicApp full-version button', () => {
     const { wrapper } = await mountLive()
     await vi.advanceTimersByTimeAsync(1_500)
     await flushPromises()
-    expect(wrapper.find('a').exists()).toBe(false)
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -166,16 +168,16 @@ describe('PublicApp full-version button', () => {
     stubFetch(DOC, true, probe)
     const { wrapper } = await mountLive()
     await vi.advanceTimersByTimeAsync(0)
-    expect(wrapper.find('a.full-view').exists()).toBe(true)
+    expect(wrapper.find('.view-switch').exists()).toBe(true)
     // The worst case: the network goes right after a check, and the next one times out.
     probe.probe = 'hang'
     await vi.advanceTimersByTimeAsync(6_499)
-    expect(wrapper.find('a.full-view').exists()).toBe(true)
+    expect(wrapper.find('.view-switch').exists()).toBe(true)
     await vi.advanceTimersByTimeAsync(1)
-    expect(wrapper.find('a.full-view').exists()).toBe(false)
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
     probe.probe = 'up'
     await vi.advanceTimersByTimeAsync(5_000)
-    expect(wrapper.find('a.full-view').exists()).toBe(true)
+    expect(wrapper.find('.view-switch').exists()).toBe(true)
     wrapper.unmount()
   })
 
@@ -204,31 +206,29 @@ describe('PublicApp full-version button', () => {
     setSite(SITE)
     stubFetch(DOC, true, { probe: 'up' })
     const { wrapper } = await mountLive()
-    expect(wrapper.find('a.full-view').exists()).toBe(true)
+    expect(wrapper.find('.view-switch').exists()).toBe(true)
     window.dispatchEvent(new Event('offline'))
     await flushPromises()
-    expect(wrapper.find('a.full-view').exists()).toBe(false)
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
     wrapper.unmount()
   })
 
-  it('checks once more on a click and stays when home is gone', async () => {
+  it('checks once more when moved and stays when home is gone', async () => {
     setSite(SITE)
     const probe: { probe: 'up' | 'down' } = { probe: 'up' }
     stubFetch(DOC, true, probe)
     const { wrapper } = await mountLive()
     probe.probe = 'down'
-    const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
-    wrapper.find('a.full-view').element.dispatchEvent(click)
-    expect(click.defaultPrevented).toBe(true)
+    await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
     await flushPromises()
-    expect(wrapper.find('a.full-view').exists()).toBe(false)
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
     wrapper.unmount()
   })
 
   it('is absent without settings, and does not probe', async () => {
     const fetchMock = stubFetch(DOC, true, { probe: 'up' })
     const { wrapper } = await mountLive()
-    expect(wrapper.find('a').exists()).toBe(false)
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
     expect(fetchMock.calls.some((u) => u.startsWith('https://probe.'))).toBe(false)
     wrapper.unmount()
   })
@@ -242,7 +242,7 @@ describe('PublicApp', () => {
     expect(fetchMock.calls).toEqual([])
     const tiles = wrapper.findAll('.tile')
     expect(tiles).toHaveLength(4)
-    expect(wrapper.find('a').exists()).toBe(false)
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
     expect(wrapper.html()).not.toContain('example.org')
     expect(wrapper.find('[title]').exists()).toBe(false)
     const recipes = tiles.find((t) => t.attributes('aria-label')?.startsWith('recipes'))!

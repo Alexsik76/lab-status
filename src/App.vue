@@ -161,10 +161,10 @@ onMounted(() => {
 })
 
 /*
- * Switching views: the "Public view" button, and the automatic exit to the public page when
+ * Switching views: the view switch, and the automatic exit to the public page when
  * this page loses the home network (see useReachability). While the connection is lost the
  * links to lab services lead nowhere: they are drawn inactive and do not open (by pointer or
- * keyboard). The page's own pages (#/...) and the "Public view" button stay usable.
+ * keyboard). The page's own pages (#/...) and the view switch stay usable.
  */
 const site = shallowRef<SiteLinks>(NO_SITE)
 onMounted(async () => {

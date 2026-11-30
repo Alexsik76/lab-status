@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ViewSwitch from '../components/ViewSwitch.vue'
 import { useElementSize, useIntervalFn } from '@vueuse/core'
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import TileCard from '../components/TileCard.vue'
@@ -63,10 +64,10 @@ async function loadOnce(): Promise<void> {
 }
 
 /*
- * The "Повна версія" button exists only while this browser reaches the home network: the
+ * The view switch exists only while this browser reaches the home network: the
  * probe address (a build setting) answers only there, within PROBE_TIMEOUT_MS. Checked on
  * load, every PROBE_PERIOD_MS while the tab is visible, when the tab is shown again, and once
- * more on a click, before leaving; `offline` hides it at once. Never a redirect by itself.
+ * more when the switch is moved, before leaving; `offline` hides it at once. Never a redirect by itself.
  */
 const SITE = typeof __PUBLIC_SITE__ === 'undefined' ? { fullUrl: null, probeUrl: null } : __PUBLIC_SITE__
 const fullUrl = ref<string | null>(null)
@@ -78,12 +79,9 @@ async function probe(): Promise<boolean> {
   if (mine === probeRound) fullUrl.value = ok ? SITE.fullUrl : null
   return ok
 }
-async function openFull(event: MouseEvent): Promise<void> {
-  // A modified click (new tab or window) goes as the browser decides.
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-  event.preventDefault()
-  const target = fullUrl.value
-  if (target && (await probe())) window.location.assign(target)
+/** The switch was moved to "lab": leave only if home still answers. */
+async function goFull(target: string): Promise<void> {
+  if (await probe()) window.location.assign(target)
 }
 function onOffline(): void {
   probeRound++
@@ -208,8 +206,8 @@ const cards = computed(() =>
   <main class="public-app">
     <header class="public-header">
       <span class="homelab-title">homelab</span>
+      <ViewSwitch v-if="fullUrl" current="public" :href="fullUrl" @go="goFull" />
       <span v-if="summary" class="homelab-counts">{{ summary }}</span>
-      <a v-if="fullUrl" :href="fullUrl" class="full-view" rel="noreferrer" @click="openFull">Повна версія</a>
     </header>
 
     <p v-if="homeLost" class="notice home-lost" role="status">
@@ -279,22 +277,6 @@ a {
 .homelab-counts {
   color: var(--color-text-muted);
   font-size: 12px;
-}
-
-.full-view {
-  margin-left: auto;
-  padding: 2px 8px;
-  border: 1px solid var(--color-border-guest);
-  border-radius: var(--radius-sm);
-  color: var(--color-text-dim);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.full-view:hover,
-.full-view:focus-visible {
-  color: var(--color-text-title);
-  border-color: var(--color-text-dim);
 }
 
 .tiles-wrap {

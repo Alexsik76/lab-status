@@ -12,12 +12,11 @@ const props = {
 }
 
 describe('AppHeader', () => {
-  it('links the public view only when it is configured, and keeps that link usable offline', () => {
-    expect(mount(AppHeader, { props }).find('.public-view').exists()).toBe(false)
-    const link = mount(AppHeader, { props: { ...props, publicUrl: 'https://public.example.org/' } }).find('.public-view')
-    expect(link.text()).toBe('Public view')
-    expect(link.attributes('href')).toBe('https://public.example.org/')
-    expect(link.attributes('data-keep-link')).toBeDefined()
+  it('shows the view switch, on "lab", only when the public view is configured', () => {
+    expect(mount(AppHeader, { props }).find('.view-switch').exists()).toBe(false)
+    const view = mount(AppHeader, { props: { ...props, publicUrl: 'https://public.example.org/' } }).find('.view-switch')
+    expect(view.attributes('role')).toBe('switch')
+    expect(view.attributes('aria-checked')).toBe('true')
   })
 
   it('shows the summary and links the four pages in order', () => {

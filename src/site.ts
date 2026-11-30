@@ -7,9 +7,9 @@ import { SITE_URL } from './config'
  * turns off what needs it.
  */
 export interface SiteLinks {
-  /** The public page (the full page's "Public view" button and its automatic exit). */
+  /** The public page (the full page's view switch and its automatic exit). */
   publicUrl: string | null
-  /** The full page (the public page's "Повна версія" button). */
+  /** The full page (the public page's view switch). */
   fullUrl: string | null
   /** An address that answers only inside the home network (the public page probes it). */
   probeUrl: string | null
