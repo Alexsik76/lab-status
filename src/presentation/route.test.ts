@@ -3,16 +3,19 @@ import { parseRoute, routeHash } from './route'
 
 describe('parseRoute', () => {
   it('reads the three pages', () => {
-    expect(parseRoute('')).toEqual({ page: 'hosts', focus: null })
-    expect(parseRoute('#/')).toEqual({ page: 'hosts', focus: null })
+    expect(parseRoute('')).toEqual({ page: 'home', focus: null })
+    expect(parseRoute('#/')).toEqual({ page: 'home', focus: null })
+    expect(parseRoute('#/hosts')).toEqual({ page: 'hosts', focus: null })
     expect(parseRoute('#/topology')).toEqual({ page: 'topology', focus: null })
     expect(parseRoute('#/topology/')).toEqual({ page: 'topology', focus: null })
     expect(parseRoute('#/arp')).toEqual({ page: 'arp', focus: null })
     expect(parseRoute('#/home')).toEqual({ page: 'home', focus: null })
-    expect(parseRoute('#/elsewhere')).toEqual({ page: 'hosts', focus: null })
+    expect(parseRoute('#/elsewhere')).toEqual({ page: 'home', focus: null })
   })
 
   it('reads the focus parameter on Hosts and Topology', () => {
+    expect(parseRoute('#/hosts?focus=12')).toEqual({ page: 'hosts', focus: '12' })
+    // Hosts used to be the root: old links with a focus still open Hosts.
     expect(parseRoute('#/?focus=12')).toEqual({ page: 'hosts', focus: '12' })
     expect(parseRoute('#/topology?focus=7&x=1')).toEqual({ page: 'topology', focus: '7' })
   })
@@ -26,7 +29,8 @@ describe('parseRoute', () => {
   })
 
   it('round-trips with routeHash', () => {
-    expect(routeHash('hosts')).toBe('#/')
+    expect(routeHash('home')).toBe('#/')
+    expect(routeHash('hosts')).toBe('#/hosts')
     expect(routeHash('topology', '12')).toBe('#/topology?focus=12')
     expect(routeHash('arp')).toBe('#/arp')
     expect(parseRoute(routeHash('hosts', '5'))).toEqual({ page: 'hosts', focus: '5' })

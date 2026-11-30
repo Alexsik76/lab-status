@@ -19,6 +19,8 @@ enableAutoUnmount(afterEach)
 
 beforeEach(() => {
   localStorage.clear()
+  // Most cases are about the Hosts page; Home is the root.
+  window.location.hash = '#/hosts'
   FakeEventSource.instances = []
 })
 
@@ -173,6 +175,15 @@ const states = (wrapper: Awaited<ReturnType<typeof mountApp>>) =>
   wrapper.findAll('.state').map((s) => s.attributes('data-state'))
 
 describe('App', () => {
+  it('opens Home at the root address', async () => {
+    window.location.hash = ''
+    stubBackend({ netbox: ok(netboxResponse), status: ok(statusEntries) })
+    const wrapper = await mountApp()
+    await vi.waitFor(() => expect(wrapper.find('.switch-item.is-active').text()).toBe('Home'))
+    expect(wrapper.find('.switch-item.is-active').attributes('href')).toBe('#/')
+    wrapper.unmount()
+  })
+
   it('keeps the summary on both pages and switches them with Hosts | ARP', async () => {
     stubBackend({ netbox: ok(netboxResponse), status: ok(statusEntries) })
     const wrapper = await mountApp()
@@ -192,14 +203,14 @@ describe('App', () => {
     expect(wrapper.find('.refresh-btn').exists()).toBe(false)
     expect(wrapper.find('.arp-live').exists()).toBe(true)
 
-    window.location.hash = ''
+    window.location.hash = '#/hosts'
     await vi.waitFor(() => expect(wrapper.findAll('.machine-node')).toHaveLength(5))
     expect(active()).toBe('Hosts')
     wrapper.unmount()
   })
 
   it('draws the topology on its own page and links devices between Hosts and Topology', async () => {
-    window.location.hash = ''
+    window.location.hash = '#/hosts'
     const body = { data: { ...netboxResponse.data, topology: topologyPayload } }
     stubBackend({ netbox: ok(body), status: ok(statusEntries) })
     const wrapper = await mountApp()
@@ -218,13 +229,13 @@ describe('App', () => {
     // Machines link back to their tile; the router and the switch are not clickable.
     const card = (id: string) => wrapper.find(`.topo-card[data-focus-device="${id}"]`)
     expect(card('11').element.tagName).toBe('A')
-    expect(card('11').attributes('href')).toBe('#/?focus=11')
+    expect(card('11').attributes('href')).toBe('#/hosts?focus=11')
     expect(card('2').element.tagName).toBe('DIV')
     expect(card('2').findAll('.jack')).toHaveLength(6)
     expect(wrapper.find('.topo-legend').text()).toContain('20 servers')
     expect(wrapper.findAll('.speed-tag').map((t) => t.text()).sort()).toEqual(['100M', '10G', '2.5G'])
     wrapper.unmount()
-    window.location.hash = ''
+    window.location.hash = '#/hosts'
   })
 
   it('scrolls to and highlights the focused device, then drops the focus parameter', async () => {
@@ -233,13 +244,14 @@ describe('App', () => {
     const wrapper = await mountApp()
     const tile = () => wrapper.find('.machine-node[data-focus-device="12"]')
     await vi.waitFor(() => expect(tile().attributes('data-focus-flash')).toBe(''))
-    await vi.waitFor(() => expect(window.location.hash).toBe('#/'), { timeout: 3000 })
+    // An old link (Hosts used to be the root) still focuses; the parameter is dropped to #/hosts.
+    await vi.waitFor(() => expect(window.location.hash).toBe('#/hosts'), { timeout: 3000 })
     expect(tile().attributes('data-focus-flash')).toBeUndefined()
 
     window.location.hash = '#/?focus=nope' // unknown ids are ignored
     await vi.waitFor(() => expect(wrapper.find('[data-focus-flash]').exists()).toBe(false))
     wrapper.unmount()
-    window.location.hash = ''
+    window.location.hash = '#/hosts'
   }, 10000)
 
   it('renders the tree and fills in statuses', async () => {

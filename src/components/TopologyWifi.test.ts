@@ -46,7 +46,7 @@ describe('TopologyWifi', () => {
     const w = mount(TopologyWifi, { props: base })
     const alpha = w.find('.chip[data-mac="02:BB:00:00:00:03"]')
     expect(alpha.element.tagName).toBe('A')
-    expect(alpha.attributes('href')).toBe('#/?focus=11')
+    expect(alpha.attributes('href')).toBe('#/hosts?focus=11')
     expect(alpha.attributes('title')).toBe('02:BB:00:00:00:03 · 192.0.2.11 · -49 dBm · up 5h')
     expect(w.find('.chip[data-mac="02:BB:00:00:00:01"]').element.tagName).toBe('SPAN')
   })

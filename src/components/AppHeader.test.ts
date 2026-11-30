@@ -16,7 +16,7 @@ describe('AppHeader', () => {
     const wrapper = mount(AppHeader, { props })
     expect(wrapper.text()).toContain('6 machines · 8 guests (1 stopped) · 28 containers')
     const items = wrapper.findAll('.switch-item')
-    expect(items.map((a) => a.attributes('href'))).toEqual(['#/home', '#/', '#/topology', '#/arp'])
+    expect(items.map((a) => a.attributes('href'))).toEqual(['#/', '#/hosts', '#/topology', '#/arp'])
     expect(items.map((a) => a.text())).toEqual(['Home', 'Hosts', 'Topology', 'ARP'])
     expect(wrapper.find('[aria-current="page"]').text()).toBe('Hosts')
   })
