@@ -10,8 +10,9 @@ import type { PublicDocument, PublicTile } from '../types/public'
 import { countsLine, fetchPublic, PUBLIC_PERIOD_MS } from './api'
 
 /**
- * The public page: the Home page's tiles, read-only (no editing, import or export, no other
- * pages), and totals without names. It reads only GET /api/public, once a minute while the
+ * The public page: the Home page's tiles marked public, for viewing only: not links, and no
+ * address anywhere (the data carries none); no editing, import or export, no other pages.
+ * Totals without names in the header. It reads only GET /api/public, once a minute while the
  * tab is visible.
  */
 const doc = ref<PublicDocument | null>(null)
@@ -91,14 +92,15 @@ const LIVE: TileLiveContext = {
 
 function check(tile: PublicTile): TileCheck | undefined {
   if (!tile.status) return undefined
-  return { url: tile.url, up: tile.status.up, code: 0, ms: tile.status.ms, error: '', since: tile.status.since ?? '' }
+  return { url: '', up: tile.status.up, code: 0, ms: tile.status.ms, error: '', since: tile.status.since ?? '' }
 }
 
 const cards = computed(() =>
   (placed.value ? tiles.value : flowOrder(tiles.value)).map((tile) => {
-    const view = tileView(tile, check(tile), null, LIVE, now.value)
+    // The tile's address is not known here: the view is computed for an empty one.
+    const view = tileView({ url: '', check: tile.check }, check(tile), null, LIVE, now.value)
     const state = !tile.check ? '' : !tile.status ? ': стан невідомий' : tile.status.up ? ': доступна' : ': недоступна'
-    return { tile, icon: resolveIcon(tile), view: { ...view, title: tile.url }, label: `${tile.name}${state}` }
+    return { tile, icon: resolveIcon({ name: tile.name, url: '', icon: tile.icon }), view: { ...view, title: '' }, label: `${tile.name}${state}` }
   }),
 )
 </script>
@@ -115,9 +117,9 @@ const cards = computed(() =>
       <p v-else-if="doc && cards.length === 0" class="notice">Плиток немає.</p>
       <ul v-if="cards.length" class="tiles-grid" :style="gridStyle" aria-label="Служби">
         <li v-for="card in cards" :key="card.tile.id" :style="cellStyle(card.tile)">
-          <a class="tile" :href="card.tile.url" target="_blank" rel="noopener noreferrer" :aria-label="card.label" :title="card.view.title">
+          <div class="tile" role="group" :aria-label="card.label">
             <TileCard :name="card.tile.name" :icon="card.icon" :view="card.view" />
-          </a>
+          </div>
         </li>
       </ul>
     </div>
@@ -197,17 +199,6 @@ a {
   display: block;
   height: 100%;
   border-radius: var(--radius-lg);
-}
-.tile:hover :deep(.tile-body) {
-  border-color: var(--color-border-btn-hover);
-  background: var(--color-bg-control-hover);
-}
-.tile:hover :deep(.tile-body.is-down) {
-  background: oklch(0.24 0.05 27);
-}
-.tile:focus-visible {
-  outline: 2px solid var(--color-text-secondary);
-  outline-offset: 2px;
 }
 
 @media (max-width: 560px) {

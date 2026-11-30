@@ -3,14 +3,17 @@
 The document is built from an allow-list, never by filtering the full data:
 
 - `tiles`: the Home page's tiles marked public (the tile's `public` flag, on by default),
-  read-only: name, address, icon, grid cell, whether the address is checked, and the check's result reduced to `up`, the response time and since when
-  the state holds (no HTTP code, no error text);
+  read-only: name, icon (a bundled icon's slug or an uploaded image), grid cell, whether the
+  address is checked, and the check's result reduced to `up`, the response time and since when
+  the state holds. No address of any kind: not the tile's, not an image URL, no HTTP code or
+  error text (the page shows the tiles without links);
 - `counts`: totals without names (machines, guests, containers) from the NetBox inventory.
 
 Click counters, pin flags, the storage state, the revision, live widget data (Proxmox,
 Portainer, Zigbee, Wi-Fi...), NetBox names and addresses never enter the document.
 """
 
+import re
 from typing import Any
 
 Json = dict[str, Any]
@@ -21,7 +24,7 @@ GUEST_KINDS = ("KVM", "LXC")
 CONTAINER_KIND = "Docker"
 
 #: The fields of a tile that reach the public view.
-TILE_FIELDS = ("id", "name", "url", "icon", "col", "row", "check")
+TILE_FIELDS = ("id", "name", "col", "row", "check")
 
 
 def _status(obj: Json) -> str:
@@ -47,9 +50,21 @@ def build_counts(inventory: Json | None) -> Json:
     }
 
 
+def public_icon(icon: Any) -> str | None:
+    """A bundled icon's slug or an uploaded image; an image URL is an address, so it is left out."""
+    if not isinstance(icon, str) or not icon:
+        return None
+    if icon.startswith("data:image/"):
+        return icon
+    if re.match(r"^[a-z0-9][a-z0-9-]{0,63}$", icon):
+        return icon
+    return None
+
+
 def public_tile(tile: Json, checks: dict[str, Json]) -> Json:
     entry = {key: tile.get(key) for key in TILE_FIELDS}
     entry["check"] = bool(entry["check"])
+    entry["icon"] = public_icon(tile.get("icon"))
     result = checks.get(str(tile.get("id"))) if entry["check"] else None
     # A result for an earlier address does not describe this one.
     if result is not None and result.get("url") == tile.get("url"):

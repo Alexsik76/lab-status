@@ -10,7 +10,7 @@ export interface PublicTileStatus {
 export interface PublicTile {
   id: string
   name: string
-  url: string
+  /** A bundled icon's slug or an uploaded image (`data:image/...`); never an address. */
   icon: string | null
   col: number
   row: number

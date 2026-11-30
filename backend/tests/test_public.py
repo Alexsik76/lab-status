@@ -47,16 +47,19 @@ CHECKS = {
 def test_tiles_are_read_only_and_reduced() -> None:
     doc = build_public(INVENTORY, TILES, CHECKS, "2026-01-02T10:00:00Z")
     assert doc["tiles"] == [
-        {"id": "a1", "name": "Grafana", "url": "https://grafana.example.org", "icon": None, "col": 0, "row": 0,
+        {"id": "a1", "name": "Grafana", "icon": None, "col": 0, "row": 0,
          "check": True, "status": {"up": True, "ms": 26, "since": "2026-01-02T09:00:00Z"}},
-        {"id": "b2", "name": "Recipes", "url": "https://recipes.example.org", "icon": "data:image/png;base64,AAAA",
+        {"id": "b2", "name": "Recipes", "icon": "data:image/png;base64,AAAA",
          "col": 1, "row": 0, "check": True, "status": {"up": False, "ms": None, "since": "2026-01-02T09:58:00Z"}},
-        {"id": "c3", "name": "Moved", "url": "https://new.example.org", "icon": "grafana", "col": 0, "row": 2,
-         "check": True, "status": None},
-        {"id": "d4", "name": "Docs", "url": "https://docs.example.org", "icon": None, "col": 3, "row": 2,
-         "check": False, "status": None},
+        {"id": "c3", "name": "Moved", "icon": "grafana", "col": 0, "row": 2, "check": True, "status": None},
+        {"id": "d4", "name": "Docs", "icon": None, "col": 3, "row": 2, "check": False, "status": None},
     ]
     assert doc["updatedAt"] == "2026-01-02T10:00:00Z"
+
+
+def test_icon_urls_are_left_out() -> None:
+    tile = {**TILES[0], "icon": "http://192.0.2.9/favicon.png"}
+    assert build_public(None, [tile], {}, None)["tiles"][0]["icon"] is None
 
 
 def test_only_public_tiles() -> None:
@@ -76,12 +79,13 @@ def test_only_allowed_keys() -> None:
     doc = build_public(INVENTORY, TILES, CHECKS, None)
     assert set(doc) == {"tiles", "counts", "updatedAt"}
     for tile in doc["tiles"]:
-        assert set(tile) == {"id", "name", "url", "icon", "col", "row", "check", "status"}
+        assert set(tile) == {"id", "name", "icon", "col", "row", "check", "status"}
         assert tile["status"] is None or set(tile["status"]) == {"up", "ms", "since"}
 
 
 def test_no_private_data_leaks() -> None:
     text = json.dumps(build_public(INVENTORY, TILES, CHECKS, None))
+    assert "example.org" not in text and "http" not in text
     for private in ("192.0.2.", "core-switch", "hv-one", "vm-docker", "clicks", "pinned", "widget",
                     "connection failed", "old.example.org", "storage", "revision"):
         assert private not in text

@@ -559,19 +559,24 @@ page. `backend/tests/test_public_port.py` runs nginx with that file and checks i
 `8081` is unchanged.
 
 **What is public.** The Home page's tiles whose "Публічна" flag is set in the tile editor
-(the tile field `public`; tiles saved before the flag existed count as public), read-only: no
-editing, import or export, no other pages, no click counting. The header shows the totals.
+(the tile field `public`; tiles saved before the flag existed count as public), for viewing
+only: icon, name and state. They are not links, and no address appears anywhere (not in the
+text, a tooltip or the page's markup, not in the data). No editing, import or export, no other
+pages. The header shows the totals. A tile whose logo is found only by its address (not by its
+name) shows a letter there; choose the icon in the editor to fix that. Icons given as an image
+URL are not shown (a letter instead); uploaded images and bundled icons are.
 
 **`GET /api/public`** is built from an allow-list (`backend/app/public.py`):
 
 ```
-{ "tiles":     [{ "id", "name", "url", "icon", "col", "row", "check",
+{ "tiles":     [{ "id", "name", "icon", "col", "row", "check",
                   "status": { "up", "ms", "since" } | null }],
   "counts":    { "machines", "guests", "containers" },
   "updatedAt": ISO time of the last tile check round, or null }
 ```
 
-`status` is the tile's reachability check reduced to its result (no HTTP code, no error text);
+`icon` is a bundled icon's slug or an uploaded image, else null. `status` is the tile's
+reachability check reduced to its result (no HTTP code, no error text);
 null when the tile is not checked or has no result for its current address yet. Live widget
 data (Proxmox load, containers, Zigbee, Wi-Fi, NAS fill), click counters, pin flags and the
 storage state are not included. Counts leave out objects with status `inventory`; guests are
