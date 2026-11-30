@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import HeaderTitle from '../components/HeaderTitle.vue'
 import LangSwitch from '../components/LangSwitch.vue'
+import PageSwitch from '../components/PageSwitch.vue'
 import ViewSwitch from '../components/ViewSwitch.vue'
 import { lang, t } from '../i18n'
 import { handoffQuery } from '../presentation/route'
-import { useElementSize, useIntervalFn } from '@vueuse/core'
+import { useIntervalFn } from '@vueuse/core'
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import TileCard from '../components/TileCard.vue'
-import { flowOrder, gridExtent } from '../domain/tiles'
+import { useTileClock, useTileGrid } from '../composables/useTileGrid'
+import { flowOrder } from '../domain/tiles'
 import InfoPanels from '../components/InfoPanels.vue'
 import { powerView, proxmoxView, truenasView, wanView } from '../presentation/panels'
 import { resolveIcon } from '../presentation/tileIcons'
@@ -92,14 +95,11 @@ const lab = computed(() => mode.value === 'lab' && labTiles.value !== null)
 /** The full page's address for a page of it (`#/hosts`, ...), with this page's language handed over. */
 const fullBase = computed(() => (SITE.fullUrl ? (SITE.fullUrl.endsWith('/') ? SITE.fullUrl : `${SITE.fullUrl}/`) : ''))
 /** The lab view's page switch, as on the full page: Home is this page, the others open there. */
-const labPages = computed(() => {
-  const pages = t().header.pages
-  return [
-    { href: `${fullBase.value}#/hosts${handoffQuery(lang.value)}`, text: pages.hosts },
-    { href: `${fullBase.value}#/topology${handoffQuery(lang.value)}`, text: pages.topology },
-    { href: `${fullBase.value}#/arp${handoffQuery(lang.value)}`, text: pages.arp },
-  ]
-})
+const labPages = computed(() => ({
+  hosts: `${fullBase.value}#/hosts${handoffQuery(lang.value)}`,
+  topology: `${fullBase.value}#/topology${handoffQuery(lang.value)}`,
+  arp: `${fullBase.value}#/arp${handoffQuery(lang.value)}`,
+}))
 
 function leaveLab(): void {
   mode.value = 'public'
@@ -219,35 +219,13 @@ const panels = computed(() => {
 
 const summary = computed(() => (doc.value ? countsLine(doc.value.counts) : ''))
 
-/** The Home page's grid: the same cell and gap, the saved layout when it fits, else reading order. */
-const CELL_W = 214
-const CELL_H = 84
-const GAP = 12
-
-const gridWrap = ref<HTMLElement | null>(null)
-const { width } = useElementSize(gridWrap)
 const tiles = computed<(PublicTile | LabCard)[]>(() =>
   lab.value ? labCards(labTiles.value!, doc.value?.tiles ?? []) : doc.value?.tiles ?? [],
 )
-const fitColumns = computed(() => Math.max(1, Math.floor((width.value + GAP) / (CELL_W + GAP))))
-const extent = computed(() => gridExtent(tiles.value))
-const placed = computed(() => extent.value.cols <= fitColumns.value)
+/** The Home page's grid: the same cell and gap, the saved layout when it fits, else reading order. */
+const { gridWrap, placed, gridStyle, cellStyle } = useTileGrid(tiles)
 
-const gridStyle = computed(() =>
-  placed.value
-    ? {
-        gridTemplateColumns: `repeat(${fitColumns.value}, ${CELL_W}px)`,
-        gridTemplateRows: `repeat(${Math.max(1, extent.value.rows)}, ${CELL_H}px)`,
-      }
-    : { gridTemplateColumns: `repeat(auto-fill, minmax(min(${CELL_W}px, 100%), 1fr))`, gridAutoRows: `${CELL_H}px` },
-)
-const cellStyle = (tile: PublicTile) => (placed.value ? { gridColumn: tile.col + 1, gridRow: tile.row + 1 } : {})
-
-/** The clock of "down for N min", moved twice a minute. */
-const now = shallowRef(new Date())
-useIntervalFn(() => {
-  now.value = new Date()
-}, 30_000)
+const now = useTileClock()
 
 /** No live widgets on the public page: only the reachability of each address. */
 const LIVE: TileLiveContext = {
@@ -285,19 +263,13 @@ const cards = computed(() =>
 </script>
 
 <template>
-  <main class="public-app">
+  <main class="page-frame public-app">
     <header class="public-header">
-      <span class="homelab-title">homelab</span>
-      <!-- A fixed slot: the counts after it stay put when the switch appears or hides. -->
-      <span class="view-slot">
+      <HeaderTitle :summary="summary || null">
         <ViewSwitch v-if="available" :key="switchKey" :current="lab ? 'lab' : 'public'" :href="SITE.fullUrl ?? ''" @go="toggleView" />
-      </span>
-      <span v-if="summary" class="homelab-counts">{{ summary }}</span>
+      </HeaderTitle>
       <Transition name="lab-fade">
-        <nav v-if="lab" class="lab-pages" :aria-label="t().publicPage.lab.label">
-          <span class="lab-page is-active" aria-current="page">{{ t().header.pages.home }}</span>
-          <a v-for="page in labPages" :key="page.href" class="lab-page" :href="page.href">{{ page.text }}</a>
-        </nav>
+        <PageSwitch v-if="lab" class="lab-pages" current="home" :hrefs="labPages" :aria-label="t().publicPage.lab.label" />
       </Transition>
       <LangSwitch class="public-lang" />
     </header>
@@ -320,7 +292,7 @@ const cards = computed(() =>
       <p v-if="failed && !doc" class="notice">{{ t().publicPage.unavailable }}</p>
       <p v-else-if="doc && cards.length === 0" class="notice">{{ t().publicPage.noTiles }}</p>
       <ul v-if="cards.length" class="tiles-grid" :style="gridStyle" :aria-label="t().publicPage.services">
-        <li v-for="card in cards" :key="card.tile.id" :style="cellStyle(card.tile)">
+        <li v-for="card in cards" :key="card.tile.id" :style="cellStyle(card.tile.col, card.tile.row)">
           <a v-if="card.url" class="tile is-link tile-raised" :href="card.url" :title="card.view.title" target="_blank" rel="noopener noreferrer">
             <TileCard :name="card.tile.name" :icon="card.icon" :view="card.view" />
           </a>
@@ -333,30 +305,8 @@ const cards = computed(() =>
   </main>
 </template>
 
-<style>
-*, *::before, *::after {
-  box-sizing: border-box;
-}
-body {
-  margin: 0;
-  background: var(--color-bg-page);
-  font-family: var(--font-sans);
-  color: var(--color-text-primary);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-a {
-  color: inherit;
-  text-decoration: none;
-}
-</style>
-
 <style scoped>
 .public-app {
-  min-height: 100vh;
-  padding: 18px 28px 24px;
-  display: flex;
-  flex-direction: column;
   gap: 22px;
 }
 
@@ -375,27 +325,6 @@ a {
   font-size: 13px;
   color: var(--color-text-dim);
 }
-.homelab-title {
-  font-family: var(--font-sans);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--color-text-title);
-}
-/* Holds the view switch, or keeps its place when the switch is not shown. */
-.view-slot {
-  display: inline-flex;
-  flex: none;
-  align-self: center;
-  width: 160px;
-  height: 24px;
-}
-
-.homelab-counts {
-  color: var(--color-text-muted);
-  font-size: 12px;
-}
-
 .tiles-wrap {
   min-width: 0;
 }
@@ -443,44 +372,9 @@ a {
 /* The lab view: the full page's page switch (Home is this page), at the right before the language switch. */
 .lab-pages {
   margin-left: auto;
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 2px;
-  height: var(--header-control-height);
-  padding: 3px;
-  border: 1px solid var(--color-border-guest);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-slot);
-  font-family: var(--font-mono);
-}
-.lab-page {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 92px;
-  padding: 5px 16px;
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  letter-spacing: 0.03em;
-  color: var(--color-text-muted);
-  transition: color 0.18s ease, background-color 0.18s ease;
-}
-.lab-page.is-active {
-  color: var(--color-text-host);
-  background: var(--color-bg-hover);
-  box-shadow: inset 0 0 0 1px var(--color-border-btn-hover);
-}
-a.lab-page:hover {
-  color: var(--color-text-secondary);
-  background: var(--color-bg-control-hover);
 }
 .lab-pages + .public-lang {
   margin-left: 0;
-}
-a.lab-page:focus-visible {
-  outline: 1px solid var(--color-border-btn-hover);
-  outline-offset: 1px;
 }
 .lab-fade-enter-active,
 .lab-fade-leave-active {
@@ -500,20 +394,6 @@ a.lab-page:focus-visible {
   font-family: var(--font-mono);
   font-size: 12px;
 }
-.tb-btn {
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  padding: 4px 10px;
-  color: var(--color-text-dim);
-  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
-}
-.tb-btn:hover,
-.tb-btn:focus-visible {
-  color: var(--color-text-secondary);
-  background: var(--color-bg-control-hover);
-  border-color: var(--color-border-guest);
-}
-
 @media (max-width: 1100px) {
   .lab-pages + .public-lang {
     margin-left: auto;
@@ -522,7 +402,7 @@ a.lab-page:focus-visible {
     order: 10;
     width: 100%;
   }
-  .lab-page {
+  .lab-pages :deep(.switch-item) {
     min-width: 0;
     padding: 5px 4px;
   }

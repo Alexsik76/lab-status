@@ -1,0 +1,67 @@
+/* The page base shared by the full and the public page. */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--color-bg-page);
+  font-family: var(--font-sans);
+  color: var(--color-text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+a:hover {
+  color: inherit;
+}
+
+/* The page frame: the full page's root and the public page's root. */
+.page-frame {
+  width: 100%;
+  min-height: 100vh;
+  padding: 18px 28px 24px;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg-page);
+}
+
+/* A toolbar button above the tiles ("Edit", "Export", ...): a button or a link. */
+.tb-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 4px 10px;
+  color: var(--color-text-dim);
+  font: inherit;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+.tb-btn:hover:not(:disabled) {
+  color: var(--color-text-secondary);
+  background: var(--color-bg-control-hover);
+  border-color: var(--color-border-guest);
+}
+.tb-btn.is-active {
+  color: var(--color-text-title);
+  background: var(--color-bg-spine);
+  border-color: var(--color-border-btn-hover);
+}
+.tb-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.tb-btn:focus-visible {
+  outline: 1px solid var(--color-text-accent);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb-btn {
+    transition: none;
+  }
+}

@@ -1,20 +1,19 @@
 <script setup lang="ts">
-import { useElementSize, useEventListener, useIntervalFn } from '@vueuse/core'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { useEventListener } from '@vueuse/core'
+import { computed, ref, watch } from 'vue'
+import { CELL_H, CELL_W, GAP, useTileClock, useTileGrid } from '../composables/useTileGrid'
 import {
   cellKey,
   exportDocument,
   exportFileName,
   firstFreeCell,
   flowOrder,
-  gridExtent,
   ImportError,
   moveTile,
   newTileId,
   parseImport,
   removeTile,
   upsertTile,
-  GRID_COLUMNS,
   GRID_ROWS,
 } from '../domain/tiles'
 import { t } from '../i18n'
@@ -38,19 +37,6 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ save: [tiles: Tile[]]; open: [id: string]; dismissError: [] }>()
 
-/** One cell: the tile of the approved design (214 x 84) and the gap between cells. */
-const CELL_W = 214
-const CELL_H = 84
-const GAP = 12
-
-const gridWrap = ref<HTMLElement | null>(null)
-const { width } = useElementSize(gridWrap)
-/** Columns that fit the page (at least one). */
-const fitColumns = computed(() => Math.max(1, Math.min(GRID_COLUMNS, Math.floor((width.value + GAP) / (CELL_W + GAP)))))
-const extent = computed(() => gridExtent(props.tiles))
-/** The saved layout fits the screen: tiles stand in their cells; otherwise they flow in reading order. */
-const placed = computed(() => extent.value.cols <= fitColumns.value)
-
 const editing = ref(props.startEditing === true)
 watch(
   () => props.startEditing,
@@ -59,13 +45,12 @@ watch(
   },
 )
 const canArrange = computed(() => editing.value && placed.value && props.writable)
-const rows = computed(() => Math.max(1, extent.value.rows + (canArrange.value ? 1 : 0)))
+const { gridWrap, fitColumns, placed, rows, gridStyle, cellStyle } = useTileGrid(
+  () => props.tiles,
+  () => (canArrange.value ? 1 : 0),
+)
 
-/** The clock of "down for N min", moved twice a minute. */
-const now = shallowRef(new Date())
-useIntervalFn(() => {
-  now.value = new Date()
-}, 30_000)
+const now = useTileClock()
 
 const cards = computed(() =>
   (placed.value ? props.tiles : flowOrder(props.tiles)).map((tile) => ({
@@ -86,17 +71,6 @@ const emptyCells = computed(() => {
   }
   return cells
 })
-
-const gridStyle = computed(() =>
-  placed.value
-    ? {
-        gridTemplateColumns: `repeat(${fitColumns.value}, ${CELL_W}px)`,
-        gridTemplateRows: `repeat(${rows.value}, ${CELL_H}px)`,
-      }
-    : { gridTemplateColumns: `repeat(auto-fill, minmax(min(${CELL_W}px, 100%), 1fr))`, gridAutoRows: `${CELL_H}px` },
-)
-
-const cellStyle = (col: number, row: number) => (placed.value ? { gridColumn: col + 1, gridRow: row + 1 } : {})
 
 // ---- editing ----
 
@@ -410,31 +384,6 @@ function applyImport() {
   flex: 1;
 }
 
-.tb-btn {
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  padding: 4px 10px;
-  color: var(--color-text-dim);
-  font: inherit;
-  cursor: pointer;
-  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
-}
-.tb-btn:hover:not(:disabled) {
-  color: var(--color-text-secondary);
-  background: var(--color-bg-control-hover);
-  border-color: var(--color-border-guest);
-}
-.tb-btn.is-active {
-  color: var(--color-text-title);
-  background: var(--color-bg-spine);
-  border-color: var(--color-border-btn-hover);
-}
-.tb-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-.tb-btn:focus-visible,
 .link-btn:focus-visible,
 .tile:focus-visible,
 .tile-slot:focus-visible {
@@ -549,7 +498,6 @@ function applyImport() {
 
 @media (prefers-reduced-motion: reduce) {
   .tile,
-  .tb-btn,
   .tile-slot {
     transition: none;
   }
