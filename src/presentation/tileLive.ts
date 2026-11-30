@@ -1,4 +1,5 @@
 import type { SparklineData } from '../domain/model'
+import { pluralUk, t } from '../i18n'
 import type { Tile, TileCheck, TileWidget } from '../types/tiles'
 
 /**
@@ -42,39 +43,19 @@ export interface TileView {
   title: string
 }
 
-/** Ukrainian plural: `forms` for 1, 2-4, 5+ (21 -> 1, 12 -> 5+). */
-export function plural(n: number, forms: readonly [string, string, string]): string {
-  const mod10 = n % 10
-  const mod100 = n % 100
-  if (mod10 === 1 && mod100 !== 11) return forms[0]
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return forms[1]
-  return forms[2]
-}
-
-const count = (n: number, forms: readonly [string, string, string]) => `${n} ${plural(n, forms)}`
+/** Ukrainian plural (kept for callers of this module). */
+export const plural = pluralUk
 
 /** How long ago, short: `<1 хв`, `14 хв`, `3 год`, `2 дн`. */
 export function agoText(since: string | null | undefined, now: Date): string {
   const at = since ? Date.parse(since) : NaN
   if (!Number.isFinite(at)) return ''
-  const minutes = Math.floor(Math.max(0, now.getTime() - at) / 60_000)
-  if (minutes < 1) return '<1 хв'
-  if (minutes < 60) return `${minutes} хв`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 48) return `${hours} год`
-  return `${Math.floor(hours / 24)} дн`
-}
-
-const ERRORS: Record<string, string> = {
-  'timed out': 'час очікування вичерпано',
-  'connection failed': "з'єднання не встановлено",
-  'invalid HTTP response': 'хибна відповідь HTTP',
-  'network error': 'помилка мережі',
+  return t().tileLive.ago(Math.floor(Math.max(0, now.getTime() - at) / 60_000))
 }
 
 function failureText(check: TileCheck): string {
   if (check.code >= 500) return `HTTP ${check.code}`
-  return ERRORS[check.error] ?? (check.error || 'немає відповіді')
+  return t().tileLive.errors[check.error] ?? (check.error || t().tileLive.noAnswer)
 }
 
 /** The special data line, or null when its source has nothing yet. */
@@ -86,11 +67,7 @@ export function widgetText(
     case 'portainer': {
       const c = ctx.containers
       if (!c) return null
-      const forms = ['контейнер', 'контейнери', 'контейнерів'] as const
-      const containers = c.running === c.total ? count(c.total, forms) : `${c.running} із ${count(c.total, forms)}`
-      const nodes = count(c.nodes, ['нода', 'ноди', 'нод'])
-      const stacks = count(c.stacks, ['стек', 'стеки', 'стеків'])
-      return { text: `${nodes} · ${stacks}`, extra: containers, spark: null }
+      return { text: t().tileLive.nodesStacks(c.nodes, c.stacks), extra: t().tileLive.containers(c.running, c.total), spark: null }
     }
     case 'proxmox':
       return ctx.proxmox ? { text: `CPU ${ctx.proxmox.cpuPct}%`, spark: ctx.proxmox.spark } : null
@@ -104,22 +81,18 @@ export function widgetText(
     case 'netbox': {
       const l = ctx.lab
       if (!l) return null
-      return {
-        text: `${count(l.machines, ['машина', 'машини', 'машин'])} · ${l.guests} ВМ`,
-        spark: null,
-      }
+      return { text: t().tileLive.lab(l.machines, l.guests), spark: null }
     }
     case 'labstatus': {
       const s = ctx.sources
       if (!s || !s.total) return null
-      const forms = ['джерело', 'джерела', 'джерел'] as const
-      return { text: s.live === s.total ? count(s.total, forms) : `${s.live} із ${count(s.total, forms)}`, spark: null }
+      return { text: t().tileLive.sources(s.live, s.total), spark: null }
     }
     case 'truenas': {
       const n = ctx.nas
       if (!n || n.total <= 0) return null
       const pct = Math.round((n.used / n.total) * 100)
-      const fill = `${pct}% з ${sizeText(n.total)}`
+      const fill = t().tileLive.fill(pct, sizeText(n.total))
       return { text: n.problem ? `${n.problem} · ${pct}%` : fill, spark: null }
     }
     default:
@@ -127,9 +100,9 @@ export function widgetText(
   }
 }
 
-/** Binary size, one decimal with a comma: `6,5 ТБ`, `512 ГБ`. */
+/** Binary size, one decimal (the language's separator): `6,5 ТБ` / `6.5 TB`, `512 ГБ`. */
 export function sizeText(bytes: number): string {
-  const units = ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ', 'ПБ']
+  const units = t().tileLive.sizeUnits
   let value = bytes
   let unit = 0
   while (value >= 1024 && unit < units.length - 1) {
@@ -137,7 +110,7 @@ export function sizeText(bytes: number): string {
     unit++
   }
   const digits = value >= 100 || unit === 0 ? 0 : 1
-  return `${value.toFixed(digits).replace('.', ',')} ${units[unit]}`
+  return `${t().panels.decimal(value, digits)} ${units[unit]}`
 }
 
 /**
@@ -168,7 +141,7 @@ export function tileView(
     return { dot: null, down: false, text: special?.text ?? '', extra: special?.extra ?? null, spark: special?.spark ?? null, title: tile.url }
   }
   if (!ctx.online) {
-    return { dot: 'unknown', down: false, text: 'стан невідомий', spark: null, title: `${tile.url}\nНемає зв'язку із сервером дашборда.` }
+    return { dot: 'unknown', down: false, text: t().common.unknownState, spark: null, title: `${tile.url}\n${t().common.noServer}` }
   }
   // A check of an earlier address does not describe this one.
   if (!check || check.url !== tile.url) {
@@ -179,13 +152,12 @@ export function tileView(
     return {
       dot: 'down',
       down: true,
-      text: ago ? `недоступна · ${ago}` : 'недоступна',
+      text: ago ? t().tileLive.downAgo(ago) : t().tileLive.down,
       spark: null,
-      title: `${tile.url}\nНе відповідає: ${failureText(check)}`,
+      title: t().tileLive.downTitle(tile.url, failureText(check)),
     }
   }
-  const timing = check.ms !== null ? `${check.ms} мс` : ''
-  const title = `${tile.url}\nДоступна: HTTP ${check.code}${timing ? `, ${timing}` : ''}`
+  const title = t().tileLive.upTitle(tile.url, check.code, check.ms)
   if (special) return { dot: 'up', down: false, text: special.text, extra: special.extra ?? null, spark: special.spark, title }
   return { dot: 'up', down: false, text: '', spark: null, title }
 }
@@ -237,7 +209,7 @@ export function truenasFill(
   for (const p of pools) {
     if (typeof p.size !== 'number' || p.size <= 0 || typeof p.allocated !== 'number') continue
     if (!best || p.size > best.total) {
-      best = { used: p.allocated, total: p.size, problem: p.healthy === false ? p.status ?? 'помилка' : null }
+      best = { used: p.allocated, total: p.size, problem: p.healthy === false ? p.status ?? t().tileLive.poolError : null }
     }
   }
   return best

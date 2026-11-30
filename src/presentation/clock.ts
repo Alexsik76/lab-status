@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 /**
  * The binary refresh clock in the header: the age of the data in whole seconds, in binary.
  * Pure helpers; the component only draws them.
@@ -45,16 +46,12 @@ export function clockColor(fraction: number): Rgb {
 
 export const rgb = ([r, g, b]: Rgb): string => `rgb(${r}, ${g}, ${b})`
 
-/** "12 s ago", "4 min 5 s ago", "2 h 3 min ago". */
+/** "12 s ago", "4 min 5 s ago", "2 h 3 min ago" (in the interface language). */
 export function formatAge(seconds: number): string {
-  if (seconds < 60) return `${seconds} s ago`
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes} min ${seconds % 60} s ago`
-  return `${Math.floor(minutes / 60)} h ${minutes % 60} min ago`
+  return t().clock.ago(seconds)
 }
 
 /** Coarse age for a banner that re-renders rarely: "just now", "5 min ago", "2 h 3 min ago". */
 export function formatSince(seconds: number): string {
-  if (seconds < 60) return 'just now'
-  return formatAge(seconds - (seconds % 60)).replace(' 0 s', '')
+  return seconds < 60 ? t().clock.justNow : t().clock.ago(seconds, true)
 }

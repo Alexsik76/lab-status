@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { parsePanels } from '../public/api'
 import type { PowerData, WanData } from '../types/panels'
 import {
@@ -12,6 +12,12 @@ import {
   wanView,
   wattText,
 } from './panels'
+import { lang } from '../i18n'
+
+// The texts checked here are the Ukrainian ones.
+beforeEach(() => {
+  lang.value = 'uk'
+})
 
 const NOW = new Date('2026-01-10T12:00:00Z')
 const t0 = NOW.getTime() / 1000

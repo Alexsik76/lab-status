@@ -1,6 +1,7 @@
 import type { DatacenterSummary } from '../presentation/panels'
 import type { PowerData, WanData } from '../types/panels'
 import type { PublicCounts, PublicDocument, PublicPanels, PublicPool, PublicTile } from '../types/public'
+import { t } from '../i18n'
 
 export const PUBLIC_URL = '/api/public'
 
@@ -136,9 +137,5 @@ export async function fetchPublic(signal?: AbortSignal): Promise<PublicDocument>
 
 /** The line under the title: "5 machines · 8 guests · 22 containers". */
 export function countsLine(counts: PublicCounts): string {
-  const parts: string[] = []
-  if (counts.machines !== null) parts.push(`${counts.machines} machines`)
-  if (counts.guests !== null) parts.push(`${counts.guests} guests`)
-  if (counts.containers !== null) parts.push(`${counts.containers} containers`)
-  return parts.join(' · ')
+  return t().publicPage.counts(counts.machines, counts.guests, counts.containers)
 }

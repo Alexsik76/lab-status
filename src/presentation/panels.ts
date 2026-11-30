@@ -1,6 +1,7 @@
 import type { PowerData, WanData } from '../types/panels'
 import type { SourceStatus } from '../types/stream'
-import { plural, sizeText } from './tileLive'
+import { t } from '../i18n'
+import { sizeText } from './tileLive'
 
 /**
  * View models of the Home page's information panels (link, Proxmox, TrueNAS, power), built
@@ -15,26 +16,21 @@ export interface Badge {
   title?: string
 }
 
-const comma = (value: number, digits: number) => value.toFixed(digits).replace('.', ',')
+const comma = (value: number, digits: number) => t().panels.decimal(value, digits)
 
 /** `42,6 Мбіт/с` as a value and a unit; below 1 Mbit/s in kbit/s, from 1 Gbit/s in Gbit/s. */
 export function rateText(bps: number | null): { value: string; unit: string } {
   if (bps === null || !Number.isFinite(bps)) return { value: '—', unit: '' }
-  if (bps >= 1e9) return { value: comma(bps / 1e9, 2), unit: 'Гбіт/с' }
-  if (bps >= 1e6) return { value: comma(bps / 1e6, bps >= 1e8 ? 0 : 1), unit: 'Мбіт/с' }
-  return { value: String(Math.round(bps / 1e3)), unit: 'кбіт/с' }
+  const unit = t().panels.rate
+  if (bps >= 1e9) return { value: comma(bps / 1e9, 2), unit: unit.g }
+  if (bps >= 1e6) return { value: comma(bps / 1e6, bps >= 1e8 ? 0 : 1), unit: unit.m }
+  return { value: String(Math.round(bps / 1e3)), unit: unit.k }
 }
 
 /** A span, two units at most: `12 д 4 год`, `1 год 40 хв`, `12 хв`, `<1 хв`. */
 export function spanText(seconds: number): string {
   const minutes = Math.floor(Math.max(0, seconds) / 60)
-  if (minutes < 1) return '<1 хв'
-  const days = Math.floor(minutes / 1440)
-  const hours = Math.floor((minutes % 1440) / 60)
-  const mins = minutes % 60
-  if (days) return hours ? `${days} д ${hours} год` : `${days} д`
-  if (hours) return mins ? `${hours} год ${mins} хв` : `${hours} год`
-  return `${mins} хв`
+  return t().panels.span(Math.floor(minutes / 1440), Math.floor((minutes % 1440) / 60), minutes % 60)
 }
 
 const since = (iso: string | null | undefined, now: Date): number | null => {
@@ -45,14 +41,13 @@ const since = (iso: string | null | undefined, now: Date): number | null => {
 /** `310 Вт`, `1,2 кВт` (absolute value: the sign is the direction, drawn separately). */
 export function wattText(w: number | null): string {
   if (w === null) return '—'
-  const a = Math.abs(w)
-  return a >= 1000 ? `${comma(a / 1000, a >= 10_000 ? 0 : 1)} кВт` : `${Math.round(a)} Вт`
+  return t().panels.watt(Math.abs(w))
 }
 
 function errorBadge(status: SourceStatus | null, hasData: boolean, online: boolean): Badge | null {
-  if (!online) return { tone: 'unknown', text: 'стан невідомий', title: "Немає зв'язку із сервером дашборда." }
+  if (!online) return { tone: 'unknown', text: t().common.unknownState, title: t().common.noServer }
   if (status?.state === 'error') {
-    return { tone: 'down', text: hasData ? 'дані застаріли' : 'немає даних', title: status.error ?? undefined }
+    return { tone: 'down', text: hasData ? t().panels.staleData : t().panels.noData, title: status.error ?? undefined }
   }
   return null
 }
@@ -99,16 +94,16 @@ export function wanView(data: WanData | null, status: SourceStatus | null, onlin
   const failed = errorBadge(status, !!data, online)
   let badge: Badge
   if (failed) badge = failed
-  else if (!data) badge = { tone: 'unknown', text: 'очікування' }
-  else if (data.running === false) badge = { tone: 'down', text: 'немає зв’язку' }
-  else badge = { tone: 'up', text: 'працює' }
+  else if (!data) badge = { tone: 'unknown', text: t().panels.waiting }
+  else if (data.running === false) badge = { tone: 'down', text: t().panels.linkDown }
+  else badge = { tone: 'up', text: t().panels.linkUp }
   const up = since(data?.upSince, now)
   return {
     badge,
     rx: rateText(data?.rxBps ?? null),
     tx: rateText(data?.txBps ?? null),
     chart: data ? wanChart(data.history, now, 296, 78) : null,
-    uptime: up !== null ? `без розривів ${spanText(up)}` : '',
+    uptime: up !== null ? t().panels.uptime(spanText(up)) : '',
   }
 }
 
@@ -265,17 +260,13 @@ export function proxmoxView(summary: DatacenterSummary | null, status: SourceSta
     {
       label: 'CPU',
       pct: Math.round(s.cpu * 100),
-      sub: `з ${s.cores} ${plural(s.cores, ['ядра', 'ядер', 'ядер'])}`,
+      sub: t().panels.ofCores(s.cores),
       spark: sparkPath(s.cpuHistory, 108, 24),
     },
-    { label: 'Пам’ять', pct: pct(s.mem, s.maxmem), sub: `${sizeText(s.mem)} з ${sizeText(s.maxmem)}`, spark: sparkPath(s.memHistory, 108, 24, 0.05) },
+    { label: t().panels.memory, pct: pct(s.mem, s.maxmem), sub: t().panels.of(sizeText(s.mem), sizeText(s.maxmem)), spark: sparkPath(s.memHistory, 108, 24, 0.05) },
   ]
-  if (s.maxdisk > 0) gauges.push({ label: 'Сховище', pct: pct(s.disk, s.maxdisk), sub: `${sizeText(s.disk)} з ${sizeText(s.maxdisk)}`, spark: null })
-  const nodes =
-    s.nodesOnline === s.nodes
-      ? `${s.nodes} ${plural(s.nodes, ['вузол', 'вузли', 'вузлів'])}`
-      : `${s.nodesOnline} з ${s.nodes} ${plural(s.nodes, ['вузла', 'вузлів', 'вузлів'])}`
-  const counts = `${nodes} · ${s.guestsRunning} ${plural(s.guestsRunning, ['гість', 'гості', 'гостей'])}`
+  if (s.maxdisk > 0) gauges.push({ label: t().panels.storage, pct: pct(s.disk, s.maxdisk), sub: t().panels.of(sizeText(s.disk), sizeText(s.maxdisk)), spark: null })
+  const counts = `${t().panels.nodes(s.nodesOnline, s.nodes)} · ${t().panels.guests(s.guestsRunning)}`
   const failed = errorBadge(status, true, online)
   const badge: Badge = failed ?? { tone: s.nodesOnline === s.nodes ? 'up' : 'warn', text: counts }
   return { badge, gauges }
@@ -301,12 +292,7 @@ export interface TrueNasView {
 export const POOL_WARN_PCT = 80
 export const POOL_ALARM_PCT = 90
 
-const dayAgo = (seconds: number) => {
-  const days = Math.floor(seconds / 86400)
-  if (days < 1) return 'сьогодні'
-  if (days === 1) return 'вчора'
-  return `${days} ${plural(days, ['день', 'дні', 'днів'])} тому`
-}
+const dayAgo = (seconds: number) => t().panels.dayAgo(Math.floor(seconds / 86400))
 
 export function truenasView(
   pools:
@@ -333,24 +319,24 @@ export function truenasView(
     .sort((a, b) => (b.size ?? 0) - (a.size ?? 0))
     .map((p): PoolRow => {
       const pct = Math.round(((p.allocated as number) / (p.size as number)) * 100)
-      const disks = typeof p.disks === 'number' && p.disks > 0 ? ` · ${p.disks} ${plural(p.disks, ['диск', 'диски', 'дисків'])}` : ''
+      const disks = typeof p.disks === 'number' && p.disks > 0 ? ` · ${t().panels.disks(p.disks)}` : ''
       return {
         name: p.name,
         pct,
         tone: pct >= POOL_ALARM_PCT ? 'down' : pct >= POOL_WARN_PCT ? 'warn' : 'ok',
-        sub: `${sizeText(p.allocated as number)} з ${sizeText(p.size as number)}${disks}`,
-        problem: p.healthy === false ? p.status ?? 'помилка' : null,
+        sub: `${t().panels.of(sizeText(p.allocated as number), sizeText(p.size as number))}${disks}`,
+        problem: p.healthy === false ? p.status ?? t().panels.poolError : null,
       }
     })
   const sick = pools.filter((p) => p.healthy === false)
   const failed = errorBadge(status, true, online)
   let badge: Badge
   if (failed) badge = failed
-  else if (sick.length) badge = { tone: 'down', text: sick.map((p) => `${p.name}: ${p.status ?? 'помилка'}`).join(', ') }
-  else badge = { tone: 'up', text: pools.length === 1 ? 'пул справний' : 'пули справні' }
+  else if (sick.length) badge = { tone: 'down', text: sick.map((p) => `${p.name}: ${p.status ?? t().panels.poolError}`).join(', ') }
+  else badge = { tone: 'up', text: t().panels.poolsOk(pools.length) }
   // The oldest of the pools' last scrubs: how long the least recently checked data went unchecked.
   const ages = pools.map((p) => since(p.scrubAt, now)).filter((a): a is number => a !== null)
-  const scrub = ages.length ? `перевірка цілісності ${dayAgo(Math.max(...ages))}` : ''
+  const scrub = ages.length ? t().panels.scrub(dayAgo(Math.max(...ages))) : ''
   return { badge, pools: rows, scrub }
 }
 
@@ -390,19 +376,19 @@ export function powerView(data: PowerData | null, status: SourceStatus | null, o
   const outage = since(data.gridChangedAt, now)
   let badge: Badge | null = failed
   if (!badge && data.gridUp === false) {
-    badge = { tone: 'warn', text: outage !== null ? `мережі немає ${spanText(outage)}` : 'мережі немає' }
+    badge = { tone: 'warn', text: t().panels.gridDownFor(outage !== null ? spanText(outage) : null) }
   } else if (!badge && data.gridUp === true) {
-    badge = { tone: 'up', text: 'мережа є' }
+    badge = { tone: 'up', text: t().panels.gridUp }
   }
   const gridDown = data.gridUp === false
   const b = data.battery
   const temp = data.batteryTemp !== null ? `${comma(data.batteryTemp, 0)} °C` : ''
   const state =
-    b === null ? '' : Math.abs(b) < FLOW_MIN_W ? 'батарея в очікуванні' : b > 0 ? `розряд ${wattText(b)}` : `заряд ${wattText(b)}`
+    b === null ? '' : Math.abs(b) < FLOW_MIN_W ? t().panels.batteryIdle : b > 0 ? t().panels.discharge(wattText(b)) : t().panels.charge(wattText(b))
   return {
     badge,
     pv: data.pv !== null ? wattText(data.pv) : null,
-    grid: gridDown ? 'немає' : data.grid !== null ? wattText(data.grid) : null,
+    grid: gridDown ? t().panels.gridNone : data.grid !== null ? wattText(data.grid) : null,
     gridDown,
     load: data.load !== null ? wattText(data.load) : null,
     soc: data.soc,
@@ -412,7 +398,7 @@ export function powerView(data: PowerData | null, status: SourceStatus | null, o
       load: dir(data.load, false),
       battery: dir(b, true),
     },
-    runtime: gridDown && data.runtimeS !== null ? `вистачить приблизно на ${spanText(data.runtimeS)}` : '',
+    runtime: gridDown && data.runtimeS !== null ? t().panels.runtime(spanText(data.runtimeS)) : '',
     battery: [state, temp].filter(Boolean).join(' · '),
   }
 }

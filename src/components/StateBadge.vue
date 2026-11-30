@@ -3,6 +3,7 @@ import { computed, inject, ref } from 'vue'
 import type { State } from '../domain/model'
 import type { StatusPhase } from '../composables/useStatuses'
 import { statusPhaseKey } from '../injection'
+import { t } from '../i18n'
 
 const props = withDefaults(
   defineProps<{
@@ -19,21 +20,14 @@ const props = withDefaults(
 
 const phase = inject(statusPhaseKey, ref<StatusPhase>('ready'))
 
-const LABELS: Record<State, string> = {
-  up: 'up',
-  down: 'down',
-  stopped: 'stopped',
-  unknown: 'unknown',
-}
-
 /** `stopped` comes from NetBox; everything else waits for the status service. */
 const pending = computed(() => phase.value === 'loading' && props.state === 'unknown')
 
 const machineLabel = computed(() => {
-  if (pending.value) return 'checking…'
-  if (props.state === 'up') return 'online'
-  if (props.state === 'down') return 'unreachable'
-  return props.state
+  const m = t().state
+  if (pending.value) return m.checking
+  if (props.state === 'up' || props.state === 'down') return m.machine[props.state]
+  return m.labels[props.state]
 })
 </script>
 
@@ -63,12 +57,12 @@ const machineLabel = computed(() => {
       v-else-if="(variant === 'guest' || variant === 'container') && (state === 'stopped' || state === 'down')"
       class="status-tag"
     >
-      {{ state }}
+      {{ t().state.tags[state] }}
     </span>
 
     <!-- Default variant text -->
     <span v-else-if="variant === 'default'" class="status-text">
-      {{ pending ? 'checking…' : LABELS[state] }}
+      {{ pending ? t().state.checking : t().state.labels[state] }}
     </span>
   </span>
 </template>

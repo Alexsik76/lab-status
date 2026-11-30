@@ -2,6 +2,12 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PublicApp from './PublicApp.vue'
 import { countsLine, parsePublic, PUBLIC_URL } from './api'
+import { lang } from '../i18n'
+
+// The texts checked here are the Ukrainian ones.
+beforeEach(() => {
+  lang.value = 'uk'
+})
 
 const tile = (id: string, col: number, row: number, extra: Record<string, unknown> = {}) => ({
   id, name: id, icon: null, col, row, check: true,
@@ -122,7 +128,7 @@ describe('parsePublic', () => {
   })
 
   it('writes the counts line', () => {
-    expect(countsLine(DOC.counts)).toBe('4 machines · 7 guests · 19 containers')
+    expect(countsLine(DOC.counts)).toBe('4 машини · 7 гостей · 19 контейнерів')
   })
 })
 
@@ -244,12 +250,12 @@ describe('PublicApp', () => {
     expect(tiles).toHaveLength(4)
     expect(wrapper.find('.view-switch').exists()).toBe(false)
     expect(wrapper.html()).not.toContain('example.org')
-    expect(wrapper.find('[title]').exists()).toBe(false)
+    expect(wrapper.find('.tiles-grid [title]').exists()).toBe(false)
     const recipes = tiles.find((t) => t.attributes('aria-label')?.startsWith('recipes'))!
     expect(recipes.attributes('aria-label')).toBe('recipes: недоступна')
     expect(recipes.find('.tile-body').classes()).toContain('is-down')
-    expect(wrapper.text()).toContain('4 machines · 7 guests · 19 containers')
-    expect(wrapper.find('button').exists()).toBe(false)
+    expect(wrapper.text()).toContain('4 машини · 7 гостей · 19 контейнерів')
+    expect(wrapper.find('.tiles-wrap button').exists()).toBe(false)
     expect(wrapper.find('nav').exists()).toBe(false)
     expect(wrapper.find('.home-lost').exists()).toBe(false)
     expect(ws.sent).toEqual([])

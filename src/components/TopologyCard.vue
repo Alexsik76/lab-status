@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { computed } from 'vue'
 import type { Machine, State } from '../domain/model'
 import type { TopologyNode } from '../domain/topology'
@@ -90,8 +91,6 @@ const bodyStyle = computed(() => ({
 /** The NetBox device behind the card (a Wi-Fi client's own id is not one). */
 const focusId = computed(() => props.node.deviceId ?? props.node.id)
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-
 const jacks = computed(() =>
   props.node.ports.map((port) => {
     const at = props.placed.ports.get(port.id) ?? { x: 0, y: 0 }
@@ -135,7 +134,7 @@ const jacks = computed(() =>
     }"
     :data-focus-device="focusId"
     :data-node="node.id"
-    :aria-label="href ? `${node.name}: show on the Hosts page` : undefined"
+    :aria-label="href ? t().topology.showOnHosts(node.name) : undefined"
     @pointerenter="onPointerEnter"
     @pointerleave="endTrace"
     @mouseleave="endTrace"
@@ -171,7 +170,7 @@ const jacks = computed(() =>
         <span v-else-if="line === 'sub'" class="card-text" :title="subtitle">{{ subtitle }}</span>
         <span v-else-if="line === 'ip'" class="card-text">{{ node.ip ?? '' }}</span>
         <span v-else-if="line === 'summary'" class="card-text">
-          {{ machine ? `${plural(machine.guests.length, 'guest')} · ${plural(containerCount, 'container')}` : '—' }}
+          {{ machine ? t().topology.cardCounts(machine.guests.length, containerCount) : '—' }}
         </span>
         <span v-else-if="line === 'load'" class="card-text">
           CPU {{ machine?.metrics?.cpu.currentPct ?? '—' }} · MEM {{ machine?.metrics?.mem.currentPct ?? '—' }}

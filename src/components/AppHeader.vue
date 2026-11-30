@@ -5,7 +5,9 @@ import type { TreeCounts } from '../domain/model'
 import type { StreamState } from '../composables/useEventStream'
 import type { SourceStatuses } from '../composables/useSourceStatuses'
 import type { Page } from '../presentation/route'
+import { t } from '../i18n'
 import HoverTip from './HoverTip.vue'
+import LangSwitch from './LangSwitch.vue'
 import RefreshClock from './RefreshClock.vue'
 import ViewSwitch from './ViewSwitch.vue'
 
@@ -37,18 +39,15 @@ function go(href: string): void {
 const summary = computed(() => {
   const c = props.counts
   if (!c) return null
-  const stopped = c.stoppedGuests ? ` (${c.stoppedGuests} stopped)` : ''
-  return `${c.machines} machines · ${c.guests} guests${stopped} · ${c.containers} containers`
+  return t().header.counts(c.machines, c.guests, c.stoppedGuests, c.containers)
 })
 
-const badgeTip = computed(() => {
-  const n = props.arpDisconnected
-  return `${n} ${n === 1 ? 'address does' : 'addresses do'} not answer: ARP status failed or incomplete`
-})
+const badgeTip = computed(() => t().header.arpBadge(props.arpDisconnected))
 
-const liveText = computed(() =>
-  props.arpPhase === 'live' ? 'live' : props.arpPhase === 'loading' ? 'connecting…' : 'offline',
-)
+const liveText = computed(() => {
+  const m = t().header.arpLive
+  return props.arpPhase === 'live' ? m.live : props.arpPhase === 'loading' ? m.loading : m.offline
+})
 </script>
 
 <template>
@@ -59,16 +58,16 @@ const liveText = computed(() =>
       <span v-if="summary" class="homelab-counts">{{ summary }}</span>
     </div>
 
-    <nav class="page-switch" :class="`on-${page}`" aria-label="Pages">
+    <nav class="page-switch" :class="`on-${page}`" :aria-label="t().header.pagesLabel">
       <span class="switch-thumb" aria-hidden="true"></span>
       <a href="#/" class="switch-item" :class="{ 'is-active': page === 'home' }" :aria-current="page === 'home' ? 'page' : undefined">
-        Home
+        {{ t().header.pages.home }}
       </a>
       <a href="#/hosts" class="switch-item" :class="{ 'is-active': page === 'hosts' }" :aria-current="page === 'hosts' ? 'page' : undefined">
-        Hosts
+        {{ t().header.pages.hosts }}
       </a>
       <a href="#/topology" class="switch-item" :class="{ 'is-active': page === 'topology' }" :aria-current="page === 'topology' ? 'page' : undefined">
-        Topology
+        {{ t().header.pages.topology }}
       </a>
       <a href="#/arp" class="switch-item" :class="{ 'is-active': page === 'arp' }" :aria-current="page === 'arp' ? 'page' : undefined">
         ARP
@@ -79,6 +78,7 @@ const liveText = computed(() =>
     </nav>
 
     <div class="header-right">
+      <LangSwitch />
       <template v-if="page !== 'arp'">
         <RefreshClock
           :statuses="statuses"

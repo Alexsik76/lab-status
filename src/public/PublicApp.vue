@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import LangSwitch from '../components/LangSwitch.vue'
 import ViewSwitch from '../components/ViewSwitch.vue'
+import { t } from '../i18n'
 import { useElementSize, useIntervalFn } from '@vueuse/core'
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import TileCard from '../components/TileCard.vue'
@@ -196,7 +198,8 @@ const cards = computed(() =>
   (placed.value ? tiles.value : flowOrder(tiles.value)).map((tile) => {
     // The tile's address is not known here: the view is computed for an empty one.
     const view = tileView({ url: '', check: tile.check }, check(tile), null, LIVE, now.value)
-    const state = !tile.check ? '' : !tile.status ? ': стан невідомий' : tile.status.up ? ': доступна' : ': недоступна'
+    const states = t().publicPage.tileState
+    const state = !tile.check ? '' : !tile.status ? states.unknown : tile.status.up ? states.up : states.down
     return { tile, icon: resolveIcon({ name: tile.name, url: '', icon: tile.icon }), view: { ...view, title: '' }, label: `${tile.name}${state}` }
   }),
 )
@@ -208,18 +211,19 @@ const cards = computed(() =>
       <span class="homelab-title">homelab</span>
       <ViewSwitch v-if="fullUrl" current="public" :href="fullUrl" @go="goFull" />
       <span v-if="summary" class="homelab-counts">{{ summary }}</span>
+      <LangSwitch class="public-lang" />
     </header>
 
     <p v-if="homeLost" class="notice home-lost" role="status">
-      Дім не на зв'язку<template v-if="lostSince"> з {{ lostSince }}</template>. Показано останні отримані дані.
+      {{ t().publicPage.homeLost(lostSince || null) }}
     </p>
 
     <InfoPanels v-bind="panels" />
 
     <div ref="gridWrap" class="tiles-wrap">
-      <p v-if="failed && !doc" class="notice">Дані тимчасово недоступні.</p>
-      <p v-else-if="doc && cards.length === 0" class="notice">Плиток немає.</p>
-      <ul v-if="cards.length" class="tiles-grid" :style="gridStyle" aria-label="Служби">
+      <p v-if="failed && !doc" class="notice">{{ t().publicPage.unavailable }}</p>
+      <p v-else-if="doc && cards.length === 0" class="notice">{{ t().publicPage.noTiles }}</p>
+      <ul v-if="cards.length" class="tiles-grid" :style="gridStyle" :aria-label="t().publicPage.services">
         <li v-for="card in cards" :key="card.tile.id" :style="cellStyle(card.tile)">
           <div class="tile" role="group" :aria-label="card.label">
             <TileCard :name="card.tile.name" :icon="card.icon" :view="card.view" />
@@ -255,6 +259,11 @@ a {
   display: flex;
   flex-direction: column;
   gap: 22px;
+}
+
+/* The language buttons at the right end of the header. */
+.public-lang {
+  margin-left: auto;
 }
 
 .public-header {

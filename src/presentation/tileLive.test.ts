@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { buildSparkline } from '../domain/proxmox'
 import type { TileCheck } from '../types/tiles'
 import { agoText, nasStorage, truenasFill, plural, proxmoxSummary, sizeText, tileView, widgetText, type TileLiveContext } from './tileLive'
+import { lang } from '../i18n'
+
+// The texts checked here are the Ukrainian ones.
+beforeEach(() => {
+  lang.value = 'uk'
+})
 
 const NOW = new Date('2026-11-29T12:00:00Z')
 const ctx: TileLiveContext = {

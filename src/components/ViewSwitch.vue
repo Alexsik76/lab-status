@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /**
  * One switch between the two views, in the same place on both pages: a short track
- * "public · lab" with a thumb on the current view. The thumb is dragged to the other end (mouse,
+ * "public · lab (in the interface language)" with a thumb on the current view. The thumb is dragged to the other end (mouse,
  * pen or touch); letting go past the middle opens the other view, earlier it springs back.
  * Keyboard: Tab to it, then Space, Enter or an arrow key. A plain click does nothing, so a stray
  * tap on a phone does not leave the page.
  */
 import { computed, ref } from 'vue'
+import { t } from '../i18n'
 
 const props = defineProps<{
   /** The view this page is. */
@@ -24,7 +25,7 @@ let travel = 1
 
 const atLab = computed(() => props.current === 'lab')
 const position = computed(() => drag.value ?? (atLab.value ? 1 : 0))
-const target = computed(() => (atLab.value ? 'public' : 'lab'))
+const target = computed<'public' | 'lab'>(() => (atLab.value ? 'public' : 'lab'))
 
 function down(event: PointerEvent): void {
   if (!track.value) return
@@ -69,12 +70,12 @@ function key(event: KeyboardEvent): void {
     role="switch"
     tabindex="0"
     :aria-checked="atLab"
-    :aria-label="`View: ${current}. Drag or press Space for the ${target} view`"
-    :title="`Drag to ${target}`"
+    :aria-label="t().view.aria(t().view.labels[current], t().view.labels[target])"
+    :title="t().view.title(t().view.labels[target])"
     @keydown="key"
   >
-    <span class="label" :class="{ on: position < 0.5 }">public</span>
-    <span class="label" :class="{ on: position >= 0.5 }">lab</span>
+    <span class="label" :class="{ on: position < 0.5 }">{{ t().view.labels.public }}</span>
+    <span class="label" :class="{ on: position >= 0.5 }">{{ t().view.labels.lab }}</span>
     <span
       class="thumb"
       :style="{ transform: `translateX(calc(${position} * (100% + 2px)))` }"

@@ -3,7 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeEventSource } from '../__fixtures__/fakeEventSource'
 import type { Tile, TilesDocument } from '../types/tiles'
 import { createEventStream, type EventStream } from './useEventStream'
-import { STORAGE_MESSAGES, useTiles } from './useTiles'
+import { messagesOf } from '../i18n'
+import { useTiles } from './useTiles'
+import { lang } from '../i18n'
+
+// The texts checked here are the Ukrainian ones.
+beforeEach(() => {
+  lang.value = 'uk'
+})
+
+const STORAGE_MESSAGES = messagesOf('uk').tiles.storage
 
 const tile = (id: string, col: number): Tile => ({
   id, name: id, url: `https://${id}.example.test`, icon: null, col, row: 0, clicks: 0, pinned: false, check: true, public: true, widget: null,

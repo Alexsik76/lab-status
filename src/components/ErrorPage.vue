@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import LoadingSpinner from './LoadingSpinner.vue'
 
 defineProps<{ message: string; retrying: boolean }>()
@@ -9,7 +10,7 @@ defineEmits<{ retry: [] }>()
   <section class="error-page" role="alert">
     <div class="error-card">
       <div class="error-icon">!</div>
-      <h2 class="error-title">The lab inventory could not be loaded</h2>
+      <h2 class="error-title">{{ t().hosts.errorTitle }}</h2>
       <p class="error-message">{{ message }}</p>
       <button
         type="button"
@@ -18,7 +19,7 @@ defineEmits<{ retry: [] }>()
         @click="$emit('retry')"
       >
         <LoadingSpinner v-if="retrying" />
-        <span>Try again</span>
+        <span>{{ t().hosts.retry }}</span>
       </button>
     </div>
   </section>

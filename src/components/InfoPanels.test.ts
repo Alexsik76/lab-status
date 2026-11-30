@@ -1,7 +1,13 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { powerView, truenasView } from '../presentation/panels'
 import InfoPanels from './InfoPanels.vue'
+import { lang } from '../i18n'
+
+// The texts checked here are the Ukrainian ones.
+beforeEach(() => {
+  lang.value = 'uk'
+})
 
 const NOW = new Date('2026-01-10T12:00:00Z')
 

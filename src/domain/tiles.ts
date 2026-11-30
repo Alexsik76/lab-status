@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { TILE_WIDGETS, type Tile, type TileWidget } from '../types/tiles'
 
 /** Limits of the backend (backend/app/tiles.py). */
@@ -114,10 +115,10 @@ export function parseImport(text: string, cols = 7): ImportResult {
   try {
     raw = JSON.parse(text)
   } catch {
-    throw new ImportError('Файл не є JSON.')
+    throw new ImportError(t().tiles.importNotJson)
   }
   const items = Array.isArray(raw) ? raw : (raw as { tiles?: unknown } | null)?.tiles
-  if (!Array.isArray(items)) throw new ImportError('У файлі немає переліку плиток.')
+  if (!Array.isArray(items)) throw new ImportError(t().tiles.importNoList)
 
   const tiles: Tile[] = []
   const unplaced: Tile[] = []

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { useElementSize } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 import type { ArpPresenceIndex } from '../domain/arp'
@@ -224,12 +225,12 @@ const tags = computed(() => {
 
 <template>
   <section class="topology-page">
-    <NoticeBanner v-if="phase === 'failed'">The topology could not be laid out. {{ error }}</NoticeBanner>
+    <NoticeBanner v-if="phase === 'failed'">{{ t().topology.layoutFailed }} {{ error }}</NoticeBanner>
 
-    <p v-if="!graph && unavailable" class="empty-state">Topology data is unavailable. {{ unavailable }}</p>
-    <p v-else-if="isEmpty" class="empty-state">NetBox has no connected cables between device interfaces.</p>
+    <p v-if="!graph && unavailable" class="empty-state">{{ t().topology.unavailable }} {{ unavailable }}</p>
+    <p v-else-if="isEmpty" class="empty-state">{{ t().topology.empty }}</p>
     <div v-else-if="!placement" class="topo-loading" aria-busy="true">
-      <LoadingSpinner /> <span>Laying out the topology…</span>
+      <LoadingSpinner /> <span>{{ t().topology.layingOut }}</span>
     </div>
 
     <template v-else-if="graph">
@@ -238,10 +239,10 @@ const tags = computed(() => {
           type="button"
           class="zoom-btn"
           :aria-pressed="zoom === 'detail'"
-          :title="zoom === 'whole' ? 'Show the diagram at full size (the page scrolls)' : 'Fit the whole diagram to the page width'"
+          :title="zoom === 'whole' ? t().topology.zoomWholeTitle : t().topology.zoomDetailTitle"
           @click="toggleZoom"
         >
-          {{ zoom === 'whole' ? 'Whole' : 'Detail' }}
+          {{ zoom === 'whole' ? t().topology.zoomWhole : t().topology.zoomDetail }}
         </button>
         <TopologyLayerSwitch :states="layers" @change="onLayer" />
         <TopologyLegend

@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { DeviceHardware } from '../domain/model'
 
 const positive = (n: number | null | undefined): n is number =>
@@ -27,9 +28,12 @@ export function formatHardware(hw: DeviceHardware | null | undefined): string | 
 /** The same figures spelled out, for the tooltip: "4 CPU cores · 16 GB RAM · 5.1 TB storage". */
 export function describeHardware(hw: DeviceHardware | null | undefined): string | null {
   if (!hw) return null
-  const parts: string[] = []
-  if (positive(hw.cpuCores)) parts.push(`${hw.cpuCores} CPU ${hw.cpuCores === 1 ? 'core' : 'cores'}`)
-  if (positive(hw.memoryGb)) parts.push(`${formatSize(hw.memoryGb, false)} RAM`)
-  if (positive(hw.storageGb)) parts.push(`${formatSize(hw.storageGb, false)} storage`)
-  return parts.length > 0 ? parts.join(' · ') : null
+  const m = t().hosts
+  const size = (gb: number) => (gb < 1024 ? m.gb(gb) : m.tb(Math.round((gb / 1024) * 10) / 10))
+  const text = m.hardwareLong(
+    positive(hw.cpuCores) ? hw.cpuCores : null,
+    positive(hw.memoryGb) ? size(hw.memoryGb) : null,
+    positive(hw.storageGb) ? size(hw.storageGb) : null,
+  )
+  return text || null
 }

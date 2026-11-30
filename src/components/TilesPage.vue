@@ -17,6 +17,7 @@ import {
   GRID_COLUMNS,
   GRID_ROWS,
 } from '../domain/tiles'
+import { t } from '../i18n'
 import { resolveIcon, tileWidget } from '../presentation/tileIcons'
 import { tileView, type TileLiveContext } from '../presentation/tileLive'
 import type { Tile, TileChecks } from '../types/tiles'
@@ -264,10 +265,10 @@ async function onImportFile(event: Event) {
   importError.value = null
   try {
     const result = parseImport(await file.text(), fitColumns.value)
-    if (!result.tiles.length) throw new ImportError('У файлі немає жодної плитки з назвою й адресою.')
+    if (!result.tiles.length) throw new ImportError(t().tiles.importNoTiles)
     importPlan.value = { ...result, file: file.name }
   } catch (err) {
-    importError.value = err instanceof ImportError ? err.message : 'Файл не вдалося прочитати.'
+    importError.value = err instanceof ImportError ? err.message : t().tiles.importUnreadable
   }
 }
 
@@ -283,45 +284,44 @@ function applyImport() {
     <slot name="panels"></slot>
     <div class="tiles-toolbar">
       <span v-if="editing" class="toolbar-hint">
-        <template v-if="canArrange">Перетягніть плитку в іншу клітинку (або стрілками); клацання відкриває її налаштування.</template>
-        <template v-else-if="!placed">Розташування не вміщується на цьому екрані; упорядковуйте на ширшому.</template>
+        <template v-if="canArrange">{{ t().tiles.hintArrange }}</template>
+        <template v-else-if="!placed">{{ t().tiles.hintTooNarrow }}</template>
       </span>
       <span class="spacer"></span>
       <template v-if="writable">
-        <button v-if="editing" type="button" class="tb-btn" @click="addAt()">+ Плитка</button>
+        <button v-if="editing" type="button" class="tb-btn" @click="addAt()">{{ t().tiles.add }}</button>
         <button type="button" class="tb-btn" :class="{ 'is-active': editing }" @click="editing = !editing">
-          {{ editing ? 'Готово' : 'Змінити' }}
+          {{ editing ? t().tiles.done : t().tiles.edit }}
         </button>
       </template>
-      <button type="button" class="tb-btn" :disabled="!tiles.length" @click="exportTiles">Експорт</button>
-      <button v-if="writable" type="button" class="tb-btn" @click="importInput?.click()">Імпорт</button>
+      <button type="button" class="tb-btn" :disabled="!tiles.length" @click="exportTiles">{{ t().tiles.export }}</button>
+      <button v-if="writable" type="button" class="tb-btn" @click="importInput?.click()">{{ t().tiles.import }}</button>
       <input ref="importInput" type="file" accept="application/json,.json" class="visually-hidden" @change="onImportFile" />
     </div>
 
     <NoticeBanner v-if="storageMessage && loaded">{{ storageMessage }}</NoticeBanner>
     <NoticeBanner v-if="saveError" kind="error">
       {{ saveError }}
-      <button type="button" class="link-btn" @click="emit('dismissError')">Закрити</button>
+      <button type="button" class="link-btn" @click="emit('dismissError')">{{ t().common.close }}</button>
     </NoticeBanner>
     <NoticeBanner v-if="importError" kind="error">
       {{ importError }}
-      <button type="button" class="link-btn" @click="importError = null">Закрити</button>
+      <button type="button" class="link-btn" @click="importError = null">{{ t().common.close }}</button>
     </NoticeBanner>
     <NoticeBanner v-if="importPlan">
-      У файлі {{ importPlan.file }} плиток: {{ importPlan.tiles.length }}<template v-if="importPlan.skipped">
-        (пропущено без назви чи адреси: {{ importPlan.skipped }})</template>.
-      Замінити ними нинішній перелік ({{ tiles.length }})?
-      <button type="button" class="link-btn" @click="applyImport">Замінити</button>
-      <button type="button" class="link-btn" @click="importPlan = null">Скасувати</button>
+      {{ t().tiles.importSummary(importPlan.file, importPlan.tiles.length) }}<template v-if="importPlan.skipped">{{ t().tiles.importSkipped(importPlan.skipped) }}</template>.
+      {{ t().tiles.importReplace(tiles.length) }}
+      <button type="button" class="link-btn" @click="applyImport">{{ t().tiles.replace }}</button>
+      <button type="button" class="link-btn" @click="importPlan = null">{{ t().common.cancel }}</button>
     </NoticeBanner>
 
     <div ref="gridWrap" class="tiles-wrap">
-      <p v-if="!loaded" class="tiles-empty">Завантаження плиток…</p>
+      <p v-if="!loaded" class="tiles-empty">{{ t().tiles.loading }}</p>
       <div v-else-if="!tiles.length && !editing" class="tiles-empty">
-        Плиток ще немає.
+        {{ t().tiles.empty }}
         <template v-if="writable">
-          <button type="button" class="link-btn" @click="editing = true; addAt()">Додайте першу</button>
-          або завантажте перелік із файла кнопкою «Імпорт».
+          <button type="button" class="link-btn" @click="editing = true; addAt()">{{ t().tiles.addFirst }}</button>
+          {{ t().tiles.orImport }}
         </template>
       </div>
       <div v-else ref="gridEl" class="tiles-grid" :class="{ 'is-placed': placed }" :style="gridStyle">
@@ -332,7 +332,7 @@ function applyImport() {
           class="tile-slot"
           :class="{ 'is-target': drag?.moved && drag.target?.col === cell.col && drag.target?.row === cell.row }"
           :style="cellStyle(cell.col, cell.row)"
-          :aria-label="`Додати плитку в клітинку ${cell.col + 1}, ${cell.row + 1}`"
+          :aria-label="t().tiles.addAt(cell.col + 1, cell.row + 1)"
           @click="addAt(cell)"
         >+</button>
 
@@ -350,7 +350,7 @@ function applyImport() {
           :title="editing ? undefined : card.view.title"
           :tabindex="editing ? 0 : undefined"
           :role="editing ? 'button' : undefined"
-          :aria-label="editing ? `${card.tile.name}: змінити або перемістити` : undefined"
+          :aria-label="editing ? t().tiles.editTile(card.tile.name) : undefined"
           :target="editing ? undefined : '_blank'"
           rel="noopener"
           draggable="false"
@@ -360,7 +360,7 @@ function applyImport() {
           @keydown="onTileKey($event, card.tile)"
         >
           <TileCard :name="card.tile.name" :icon="card.icon" :view="card.view" />
-          <span v-if="editing && card.tile.pinned" class="tile-pin" title="Закріплена">⌖</span>
+          <span v-if="editing && card.tile.pinned" :title="t().tiles.pinned" class="tile-pin">⌖</span>
         </component>
       </div>
     </div>
