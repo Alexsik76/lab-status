@@ -1,9 +1,10 @@
 # lab-status
 
 Status page of the home lab. Vue 3 + Vite + TypeScript single-page app, served by
-nginx, plus a small FastAPI backend (`backend/`). The backend alone talks to NetBox, Nginx
-Proxy Manager, Proxmox and the router, so no credential reaches the browser; nginx serves
-the page and proxies the backend.
+nginx, plus a small FastAPI backend (`backend/`). The backend alone talks to NetBox, Proxmox,
+Portainer, Home Assistant, TrueNAS and the router, so no credential reaches the browser; nginx
+serves the page and proxies the backend. A second nginx port serves a reduced public page
+(see [Public view](#public-view)).
 
 The page shows the lab as a tree, machine -> guest -> stack -> container, from these
 independent sources:
@@ -498,7 +499,8 @@ npm install
 npm run dev
 ```
 
-`npm run build` type-checks (`vue-tsc`) and builds into `dist/`.
+`npm run build` type-checks (`vue-tsc`) and builds the full page into `dist/` and the public
+page into `dist-public/`. `npm run dev:public` serves the public page alone (port 5174).
 `npm test` runs the frontend tests (Vitest); `cd backend && uv run pytest` runs the backend tests.
 
 ## Deployment
@@ -511,7 +513,7 @@ Production runs as a **Portainer Git stack** (Docker Compose) built from this re
 | Compose file | `docker-compose.yml` |
 | Images | built on the Docker host at deploy time (`build:`), nothing is pulled from a registry |
 | Environment | the variables from [Configuration](#configuration), set in the stack (not in the repository) |
-| Exposed port | `web` on host port `8081`; `api` is reachable only inside the stack network |
+| Exposed ports | `web` on host port `8081` (full page) and `8082` (public page); `api` is reachable only inside the stack network |
 | Automatic updates | off: a push to `main` changes nothing until the stack is redeployed |
 
 Flow:
@@ -539,6 +541,47 @@ Locally:
 docker compose --env-file .env.local up --build
 ```
 
+
+## Public view
+
+The `web` container has a second entrance, container and host port `8082`
+(`nginx/public.conf.template`), meant to be the only one an outer tunnel or proxy points at.
+It serves:
+
+- `/` and its static files: the public page, a separate build (`src/public/`, built into
+  `dist-public/` and served from its own root `/usr/share/nginx/public`), so none of the full
+  page's code is there;
+- `GET /api/public` (rate-limited; other methods 403).
+
+Everything else is 404 on that port: the event stream, refresh, tiles, health and every other
+backend route are not proxied, and there is no fallback that answers an unknown path with a
+page. `backend/tests/test_public_port.py` runs nginx with that file and checks it. Port
+`8081` is unchanged.
+
+**Marking a service public.** In NetBox, give the service the tag with slug `public` and set
+its `public_url` custom field to its internet address (http or https). Both are required;
+the tag alone shows nothing. The tile's name is the service's description, else its name.
+
+**`GET /api/public`** is built from an allow-list (`backend/app/public.py`):
+
+```
+{ "services":  [{ "name", "url": public_url, "state": "up" | "down" | "unknown" }],
+  "counts":    { "machines", "guests", "containers", "services": { "up", "total" } },
+  "updatedAt": ISO time of the last service check round, or null }
+```
+
+`state` is the service's own check when it is the one flagged `check`, else the check of its
+parent's checked service, else `unknown`. Counts leave out objects with status `inventory`;
+guests are KVM and LXC virtual machines, containers Docker ones. Internal addresses, names of
+machines and guests, MACs, check errors and custom fields never enter the document. The
+endpoint reads the same cached sources as the stream (at most one NetBox cycle per inventory
+period and one round of checks per services period, whatever the number of visitors) and
+answers with `Cache-Control: public, max-age=30`. The page reloads it once a minute while
+visible.
+
+Setting up the public entrance (outside this repository): a Cloudflare Tunnel public hostname
+pointing at `http://<docker host>:8082`; inside the network, the same name resolved by the
+local DNS to the internal reverse proxy, which forwards to `8081` (the full page).
 
 ## Home page (tiles)
 
