@@ -5,7 +5,7 @@ field, numbers only, plus TrueNAS pool names and states. No node, guest, storage
 name, no address and no error text enters it. A panel whose source is not configured, or has no
 data yet, is null.
 
-    {"wan":     {"running", "rxBps", "txBps", "upSince", "rttMs", "loss", "history"} | null,
+    {"wan":     {"running", "rxBps", "txBps", "upSince", "history"} | null,
      "proxmox": {"nodes", "nodesOnline", "guests", "guestsRunning", "cpu", "cores", "mem",
                  "maxmem", "disk", "maxdisk", "cpuHistory", "memHistory"} | null,
      "truenas": {"pools": [{"name", "status", "healthy", "size", "allocated", "disks", "scrubAt"}]} | null,
@@ -22,7 +22,7 @@ from typing import Any
 
 Json = dict[str, Any]
 
-WAN_FIELDS = ("running", "rxBps", "txBps", "upSince", "rttMs", "loss")
+WAN_FIELDS = ("running", "rxBps", "txBps", "upSince")
 POWER_FIELDS = ("pv", "grid", "load", "battery", "soc", "batteryTemp", "gridUp", "gridChangedAt", "runtimeS")
 POOL_FIELDS = ("name", "status", "healthy", "size", "allocated", "disks", "scrubAt")
 

@@ -21,8 +21,6 @@ const wan: WanData = {
   rxBps: 42_600_000,
   txBps: 8_100_000,
   upSince: '2025-12-29T08:00:00Z',
-  rttMs: 9.4,
-  loss: 0,
   history: Array.from({ length: 60 }, (_, i) => [t0 - 3600 + i * 60, 20e6 + i * 1e5, 3e6] as [number, number, number]),
 }
 
@@ -40,18 +38,16 @@ describe('panel texts', () => {
 })
 
 describe('wanView', () => {
-  it('shows the link up with its rates, uptime and latency', () => {
+  it('shows the link up with its rates, and uptime', () => {
     const v = wanView(wan, null, true, NOW)
     expect(v.badge).toEqual({ tone: 'up', text: 'працює' })
     expect(v.rx).toEqual({ value: '42,6', unit: 'Мбіт/с' })
     expect(v.uptime).toBe('без розривів 12 д 4 год')
-    expect(v.latency).toBe('затримка 9 мс')
     expect(v.chart?.rx.line.startsWith('M')).toBe(true)
   })
 
-  it('tells a down link, loss and a failed source apart', () => {
+  it('tells a down link and a failed source apart', () => {
     expect(wanView({ ...wan, running: false }, null, true, NOW).badge.tone).toBe('down')
-    expect(wanView({ ...wan, loss: 33 }, null, true, NOW).badge).toEqual({ tone: 'warn', text: 'втрати 33 %' })
     const failed = wanView(wan, { type: 'status', state: 'error', error: 'WAN: x', updatedAt: null, periodS: 10 }, true, NOW)
     expect(failed.badge).toEqual({ tone: 'down', text: 'дані застаріли', title: 'WAN: x' })
     expect(wanView(wan, null, false, NOW).badge.text).toBe('стан невідомий')
@@ -154,7 +150,7 @@ describe('parsePanels', () => {
       truenas: { pools: [{ name: 'tank', size: 10, allocated: 5, path: '/mnt/x' }, { size: 1 }] },
       power: null,
     })
-    expect(p.wan).toEqual({ running: true, rxBps: 5, txBps: null, upSince: null, rttMs: null, loss: null, history: [[1, 2, 3]] })
+    expect(p.wan).toEqual({ running: true, rxBps: 5, txBps: null, upSince: null, history: [[1, 2, 3]] })
     expect(p.proxmox).toBeNull()
     expect(p.truenas?.pools).toEqual([{ name: 'tank', status: null, healthy: null, size: 10, allocated: 5, disks: null, scrubAt: null }])
     expect(p.power).toBeNull()

@@ -70,7 +70,6 @@ export interface WanView {
   tx: { value: string; unit: string }
   chart: { rx: { line: string; area: string }; tx: { line: string; area: string } } | null
   uptime: string
-  latency: string
 }
 
 /** Area chart paths of the last hour, x by time (the hour ending now), y up to the hour's peak. */
@@ -102,8 +101,6 @@ export function wanView(data: WanData | null, status: SourceStatus | null, onlin
   if (failed) badge = failed
   else if (!data) badge = { tone: 'unknown', text: 'очікування' }
   else if (data.running === false) badge = { tone: 'down', text: 'немає зв’язку' }
-  else if (data.loss !== null && data.loss >= 100) badge = { tone: 'down', text: 'немає відповіді' }
-  else if (data.loss !== null && data.loss > 0) badge = { tone: 'warn', text: `втрати ${data.loss} %` }
   else badge = { tone: 'up', text: 'працює' }
   const up = since(data?.upSince, now)
   return {
@@ -112,7 +109,6 @@ export function wanView(data: WanData | null, status: SourceStatus | null, onlin
     tx: rateText(data?.txBps ?? null),
     chart: data ? wanChart(data.history, now, 296, 78) : null,
     uptime: up !== null ? `без розривів ${spanText(up)}` : '',
-    latency: data?.rttMs != null ? `затримка ${Math.round(data.rttMs)} мс` : '',
   }
 }
 

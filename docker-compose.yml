@@ -42,7 +42,6 @@ services:
       - TRUENAS_PERIOD_S
       - TILES_PERIOD_S
       - ROUTEROS_WAN_INTERFACE
-      - WAN_PING_HOST
       - WAN_PERIOD_S
       - POWER_PV_ENTITY
       - POWER_GRID_ENTITY

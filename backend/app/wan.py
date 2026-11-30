@@ -13,14 +13,15 @@ Every cycle (`WAN_PERIOD_S`, default 10 s), on that session:
   RouterOS 7, `gateway-status` of RouterOS 6);
 - `/interface/monitor-traffic =interface=<wan> =once=`: the current receive / send rate;
 - `/interface/print ?name=<wan>`: `running` and `last-link-up-time`; with `/system/clock/print`
-  (the router's own clock, so its time zone does not matter) the time the link came up;
-- `/ping =address=<WAN_PING_HOST> =count=3`: the round-trip time and loss. Ping needs the
-  `test` policy; a router that refuses it leaves the latency out (asked again every 10 min).
+  (the router's own clock, so its time zone does not matter) the time the link came up.
+
+Nothing is sent over the external link itself: every value is read from the router's own
+counters and state, on the local network.
 
 Published:
 
     {"running": bool | None, "rxBps": int | None, "txBps": int | None,
-     "upSince": ISO 8601 | None, "rttMs": float | None, "loss": int | None,
+     "upSince": ISO 8601 | None,
      "history": [[epoch_s, rx_bps, tx_bps], ...]}
 
 `history` holds one point per minute of the last hour (the averages of that minute's
@@ -31,7 +32,6 @@ address or the interface.
 import asyncio
 import logging
 import re
-import time
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Any
@@ -47,9 +47,6 @@ Rows = list[dict[str, str]]
 WAN_PERIOD_S = 10.0
 ERROR_PREFIX = "WAN: "
 COMMAND_TIMEOUT_S = 10.0
-PING_COUNT = 3
-#: Seconds before a refused ping (no `test` policy) is tried again.
-PING_RETRY_S = 600.0
 HISTORY_MINUTES = 60
 
 _MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
@@ -74,22 +71,6 @@ def parse_router_datetime(date: str | None, clock: str | None = None) -> datetim
         return None
 
 
-def parse_duration_ms(value: str | None) -> float | None:
-    """RouterOS durations in milliseconds: `9ms`, `9ms456us`, `1s20ms`, `00:00:00.009`."""
-    text = (value or "").strip()
-    if not text:
-        return None
-    match = re.fullmatch(r"(\d+):(\d{2}):(\d{2}(?:\.\d+)?)", text)
-    if match:
-        h, m, s = match.groups()
-        return (int(h) * 3600 + int(m) * 60 + float(s)) * 1000
-    units = {"w": 604_800_000, "d": 86_400_000, "h": 3_600_000, "m": 60_000, "s": 1000, "ms": 1, "us": 0.001}
-    parts = re.findall(r"(\d+(?:\.\d+)?)(ms|us|w|d|h|m|s)", text)
-    if not parts or "".join(n + u for n, u in parts) != text:
-        return None
-    return sum(float(n) * units[u] for n, u in parts)
-
-
 def _int(value: str | None) -> int | None:
     match = re.fullmatch(r"\s*(\d+)\s*", value or "")
     return int(match.group(1)) if match else None
@@ -106,22 +87,6 @@ def route_interface(row: dict[str, str]) -> str | None:
         return match.group(1)
     gateway = row.get("gateway", "")
     return gateway if gateway and not re.fullmatch(r"[\d.:a-fA-F,]+", gateway) else None
-
-
-def parse_ping(rows: Rows) -> tuple[float | None, int | None]:
-    """Average round-trip time (ms) and loss (%) from `/ping` replies."""
-    if not rows:
-        return None, None
-    last = rows[-1]
-    rtt = parse_duration_ms(last.get("avg-rtt"))
-    if rtt is None:
-        times = [t for t in (parse_duration_ms(r.get("time")) for r in rows) if t is not None]
-        rtt = sum(times) / len(times) if times else None
-    loss = _int((last.get("packet-loss") or "").rstrip("%"))
-    if loss is None:
-        sent, received = _int(last.get("sent")), _int(last.get("received"))
-        loss = round(100 * (sent - received) / sent) if sent and received is not None else None
-    return (round(rtt, 1) if rtt is not None else None), loss
 
 
 class History:
@@ -174,19 +139,14 @@ class WanSource(PollingSource):
         self,
         connect: Callable[[], Awaitable[RouterOsConnection]],
         interface: str = "",
-        ping_host: str = "1.1.1.1",
         period_s: float = WAN_PERIOD_S,
         clock: Callable[[], datetime] = utc_now,
-        monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         super().__init__("wan", period_s, clock)
         self._connect = connect
         self._interface = interface.strip()
-        self._ping_host = ping_host.strip()
-        self._monotonic = monotonic
         self._conn: RouterOsConnection | None = None
         self._tags = 0
-        self._ping_refused_at: float | None = None
         self.history = History()
 
     # The hub's task only waits: sampling runs all the time from run_forever().
@@ -222,23 +182,6 @@ class WanSource(PollingSource):
                 return name
         raise RouterOsError("no active default route", None)
 
-    async def _ping(self) -> tuple[float | None, int | None]:
-        if not self._ping_host:
-            return None, None
-        now = self._monotonic()
-        if self._ping_refused_at is not None and now - self._ping_refused_at < PING_RETRY_S:
-            return None, None
-        try:
-            rows = await self._command(["/ping", f"=address={self._ping_host}", f"=count={PING_COUNT}"])
-        except RouterOsError as exc:
-            if "refused" not in str(exc):
-                raise
-            log.info("WAN: ping refused by the router (needs the test policy): %s", exc.detail)
-            self._ping_refused_at = now
-            return None, None
-        self._ping_refused_at = None
-        return parse_ping(rows)
-
     async def fetch(self) -> Json:
         try:
             if self._conn is None:
@@ -247,7 +190,6 @@ class WanSource(PollingSource):
             traffic = await self._command(["/interface/monitor-traffic", f"=interface={name}", "=once="])
             interfaces = await self._command(["/interface/print", f"?name={name}"])
             clock = await self._command(["/system/clock/print"])
-            rtt, loss = await self._ping()
         except BaseException:
             await self._drop()
             raise
@@ -271,8 +213,6 @@ class WanSource(PollingSource):
             "rxBps": rx,
             "txBps": tx,
             "upSince": up_since,
-            "rttMs": rtt,
-            "loss": loss,
             "history": self.history.points(),
         }
 

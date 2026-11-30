@@ -115,7 +115,7 @@ def test_panels_copy_only_allowed_fields() -> None:
         "hv-two": [{"cpu": 0.3, "memused": 1, "memtotal": 4}, {"cpu": 0.4, "memused": 3, "memtotal": 4}],
     }
     panels = build_panels(
-        {"running": True, "rxBps": 10, "txBps": 2, "upSince": None, "rttMs": 9.5, "loss": 0, "history": [[60, 1, 2]], "iface": "ether-wan"},
+        {"running": True, "rxBps": 10, "txBps": 2, "upSince": None, "history": [[60, 1, 2]], "iface": "ether-wan"},
         resources,
         rrd,
         {"pools": [{"name": "tank", "status": "ONLINE", "healthy": True, "size": 10, "allocated": 5, "disks": 2, "scrubAt": None, "path": "/mnt/x"}]},

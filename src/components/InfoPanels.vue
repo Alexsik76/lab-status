@@ -48,7 +48,7 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
         </template>
       </svg>
       <footer class="foot">
-        <span>{{ wan.uptime }}</span><span>{{ wan.latency }}</span>
+        <span>{{ wan.uptime }}</span>
       </footer>
     </section>
 

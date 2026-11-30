@@ -86,9 +86,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         extra.append(PowerSource(settings.ha_url, settings.ha_token, settings.power_entities, period_s=settings.power_period_s))
     wan_task = None
     if settings.routeros_host:
-        wan = WanSource(
-            connect, settings.routeros_wan_interface, settings.wan_ping_host, period_s=settings.wan_period_s
-        )
+        wan = WanSource(connect, settings.routeros_wan_interface, period_s=settings.wan_period_s)
         extra.append(wan)
         # Samples all the time (the hour's graph), not only while a page is open.
         wan_task = asyncio.create_task(wan.run_forever(), name="wan-sampler")

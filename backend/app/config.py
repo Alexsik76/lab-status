@@ -66,8 +66,6 @@ class Settings:
 
     #: The router's WAN interface for the `wan` source; empty: the active default route's.
     routeros_wan_interface: str = ""
-    #: Host pinged by the router for the link's latency (empty: no latency).
-    wan_ping_host: str = "1.1.1.1"
     wan_period_s: float = 10.0
     #: Home Assistant entities of the inverter for the `power` source (see app/power.py); the
     #: source is off unless HA is configured and at least one entity is set.
@@ -114,7 +112,6 @@ class Settings:
             tiles_require_network_fs=env.get("TILES_REQUIRE_NETWORK_FS", "1").strip().lower() not in ("0", "false", "no"),
             tiles_period_s=float(env.get("TILES_PERIOD_S") or 60.0),
             routeros_wan_interface=env.get("ROUTEROS_WAN_INTERFACE", "").strip(),
-            wan_ping_host=env.get("WAN_PING_HOST", "1.1.1.1").strip(),
             wan_period_s=float(env.get("WAN_PERIOD_S") or 10.0),
             power_entities=PowerEntities(
                 pv=env.get("POWER_PV_ENTITY", "").strip(),

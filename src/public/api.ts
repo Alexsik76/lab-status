@@ -67,8 +67,6 @@ export function parsePanels(value: unknown): PublicPanels {
         rxBps: num(w.rxBps),
         txBps: num(w.txBps),
         upSince: str(w.upSince),
-        rttMs: num(w.rttMs),
-        loss: num(w.loss),
         history: (Array.isArray(w.history) ? w.history : [])
           .map(nums)
           .filter((pt) => pt.length === 3) as [number, number, number][],

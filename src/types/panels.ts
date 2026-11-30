@@ -4,8 +4,6 @@ export interface WanData {
   rxBps: number | null
   txBps: number | null
   upSince: string | null
-  rttMs: number | null
-  loss: number | null
   /** One point per minute of the last hour: [epoch seconds, rx bit/s, tx bit/s]. */
   history: [number, number, number][]
 }

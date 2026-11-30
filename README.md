@@ -483,7 +483,6 @@ Its events are `status`, `snapshot`, `upsert` and `remove`.
 | `HA_TOKEN` | api | optional: Home Assistant long-lived access token (a non-admin user is enough), used for read-only WebSocket registry reads; the `zigbee` source is off unless both are set |
 | `STREAM_GRACE_S` | api | optional: seconds the stream sources keep running after the last page disconnected, default `10` |
 | `ROUTEROS_WAN_INTERFACE` | api | optional: the router's WAN interface for the link panel (`wan` source); default: the interface of the active default route. The `wan` source runs whenever `ROUTEROS_HOST` is set |
-| `WAN_PING_HOST` | api | optional: host the router pings for the link's latency, default `1.1.1.1`; empty: no latency. Ping needs the `test` policy in the RouterOS user's group; without it the latency is left out |
 | `WAN_PERIOD_S` | api | optional: link sampling period, default `10` |
 | `POWER_PV_ENTITY`, `POWER_GRID_ENTITY`, `POWER_LOAD_ENTITY`, `POWER_BATTERY_ENTITY` | api | optional: Home Assistant entity ids of the inverter's solar, grid, house load and battery power (W or kW) for the power panel (`power` source); the source is off unless `HA_URL`, `HA_TOKEN` and at least one `POWER_*_ENTITY` are set |
 | `POWER_BATTERY_SOC_ENTITY`, `POWER_BATTERY_TEMP_ENTITY` | api | optional: battery charge (%) and temperature entities |
@@ -507,14 +506,15 @@ its source runs. The public page shows the same panels, read-only (see [Public v
 
 | Panel | Source | Shows |
 |---|---|---|
-| External link | `wan` (backend/app/wan.py): RouterOS API, every 10 s, all the time | state, current receive / send rate, the last hour per minute, time since the link came up, latency |
+| External link | `wan` (backend/app/wan.py): RouterOS API, every 10 s, all the time | state, current receive / send rate, the last hour per minute, time since the link came up |
 | Proxmox datacenter | `proxmox` + `metrics` (no new reads) | CPU (weighted by cores), memory and storage arcs as Proxmox's datacenter summary counts them (a shared storage once), the hour's CPU and memory lines, nodes and running guests |
 | TrueNAS storage | `truenas` (`pool.query`) | every pool's fill (warning colour from 80 %, alarm from 90 %), disks, state, the oldest pool's last scrub |
 | Power | `power` (backend/app/power.py): Home Assistant `get_states`, every 30 s | flows sun / grid / battery / house; during an outage its length and how long the battery lasts at the present discharge |
 
 The `wan` source samples even with no page open, on one RouterOS API session kept between
-cycles, so the hour's graph is complete when a page opens. Its data:
-`{"running", "rxBps", "txBps", "upSince", "rttMs", "loss", "history": [[epoch_s, rx, tx]]}`.
+cycles, so the hour's graph is complete when a page opens. It reads the router's counters
+over the local network only; nothing is sent over the external link. Its data:
+`{"running", "rxBps", "txBps", "upSince", "history": [[epoch_s, rx, tx]]}`.
 The `power` source's: `{"pv", "grid", "load", "battery", "soc", "batteryTemp", "gridUp",
 "gridChangedAt", "runtimeS"}` (W, %, °C; grid positive on import, battery positive on
 discharge). The TrueNAS pools also carry `disks` and `scrubAt`.
