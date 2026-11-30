@@ -35,6 +35,7 @@ const LABELS: Record<SourceName, string> = {
   arp: 'ARP',
   wifi: 'Wi-Fi',
   zigbee: 'Zigbee',
+  truenas: 'TrueNAS',
 }
 const STREAMING: ReadonlySet<SourceName> = new Set(['containers', 'arp'])
 

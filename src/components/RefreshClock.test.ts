@@ -165,6 +165,7 @@ describe('RefreshClock', () => {
       'ARP connecting',
       'Wi-Fi no data yet',
       'Zigbee no data yet',
+      'TrueNAS no data yet',
     ])
     expect(mountClock({}).findAll('.tip-line').map((l) => l.text())[0]).toBe('NetBox inventory no data yet')
   })

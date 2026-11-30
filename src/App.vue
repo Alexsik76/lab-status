@@ -15,6 +15,7 @@ import { useFocusTarget } from './composables/useFocusTarget'
 import { useLab } from './composables/useLab'
 import { useSourceStatuses } from './composables/useSourceStatuses'
 import { useTiles } from './composables/useTiles'
+import { useTrueNas } from './composables/useTrueNas'
 import { useWifi } from './composables/useWifi'
 import { useZigbee } from './composables/useZigbee'
 import { countViews, type ArpPresenceIndex } from './domain/arp'
@@ -22,7 +23,7 @@ import type { Machine } from './domain/model'
 import { buildSparkline } from './domain/proxmox'
 import { statusPhaseKey, topologyDevicesKey } from './injection'
 import { parseRoute, routeHash, type Page } from './presentation/route'
-import { nasStorage, proxmoxSummary, type TileLiveContext } from './presentation/tileLive'
+import { nasStorage, proxmoxSummary, truenasFill, type TileLiveContext } from './presentation/tileLive'
 
 /** The Topology page and elkjs come in their own chunk, loaded on the first visit. */
 const TopologyPage = defineAsyncComponent({
@@ -39,6 +40,7 @@ const labState = useLab(arp.presence)
 const lab = reactive(labState)
 /* Subscribed from the start (the stream sends each source's state once, on connect). */
 const tiles = useTiles()
+const truenas = useTrueNas()
 provide(statusPhaseKey, labState.livePhase)
 provide(topologyDevicesKey, labState.topologyDevices)
 
@@ -73,13 +75,18 @@ const tileLive = computed<TileLiveContext>(() => {
   return {
     online: !lab.offlineSince && sources.streamState.value === 'open',
     containers: containers
-      ? { running: containers.filter((c) => c.state === 'running').length, total: containers.length }
+      ? {
+          running: containers.filter((c) => c.state === 'running').length,
+          total: containers.length,
+          nodes: new Set(containers.map((c) => c.env)).size,
+          stacks: new Set(containers.filter((c) => c.stack).map((c) => `${c.env}/${c.stack}`)).size,
+        }
       : null,
     proxmox: proxmox ? proxmoxSummary(proxmox.resources, proxmox.rrdByNode, buildSparkline) : null,
     zigbee: zigbee.data.value ? zigbee.data.value.devices.length : null,
     wifi: wifi.data.value ? wifi.data.value.clients.length : null,
     lab: counts ? { machines: counts.machines, guests: counts.guests, containers: counts.containers } : null,
-    nas: proxmox ? nasStorage(proxmox.resources) : null,
+    nas: (truenas.pools.value ? truenasFill(truenas.pools.value) : null) ?? (proxmox ? nasStorage(proxmox.resources) : null),
     sources: statuses.length ? { live: statuses.filter((s) => s?.state === 'live').length, total: statuses.length } : null,
   }
 })

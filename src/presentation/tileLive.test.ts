@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { buildSparkline } from '../domain/proxmox'
 import type { TileCheck } from '../types/tiles'
-import { agoText, nasStorage, plural, proxmoxSummary, sizeText, tileView, widgetText, type TileLiveContext } from './tileLive'
+import { agoText, nasStorage, truenasFill, plural, proxmoxSummary, sizeText, tileView, widgetText, type TileLiveContext } from './tileLive'
 
 const NOW = new Date('2026-11-29T12:00:00Z')
 const ctx: TileLiveContext = {
   online: true,
-  containers: { running: 27, total: 28 },
+  containers: { running: 27, total: 28, nodes: 3, stacks: 12 },
   proxmox: { cpuPct: 6, spark: null },
   zigbee: 6,
   wifi: 9,
@@ -55,7 +55,7 @@ describe('tile live line', () => {
   })
 
   it('shows special data instead of the time while reachable', () => {
-    expect(tileView(tile, check(), 'portainer', ctx, NOW).text).toBe('27 із 28 контейнерів')
+    expect(tileView(tile, check(), 'portainer', ctx, NOW)).toMatchObject({ text: '3 ноди · 12 стеків', extra: '27 із 28 контейнерів' })
     expect(tileView(tile, check(), 'homeassistant', ctx, NOW).text).toBe('Zigbee 6 · Wi-Fi 9')
     expect(tileView(tile, check(), 'labstatus', ctx, NOW).text).toBe('8 джерел')
     expect(tileView(tile, check(), 'netbox', ctx, NOW).text).toBe('5 машин · 8 ВМ')
@@ -116,5 +116,19 @@ describe('nasStorage', () => {
     expect(sizeText(1.5 * 2 ** 30)).toBe('1,5 ГБ')
     expect(sizeText(512 * 2 ** 30)).toBe('512 ГБ')
     expect(sizeText(6.5 * 2 ** 40)).toBe('6,5 ТБ')
+  })
+})
+
+describe('truenasFill', () => {
+  it('takes the largest pool and names an unhealthy state', () => {
+    expect(
+      truenasFill([
+        { status: 'ONLINE', healthy: true, size: 100, allocated: 10 },
+        { status: 'DEGRADED', healthy: false, size: 1000, allocated: 640 },
+        { status: 'ONLINE', healthy: true, size: null, allocated: null },
+      ]),
+    ).toEqual({ used: 640, total: 1000, problem: 'DEGRADED' })
+    expect(truenasFill([])).toBeNull()
+    expect(widgetText('truenas', { ...ctx, nas: { used: 640, total: 1000, problem: 'DEGRADED' } })?.text).toBe('DEGRADED · 64%')
   })
 })

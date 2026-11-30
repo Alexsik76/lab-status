@@ -49,6 +49,7 @@ watch(
           <path :d="view.spark.line" class="spark-line" />
         </svg>
       </span>
+      <span v-if="view.extra" class="tile-sub tile-extra">{{ view.extra }}</span>
     </span>
   </span>
 </template>
@@ -152,6 +153,12 @@ watch(
 }
 .is-down .tile-sub {
   color: oklch(0.8 0.1 27);
+}
+.tile-extra {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: -2px;
 }
 .tile-spark {
   flex: none;

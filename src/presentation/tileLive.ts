@@ -8,17 +8,24 @@ import type { Tile, TileCheck, TileWidget } from '../types/tiles'
  * reads (Portainer containers, Proxmox load, Zigbee and Wi-Fi, the NetBox inventory, the
  * dashboard's own sources).
  */
+export interface NasFill {
+  used: number
+  total: number
+  /** Pool state when it is not healthy (`DEGRADED`, ...), else null. */
+  problem?: string | null
+}
+
 export interface TileLiveContext {
   /** The status stream is connected: what the backend sends is current. */
   online: boolean
-  containers: { running: number; total: number } | null
+  containers: { running: number; total: number; nodes: number; stacks: number } | null
   proxmox: { cpuPct: number; spark: SparklineData | null } | null
   zigbee: number | null
   wifi: number | null
   lab: { machines: number; guests: number; containers: number } | null
   sources: { live: number; total: number } | null
-  /** The largest NFS / SMB storage Proxmox reports (the NAS share), bytes. */
-  nas: { used: number; total: number } | null
+  /** The NAS fill, bytes: the largest TrueNAS pool, else the largest NFS / SMB storage Proxmox reports. */
+  nas: NasFill | null
 }
 
 export type TileDot = 'up' | 'down' | 'unknown'
@@ -29,6 +36,8 @@ export interface TileView {
   down: boolean
   text: string
   spark: SparklineData | null
+  /** A second line of special data, when it has one. */
+  extra?: string | null
   /** Tooltip: the address and the details of the check. */
   title: string
 }
@@ -72,14 +81,16 @@ function failureText(check: TileCheck): string {
 export function widgetText(
   widget: Exclude<TileWidget, 'none'> | null,
   ctx: TileLiveContext,
-): { text: string; spark: SparklineData | null } | null {
+): { text: string; spark: SparklineData | null; extra?: string } | null {
   switch (widget) {
     case 'portainer': {
       const c = ctx.containers
       if (!c) return null
       const forms = ['контейнер', 'контейнери', 'контейнерів'] as const
-      const text = c.running === c.total ? count(c.total, forms) : `${c.running} із ${count(c.total, forms)}`
-      return { text, spark: null }
+      const containers = c.running === c.total ? count(c.total, forms) : `${c.running} із ${count(c.total, forms)}`
+      const nodes = count(c.nodes, ['нода', 'ноди', 'нод'])
+      const stacks = count(c.stacks, ['стек', 'стеки', 'стеків'])
+      return { text: `${nodes} · ${stacks}`, extra: containers, spark: null }
     }
     case 'proxmox':
       return ctx.proxmox ? { text: `CPU ${ctx.proxmox.cpuPct}%`, spark: ctx.proxmox.spark } : null
@@ -108,7 +119,8 @@ export function widgetText(
       const n = ctx.nas
       if (!n || n.total <= 0) return null
       const pct = Math.round((n.used / n.total) * 100)
-      return { text: `${pct}% з ${sizeText(n.total)}`, spark: null }
+      const fill = `${pct}% з ${sizeText(n.total)}`
+      return { text: n.problem ? `${n.problem} · ${pct}%` : fill, spark: null }
     }
     default:
       return null
@@ -153,14 +165,14 @@ export function tileView(
 ): TileView {
   const special = widgetText(widget, ctx)
   if (!tile.check) {
-    return { dot: null, down: false, text: special?.text ?? '', spark: special?.spark ?? null, title: tile.url }
+    return { dot: null, down: false, text: special?.text ?? '', extra: special?.extra ?? null, spark: special?.spark ?? null, title: tile.url }
   }
   if (!ctx.online) {
     return { dot: 'unknown', down: false, text: 'стан невідомий', spark: null, title: `${tile.url}\nНемає зв'язку із сервером дашборда.` }
   }
   // A check of an earlier address does not describe this one.
   if (!check || check.url !== tile.url) {
-    return { dot: 'unknown', down: false, text: special?.text ?? '', spark: special?.spark ?? null, title: tile.url }
+    return { dot: 'unknown', down: false, text: special?.text ?? '', extra: special?.extra ?? null, spark: special?.spark ?? null, title: tile.url }
   }
   if (!check.up) {
     const ago = agoText(check.since, now)
@@ -174,7 +186,7 @@ export function tileView(
   }
   const timing = check.ms !== null ? `${check.ms} мс` : ''
   const title = `${tile.url}\nДоступна: HTTP ${check.code}${timing ? `, ${timing}` : ''}`
-  if (special) return { dot: 'up', down: false, text: special.text, spark: special.spark, title }
+  if (special) return { dot: 'up', down: false, text: special.text, extra: special.extra ?? null, spark: special.spark, title }
   return { dot: 'up', down: false, text: '', spark: null, title }
 }
 
@@ -215,4 +227,18 @@ export function proxmoxSummary(
   // The line uses the sparkline's full height: scaled to the hour's peak (at least 10 %).
   const peak = Math.max(0.1, ...vals)
   return { cpuPct: Math.round((weighted / cores) * 100), spark: buildSpark(vals.map((v) => v / peak), 54, 16) }
+}
+
+/** The largest TrueNAS pool with known sizes; an unhealthy pool names its state. */
+export function truenasFill(
+  pools: readonly { status: string | null; healthy: boolean | null; size: number | null; allocated: number | null }[],
+): NasFill | null {
+  let best: NasFill | null = null
+  for (const p of pools) {
+    if (typeof p.size !== 'number' || p.size <= 0 || typeof p.allocated !== 'number') continue
+    if (!best || p.size > best.total) {
+      best = { used: p.allocated, total: p.size, problem: p.healthy === false ? p.status ?? 'помилка' : null }
+    }
+  }
+  return best
 }

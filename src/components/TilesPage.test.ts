@@ -8,7 +8,7 @@ const tile = (id: string, name: string, col: number, row: number, extra: Partial
   id, name, url: `https://${id}.example.test/`, icon: null, col, row, clicks: 0, pinned: false, check: true, widget: null, ...extra,
 })
 const live: TileLiveContext = {
-  online: true, containers: { running: 3, total: 3 }, proxmox: null, zigbee: null, wifi: null, lab: null, sources: null, nas: null,
+  online: true, containers: { running: 3, total: 3, nodes: 1, stacks: 2 }, proxmox: null, zigbee: null, wifi: null, lab: null, sources: null, nas: null,
 }
 const tiles = [tile('a', 'Portainer', 0, 0), tile('b', 'Recipes', 1, 0), tile('c', 'Wiki', 0, 1, { check: false })]
 const props = {
@@ -30,6 +30,7 @@ describe('TilesPage', () => {
     const links = wrapper.findAll('a.tile')
     expect(links.map((a) => a.attributes('href'))).toEqual(tiles.map((t) => t.url))
     expect(links[0].find('img').attributes('src')).toBe('/tile-icons/portainer.svg')
+    expect(links[0].text()).toContain('1 нода · 2 стеки')
     expect(links[0].text()).toContain('3 контейнери')
     expect(links[1].find('.tile-letter').text()).toBe('R')
     expect(links[1].text()).toContain('недоступна')

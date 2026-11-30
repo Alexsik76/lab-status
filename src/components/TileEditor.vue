@@ -63,12 +63,12 @@ const autoWidget = computed(() => {
 })
 
 const WIDGET_LABELS: Record<Exclude<TileWidget, 'none'>, string> = {
-  portainer: 'Portainer: контейнери',
+  portainer: 'Portainer: ноди, стеки, контейнери',
   proxmox: 'Proxmox: завантаження CPU',
   homeassistant: 'Home Assistant: Zigbee і Wi-Fi',
   netbox: 'NetBox: машини й гостьові ВМ',
   labstatus: 'lab-status: джерела даних',
-  truenas: 'TrueNAS: заповненість (сховище Proxmox)',
+  truenas: 'TrueNAS: заповненість пулу',
 }
 
 const preview = computed(() => ({

@@ -17,7 +17,7 @@ container is re-read again 3 s and 15 s after its last event. A full re-list of 
 Environments are independent: one that fails keeps its last entries, reconnects with backoff
 (2 s doubling to 60 s), and is reported as `"<env>: <error>"` in the source error, while the
 others stay live. The payload is the whole list in the shape of the former n8n webhook,
-`[{"env", "name", "state", "status"}]`, sorted by environment and name. A status event is
+`[{"env", "name", "state", "status"}]` (plus `"stack"`, the compose project, when the container has one), sorted by environment and name. A status event is
 published only when the state or the error changes; a read that only moves `updatedAt` sends
 none (the page shows this source as live, not by age).
 """
@@ -124,7 +124,13 @@ class PortainerClient:
 def entry(env: str, container: Json) -> Json:
     names = container.get("Names") or []
     name = str(names[0]).lstrip("/") if names else str(container.get("Id", ""))[:12]
-    return {"env": env, "name": name, "state": container.get("State", ""), "status": container.get("Status", "")}
+    item = {"env": env, "name": name, "state": container.get("State", ""), "status": container.get("Status", "")}
+    # The compose project (a Portainer stack); the key is present only for containers that have one.
+    labels = container.get("Labels")
+    project = labels.get("com.docker.compose.project") if isinstance(labels, dict) else None
+    if isinstance(project, str) and project:
+        item["stack"] = project
+    return item
 
 
 @dataclass

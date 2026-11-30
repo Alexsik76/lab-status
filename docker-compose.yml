@@ -33,6 +33,9 @@ services:
       - STREAM_GRACE_S
       - HA_URL
       - HA_TOKEN
+      - TRUENAS_URL
+      - TRUENAS_TOKEN
+      - TRUENAS_PERIOD_S
       - TILES_PERIOD_S
       - TILES_REQUIRE_NETWORK_FS
       # Home page tiles: one JSON file in this directory (fixed inside the container).

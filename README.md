@@ -474,6 +474,9 @@ Its events are `status`, `snapshot`, `upsert` and `remove`.
 | `PORTAINER_URL` | api | Portainer base URL, direct, e.g. `https://192.0.2.20:9443` (TLS is not verified: self-signed certificates work) |
 | `PORTAINER_TOKEN` | api | API key (`X-API-Key`) of a Portainer user with read-only access to the Docker environments; container states are off unless both are set |
 | `CONTAINERS_PERIOD_S` | api | optional: period of the full container re-list, default `300` |
+| `TRUENAS_URL` | api | optional: TrueNAS base URL, e.g. `https://192.0.2.40` (TLS is not verified) |
+| `TRUENAS_TOKEN` | api | optional: API key of a read-only TrueNAS user (role `READONLY_ADMIN`), used for `GET /api/v2.0/pool`; the `truenas` source is off unless both are set |
+| `TRUENAS_PERIOD_S` | api | optional: pool polling period, default `300` |
 | `HA_URL` | api | optional: Home Assistant base URL, e.g. `http://192.0.2.30:8123` |
 | `HA_TOKEN` | api | optional: Home Assistant long-lived access token (a non-admin user is enough), used for read-only WebSocket registry reads; the `zigbee` source is off unless both are set |
 | `STREAM_GRACE_S` | api | optional: seconds the stream sources keep running after the last page disconnected, default `10` |
@@ -584,10 +587,12 @@ is checked as soon as the list is saved.
 **Live line.** A tile shows its name and status dot only. A checked tile that does not answer
 turns red with `недоступна · 14 хв` (the reason in the tooltip; the response time of a
 reachable tile is in the tooltip too). Six kinds show data the page already has as a second
-line: Portainer (containers running), Proxmox (cluster CPU with the last hour's line), Home
+line: Portainer (`3 ноди · 12 стеків`, and `27 із 28 контейнерів` below; a stack is a
+Compose project, from the `com.docker.compose.project` label), Proxmox (cluster CPU with the last hour's line), Home
 Assistant (Zigbee devices, Wi-Fi clients), NetBox (machines and VMs), lab-status (live
-sources), TrueNAS (fill of the largest NFS / SMB storage in the Proxmox cluster resources,
-`64% з 7,0 ТБ`; nothing when Proxmox has no such storage). While the stream is down the dot is
+sources), TrueNAS (fill of the largest pool, `64% з 7,0 ТБ`, or the pool state when it is not
+healthy, from the `truenas` source; without it, the largest NFS / SMB storage in the Proxmox
+cluster resources; nothing when neither is available). While the stream is down the dot is
 unknown. Tiles open in a new tab.
 
 **Editing.** `Змінити` turns on edit mode: tiles are dragged to any cell (a tile already there
