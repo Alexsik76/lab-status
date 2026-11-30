@@ -27,9 +27,13 @@ const icon = (slug: string, label: string, aliases: string[] = [], extra: Partia
 
 export const TILE_ICONS: readonly TileIconEntry[] = [
   icon('atlassian', 'Atlassian', ['confluence']),
+  icon('bistudio', 'BI Studio', ['bi-studio', 'bi']),
   icon('bitwarden', 'Bitwarden'),
+  icon('bptracker', 'BP Tracker', ['bp-tracker', 'меню здоров\'я', 'контроль тиску', 'тиск']),
   icon('cloudflare', 'Cloudflare'),
   icon('comfyui', 'ComfyUI', ['comfy']),
+  icon('dahua', 'Dahua', ['dmss', 'камери', 'камера'], { src: '/tile-icons/dahua.png' }),
+  icon('deye', 'Deye', ['deyecloud', 'інвертор'], { src: '/tile-icons/deye.png' }),
   icon('frigate', 'Frigate', ['nvr']),
   icon('glance', 'Glance'),
   icon('grafana', 'Grafana'),
@@ -50,6 +54,7 @@ export const TILE_ICONS: readonly TileIconEntry[] = [
   icon('portainer', 'Portainer', [], { widget: 'portainer' }),
   icon('proxmox', 'Proxmox', ['pve', 'proxmoxve'], { widget: 'proxmox' }),
   icon('qbittorrent', 'qBittorrent', ['qbit']),
+  icon('toloka', 'Толока', ['toloka', 'tolokato'], { src: '/tile-icons/toloka.png' }),
   icon('transmission', 'Transmission'),
   icon('truenas', 'TrueNAS', ['nas'], { widget: 'truenas' }),
   icon('truenas-scale', 'TrueNAS SCALE', ['truenasscale'], { widget: 'truenas' }),
