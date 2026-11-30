@@ -12,7 +12,7 @@ from urllib.parse import quote
 
 import httpx
 
-from .config import Settings
+from .config import Proxmox
 from .polling import NotReady, PollingSource
 
 log = logging.getLogger(__name__)
@@ -26,9 +26,9 @@ class ProxmoxError(Exception):
 
 
 class ProxmoxClient:
-    def __init__(self, settings: Settings, client: httpx.AsyncClient) -> None:
-        self._base = settings.proxmox_url
-        self._headers = {"Authorization": f"PVEAPIToken={settings.proxmox_token}", "Accept": "application/json"}
+    def __init__(self, settings: Proxmox, client: httpx.AsyncClient) -> None:
+        self._base = settings.url
+        self._headers = {"Authorization": f"PVEAPIToken={settings.token}", "Accept": "application/json"}
         self._client = client
 
     async def get_data(self, path: str, params: dict[str, str] | None = None) -> list[Json]:
@@ -110,11 +110,11 @@ class ProxmoxMetricsSource(PollingSource):
             return []
 
 
-def proxmox_sources(settings: Settings, client: httpx.AsyncClient) -> list[PollingSource]:
+def proxmox_sources(settings: Proxmox, client: httpx.AsyncClient) -> list[PollingSource]:
     """Both sources, or none when Proxmox is not configured."""
-    if not settings.proxmox_enabled:
+    if not settings.enabled:
         return []
     api = ProxmoxClient(settings, client)
-    resources = ProxmoxResourcesSource(api, settings.proxmox_period_s)
-    metrics = ProxmoxMetricsSource(api, resources, settings.proxmox_metrics_period_s)
+    resources = ProxmoxResourcesSource(api, settings.period_s)
+    metrics = ProxmoxMetricsSource(api, resources, settings.metrics_period_s)
     return [resources, metrics]

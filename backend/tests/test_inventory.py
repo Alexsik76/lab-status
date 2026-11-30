@@ -8,14 +8,14 @@ import pytest
 from app import checks
 from app import main as main_module
 from app.checks import ServiceChecker
-from app.config import Settings
+from app.config import NetBox
 from app.hub import StreamHub
 from app.inventory import INVENTORY_QUERY, InventorySource, InventoryUnavailable
 from app.netbox import NetBoxClient, Target
 from app.services import ServicesSource
 
 GRAPHQL = json.loads((Path(__file__).resolve().parents[2] / "src" / "__fixtures__" / "netbox.json").read_text())
-SETTINGS = Settings(netbox_url="http://netbox.example", netbox_token="nb-token")
+SETTINGS = NetBox(url="http://netbox.example", token="nb-token")
 DEVICES = [{"id": 1, "name": "srv-a", "status": {"value": "active"}, "role": {"name": "Server"}, "description": "",
             "primary_ip4": {"address": "192.0.2.10/24"}, "custom_fields": {}}]
 VMS = [{"id": 10, "name": "vm-a", "status": {"value": "active"}, "role": None, "description": "",

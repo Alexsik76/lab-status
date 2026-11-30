@@ -49,72 +49,70 @@ RECONNECT = "event: reconnect\ndata: {}\n\n"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    settings = Settings.from_env()
+    settings = Settings()
     netbox_http = httpx.AsyncClient()
     checks_http = httpx.AsyncClient(verify=False)
-    netbox = NetBoxClient(settings, netbox_http)
+    netbox = NetBoxClient(settings.netbox, netbox_http)
     proxmox_http = httpx.AsyncClient(verify=False)
     portainer_http = httpx.AsyncClient(verify=False)
     tiles_http = httpx.AsyncClient(verify=False)
 
     async def connect() -> RouterOsConnection:
         return await RouterOsConnection.open(
-            settings.routeros_host,
-            settings.routeros_port,
-            settings.routeros_user,
-            settings.routeros_password,
+            settings.routeros.host,
+            settings.routeros.port,
+            settings.routeros.user,
+            settings.routeros.password,
         )
 
     app.state.settings = settings
     arp = ArpSource(connect)
-    inventory = InventorySource(netbox, settings.netbox_public_url, settings.inventory_period_s)
+    inventory = InventorySource(netbox, settings.netbox.public_url, settings.netbox.period_s)
     inventory.on_macs_changed.append(arp.set_macs)
     wifi = WifiSource(connect, arp.hints)
     inventory.on_macs_changed.append(wifi.set_macs)
     inventory.on_cycle.append(lambda parts: wifi.set_device_ids(parts.device_ids))
-    zigbee = ZigbeeSource(settings.ha_url, settings.ha_token)
+    zigbee = ZigbeeSource(settings.ha.url, settings.ha.token)
     inventory.on_cycle.append(lambda parts: zigbee.set_services(parts.services))
-    checker = ServiceChecker(inventory.load_targets, checks_http, settings.service_check_exclude)
-    services = ServicesSource(inventory, checker, settings.services_period_s)
+    checker = ServiceChecker(inventory.load_targets, checks_http, settings.services.exclude)
+    services = ServicesSource(inventory, checker, settings.services.period_s)
     inventory.on_cycle.append(services.on_inventory)
     arp.on_transition.append(services.on_arp)
-    containers = containers_sources(settings, portainer_http)
+    containers = containers_sources(settings.portainer, portainer_http)
     for source in containers:
         source.on_change.append(services.on_container)
     app.state.services = services
     app.state.inventory = inventory
-    tile_store = TileStore(settings.tiles_dir or None, settings.tiles_require_network_fs)
+    tile_store = TileStore(settings.tiles.dir or None, settings.tiles.require_network_fs)
     tile_store.load()
     app.state.tiles = tile_store
-    tiles = TilesSource(tile_store, tiles_http, settings.tiles_period_s)
+    tiles = TilesSource(tile_store, tiles_http, settings.tiles.period_s)
     app.state.tiles_source = tiles
     extra = []
-    if settings.truenas_url and settings.truenas_token:
-        extra.append(
-            TrueNasSource(
-                settings.truenas_url, settings.truenas_token, settings.truenas_user, period_s=settings.truenas_period_s
-            )
-        )
-    if settings.ha_url and settings.ha_token and settings.power_entities.any:
-        extra.append(PowerSource(settings.ha_url, settings.ha_token, settings.power_entities, period_s=settings.power_period_s))
+    if settings.truenas.enabled:
+        truenas = settings.truenas
+        extra.append(TrueNasSource(truenas.url, truenas.token, truenas.user, period_s=truenas.period_s))
+    power = settings.power.entities
+    if settings.ha.enabled and power.any:
+        extra.append(PowerSource(settings.ha.url, settings.ha.token, power, period_s=settings.power.period_s))
     wan_task = None
-    if settings.routeros_host:
-        wan = WanSource(connect, settings.routeros_wan_interface, period_s=settings.wan_period_s)
+    if settings.routeros.enabled:
+        wan = WanSource(connect, settings.routeros.wan_interface, period_s=settings.routeros.wan_period_s)
         extra.append(wan)
         # Samples all the time (the hour's graph), not only while a page is open.
         wan_task = asyncio.create_task(wan.run_forever(), name="wan-sampler")
     app.state.hub = StreamHub(
-        [arp, inventory, services, wifi, zigbee, tiles, *extra, *proxmox_sources(settings, proxmox_http), *containers],
-        grace_s=settings.stream_grace_s,
+        [arp, inventory, services, wifi, zigbee, tiles, *extra, *proxmox_sources(settings.proxmox, proxmox_http), *containers],
+        grace_s=settings.stream.grace_s,
     )
     app.state.relay = None
     relay_task = None
-    if settings.relay_url and settings.relay_key:
+    if settings.relay.enabled:
         relay = PublicRelay(
-            websocket_connect(settings.relay_url, settings.relay_key),
+            websocket_connect(settings.relay.url, settings.relay.key),
             app.state.hub,
             public_document,
-            period_s=settings.relay_period_s,
+            period_s=settings.relay.period_s,
         )
         app.state.relay = relay
         relay_task = asyncio.create_task(relay.run(), name="public-relay")
