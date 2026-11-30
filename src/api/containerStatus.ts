@@ -1,10 +1,11 @@
 import type { DockerContainerEntry } from '../types/containerStatus'
 import { parseListResponse } from './status'
+import { obj } from './validate'
 
 export const isDockerContainerEntry = (value: unknown): value is DockerContainerEntry => {
-  if (typeof value !== 'object' || value === null) return false
-  const v = value as Record<string, unknown>
+  const v = obj(value)
   return (
+    !!v &&
     typeof v.env === 'string' &&
     typeof v.name === 'string' &&
     typeof v.state === 'string' &&
@@ -14,5 +15,5 @@ export const isDockerContainerEntry = (value: unknown): value is DockerContainer
 
 /** Validates the payload of a `containers` event of the backend stream. */
 export function parseContainerStatusResponse(body: unknown): DockerContainerEntry[] {
-  return parseListResponse(body, isDockerContainerEntry, 'The container state source')
+  return parseListResponse(body, isDockerContainerEntry, (m) => m.sources.containersUnexpected)
 }

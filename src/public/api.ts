@@ -2,41 +2,27 @@ import type { DatacenterSummary } from '../presentation/panels'
 import type { PowerData, WanData } from '../types/panels'
 import type { PublicCounts, PublicDocument, PublicPanels, PublicPool, PublicTile } from '../types/public'
 import { t } from '../i18n'
+import { bool, count, gridCell, num, nums, obj, safeIcon, str, type Obj } from '../api/validate'
 
 export const PUBLIC_URL = '/api/public'
 
-function count(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
-}
-
 const GRID_LIMIT = 200
-
-function cell(value: unknown): number | null {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < GRID_LIMIT ? value : null
-}
-
-/** An icon the page may show: a bundled icon's slug or an inline image (no address of any kind). */
-function safeIcon(value: unknown): string | null {
-  if (typeof value !== 'string' || !value) return null
-  if (/^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(value)) return value
-  if (/^[a-z0-9][a-z0-9-]{0,63}$/.test(value)) return value
-  return null
-}
+const cell = (value: unknown) => gridCell(value, GRID_LIMIT)
 
 /** The document, checked field by field; anything unexpected is dropped, never shown raw. */
 export function parsePublic(body: unknown): PublicDocument {
-  const raw = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
+  const raw = obj(body) ?? {}
   const tiles: PublicTile[] = []
   const cells = new Set<string>()
   for (const entry of Array.isArray(raw.tiles) ? raw.tiles : []) {
-    if (!entry || typeof entry !== 'object') continue
-    const e = entry as Record<string, unknown>
+    const e = obj(entry)
+    if (!e) continue
     const col = cell(e.col)
     const row = cell(e.row)
     if (typeof e.name !== 'string' || !e.name.trim() || col === null || row === null) continue
     if (cells.has(`${col},${row}`)) continue
     cells.add(`${col},${row}`)
-    const s = e.status && typeof e.status === 'object' ? (e.status as Record<string, unknown>) : null
+    const s = obj(e.status)
     tiles.push({
       id: typeof e.id === 'string' ? e.id : `${col}-${row}`,
       name: e.name.trim(),
@@ -45,21 +31,16 @@ export function parsePublic(body: unknown): PublicDocument {
       row,
       check: e.check === true,
       status: s
-        ? { up: s.up === true, ms: count(s.ms), since: typeof s.since === 'string' ? s.since : null }
+        ? { up: s.up === true, ms: count(s.ms), since: str(s.since) }
         : null,
     })
   }
-  const c = (raw.counts && typeof raw.counts === 'object' ? raw.counts : {}) as Record<string, unknown>
+  const c = obj(raw.counts) ?? {}
   const counts: PublicCounts = { machines: count(c.machines), guests: count(c.guests), containers: count(c.containers) }
-  return { tiles, counts, updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : null, panels: parsePanels(raw.panels) }
+  return { tiles, counts, updatedAt: str(raw.updatedAt), panels: parsePanels(raw.panels) }
 }
 
-type Obj = Record<string, unknown>
-const obj = (v: unknown): Obj | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : null)
-const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
-const bool = (v: unknown): boolean | null => (typeof v === 'boolean' ? v : null)
-const str = (v: unknown): string | null => (typeof v === 'string' && v.length <= 64 ? v : null)
-const nums = (v: unknown): number[] => (Array.isArray(v) ? v.map(num).filter((n): n is number => n !== null) : [])
+const short = (value: unknown) => str(value, 64)
 
 /** The panels, field by field like the rest of the document; a malformed panel is dropped. */
 export function parsePanels(value: unknown): PublicPanels {
@@ -70,7 +51,7 @@ export function parsePanels(value: unknown): PublicPanels {
         running: bool(w.running),
         rxBps: num(w.rxBps),
         txBps: num(w.txBps),
-        upSince: str(w.upSince),
+        upSince: short(w.upSince),
         history: (Array.isArray(w.history) ? w.history : [])
           .map(nums)
           .filter((pt) => pt.length === 3) as [number, number, number][],
@@ -102,12 +83,12 @@ export function parsePanels(value: unknown): PublicPanels {
           .map(
             (q): PublicPool => ({
               name: String(q.name),
-              status: str(q.status),
+              status: short(q.status),
               healthy: bool(q.healthy),
               size: num(q.size),
               allocated: num(q.allocated),
               disks: num(q.disks),
-              scrubAt: str(q.scrubAt),
+              scrubAt: short(q.scrubAt),
             }),
           ),
       }
@@ -122,7 +103,7 @@ export function parsePanels(value: unknown): PublicPanels {
         soc: num(e.soc),
         batteryTemp: num(e.batteryTemp),
         gridUp: bool(e.gridUp),
-        gridChangedAt: str(e.gridChangedAt),
+        gridChangedAt: short(e.gridChangedAt),
         runtimeS: num(e.runtimeS),
       }
     : null

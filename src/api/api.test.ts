@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { netboxResponse, statusEntries } from '../__fixtures__'
-import { ApiError } from './errors'
+import { setLang } from '../i18n'
+import { ApiError, errorMessage } from './errors'
 import { parseInventoryResponse } from './netbox'
 import { parseStatusResponse } from './status'
 
@@ -32,5 +33,19 @@ describe('parseStatusResponse', () => {
   it('rejects anything that is not a list of checks', () => {
     expect(() => parseStatusResponse({ message: 'Workflow error' })).toThrow(ApiError)
     expect(() => parseStatusResponse([{ name: 'x' }])).toThrow(ApiError)
+  })
+})
+
+describe('validation messages', () => {
+  it('follow the interface language', () => {
+    let error: unknown
+    try {
+      parseStatusResponse({})
+    } catch (err) {
+      error = err
+    }
+    expect(errorMessage(error)).toBe('The service check source returned an unexpected response.')
+    setLang('uk')
+    expect(errorMessage(error)).toBe('Джерело перевірки служб повернуло неочікувану відповідь.')
   })
 })

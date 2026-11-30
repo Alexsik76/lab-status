@@ -4,10 +4,11 @@
  */
 import { beforeEach } from 'vitest'
 import { lang } from './i18n'
+import { STORAGE_KEYS } from './storage'
 
 beforeEach(() => {
   try {
-    globalThis.localStorage?.removeItem('lab-status.lang')
+    globalThis.localStorage?.removeItem(STORAGE_KEYS.lang)
   } catch {
     // no storage
   }

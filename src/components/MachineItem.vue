@@ -2,7 +2,7 @@
 import { t } from '../i18n'
 import { computed, inject } from 'vue'
 import type { Machine } from '../domain/model'
-import { topologyDevicesKey } from '../injection'
+import { hostLinksKey, topologyDevicesKey } from '../injection'
 import { routeHash } from '../presentation/route'
 import { describeHardware, formatHardware } from '../presentation/hardware'
 import { resolveHostDomainUrl, urlHostLabel } from '../presentation/hostLinks'
@@ -21,6 +21,7 @@ const props = defineProps<{
 }>()
 
 const topologyDevices = inject(topologyDevicesKey, null)
+const hostLinks = inject(hostLinksKey, null)
 /** The machine is on the topology diagram: offer the jump there. */
 const topologyHref = computed(() =>
   topologyDevices?.value.has(props.machine.id) ? routeHash('topology', props.machine.id) : null,
@@ -38,7 +39,7 @@ const hostUrl = computed(() => serviceInfo.value.directUrl)
 const hostPort = computed(() => serviceInfo.value.portText)
 
 /** Primary URL for the header: the domain if known (configured, else the NetBox `public_url`), otherwise the raw URL. */
-const titleUrl = computed(() => resolveHostDomainUrl(props.machine) ?? serviceInfo.value.url)
+const titleUrl = computed(() => resolveHostDomainUrl(props.machine, hostLinks?.value) ?? serviceInfo.value.url)
 const titleTooltip = computed(() => urlHostLabel(titleUrl.value))
 const ipTooltip = computed(() =>
   hostUrl.value ? t().common.direct(urlHostLabel(hostUrl.value)) : undefined,

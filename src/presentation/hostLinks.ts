@@ -1,9 +1,7 @@
-import { HOST_DOMAIN_URLS, PROXMOX_WEB_URL } from '../config'
-
 const PROXMOX_PLATFORM = 'Proxmox VE'
 
 export interface HostDomainLinkOptions {
-  proxmoxWebUrl?: string
+  proxmoxWebUrl?: string | null
   domainUrls?: Readonly<Record<string, string>>
 }
 
@@ -17,8 +15,8 @@ export function resolveHostDomainUrl(
   machine: { name: string; platform: string | null },
   options: HostDomainLinkOptions = {},
 ): string | null {
-  const proxmoxWebUrl = options.proxmoxWebUrl ?? PROXMOX_WEB_URL
-  const domainUrls = options.domainUrls ?? HOST_DOMAIN_URLS
+  const proxmoxWebUrl = options.proxmoxWebUrl ?? null
+  const domainUrls = options.domainUrls ?? {}
 
   const explicit = domainUrls[machine.name]
   if (explicit) return explicit
@@ -30,7 +28,7 @@ export function resolveHostDomainUrl(
   return null
 }
 
-/** Host part of a URL for tooltips (`https://prox.lab.vn.ua/#…` → `prox.lab.vn.ua`). */
+/** Host part of a URL for tooltips (`https://pve.example.org/#…` → `pve.example.org`). */
 export function urlHostLabel(url: string | null): string | undefined {
   if (!url) return undefined
   try {

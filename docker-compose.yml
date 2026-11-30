@@ -12,6 +12,10 @@ services:
       # The public page's https address (README, Switching views): the "Public view" button and
       # the automatic exit. Unset, it is empty and both are off.
       - SITE_PUBLIC_URL=${SITE_PUBLIC_URL:-}
+      # Server header links (README, Configuration): the shared Proxmox Web UI, and other
+      # servers' addresses as `<NetBox device>=<https address>` pairs, comma-separated.
+      - SITE_PROXMOX_URL=${SITE_PROXMOX_URL:-}
+      - SITE_HOST_URLS=${SITE_HOST_URLS:-}
 
   api:
     build: ./backend
