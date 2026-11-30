@@ -17,7 +17,7 @@ Portainer, Zigbee, Wi-Fi...), NetBox names and addresses never enter the documen
 import re
 from typing import Any
 
-from .tile_icons import icon_from_host
+from .tile_icons import icon_for
 
 Json = dict[str, Any]
 
@@ -67,8 +67,8 @@ def public_icon(icon: Any) -> str | None:
 def public_tile(tile: Json, checks: dict[str, Json]) -> Json:
     entry = {key: tile.get(key) for key in TILE_FIELDS}
     entry["check"] = bool(entry["check"])
-    # A tile without its own icon: the logo its address names, as the full page shows it.
-    entry["icon"] = public_icon(tile.get("icon")) if tile.get("icon") else icon_from_host(tile.get("url"))
+    # A tile without its own icon: the logo its name or address names, by the full page's rule.
+    entry["icon"] = public_icon(tile.get("icon")) if tile.get("icon") else icon_for(tile.get("name"), tile.get("url"))
     result = checks.get(str(tile.get("id"))) if entry["check"] else None
     # A result for an earlier address does not describe this one.
     if result is not None and result.get("url") == tile.get("url"):
