@@ -44,3 +44,39 @@ export function routeHash(page: Page, focus: string | null = null): string {
   const base = `#${PATHS[page]}`;
   return focus ? `${base}?focus=${encodeURIComponent(focus)}` : base;
 }
+
+/**
+ * What the public page's lab view hands over in a link to this page: the interface language
+ * chosen there (`lang=uk|en`; the two pages are different sites and do not share the stored
+ * choice) and, for "Edit", that the tiles open in edit mode (`edit=1`).
+ */
+export interface Handoff {
+  lang: "uk" | "en" | null;
+  edit: boolean;
+}
+
+export function parseHandoff(hash: string): Handoff {
+  const q = hash.indexOf("?");
+  const params = new URLSearchParams(q === -1 ? "" : hash.slice(q + 1));
+  const lang = params.get("lang");
+  return {
+    lang: lang === "uk" || lang === "en" ? lang : null,
+    edit: params.get("edit") === "1",
+  };
+}
+
+/** The hash without the handoff parameters (they act once, then leave the address). */
+export function withoutHandoff(hash: string): string {
+  const q = hash.indexOf("?");
+  if (q === -1) return hash;
+  const params = new URLSearchParams(hash.slice(q + 1));
+  params.delete("lang");
+  params.delete("edit");
+  const rest = params.toString();
+  return rest ? `${hash.slice(0, q)}?${rest}` : hash.slice(0, q);
+}
+
+/** The query a link from the public page carries. */
+export function handoffQuery(lang: "uk" | "en", edit = false): string {
+  return `?${edit ? "edit=1&" : ""}lang=${lang}`;
+}
