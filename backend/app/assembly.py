@@ -1,0 +1,122 @@
+"""Builds the backend's parts from the settings and wires them to each other."""
+
+import asyncio
+from contextlib import AsyncExitStack
+from dataclasses import dataclass, field
+
+import httpx
+
+from .api.public import public_document
+from .arp import ArpSource
+from .checks import ServiceChecker
+from .config import Settings
+from .containers import containers_sources
+from .hub import Source, StreamHub
+from .inventory import InventorySource
+from .netbox import NetBoxClient
+from .power import PowerSource
+from .proxmox import proxmox_sources
+from .relay import PublicRelay, websocket_connect
+from .routeros import RouterOsConnection
+from .services import ServicesSource
+from .tiles import TileStore, TilesSource
+from .truenas import TrueNasSource
+from .wan import WanSource
+from .wifi import WifiSource
+from .zigbee import ZigbeeSource
+
+
+@dataclass
+class Backend:
+    hub: StreamHub
+    inventory: InventorySource
+    services: ServicesSource
+    tile_store: TileStore
+    tiles: TilesSource
+    relay: PublicRelay | None
+    _resources: AsyncExitStack
+    _tasks: list[asyncio.Task[None]] = field(default_factory=list)
+
+    async def close(self) -> None:
+        for task in self._tasks:
+            task.cancel()
+        await asyncio.gather(*self._tasks, return_exceptions=True)
+        await self.hub.aclose()
+        await self._resources.aclose()
+
+
+async def build(settings: Settings) -> Backend:
+    resources = AsyncExitStack()
+    tasks: list[asyncio.Task[None]] = []
+
+    async def http(*, verify: bool = False) -> httpx.AsyncClient:
+        return await resources.enter_async_context(httpx.AsyncClient(verify=verify))
+
+    router = settings.routeros
+
+    async def connect() -> RouterOsConnection:
+        return await RouterOsConnection.open(router.host, router.port, router.user, router.password)
+
+    arp = ArpSource(connect)
+    wifi = WifiSource(connect, arp.hints)
+    zigbee = ZigbeeSource(settings.ha.url, settings.ha.token)
+    inventory = InventorySource(
+        NetBoxClient(settings.netbox, await http(verify=True)), settings.netbox.public_url, settings.netbox.period_s
+    )
+    checker = ServiceChecker(inventory.load_targets, await http(), settings.services.exclude)
+    services = ServicesSource(inventory, checker, settings.services.period_s)
+    containers = containers_sources(settings.portainer, await http())
+
+    inventory.on_macs_changed += [arp.set_macs, wifi.set_macs]
+    inventory.on_cycle += [
+        lambda parts: wifi.set_device_ids(parts.device_ids),
+        lambda parts: zigbee.set_services(parts.services),
+        services.on_inventory,
+    ]
+    arp.on_transition.append(services.on_arp)
+    for source in containers:
+        source.on_change.append(services.on_container)
+
+    tile_store = TileStore(settings.tiles.dir or None, settings.tiles.require_network_fs)
+    tile_store.load()
+    tiles = TilesSource(tile_store, await http(), settings.tiles.period_s)
+
+    panels: list[Source] = []
+    if settings.truenas.enabled:
+        nas = settings.truenas
+        panels.append(TrueNasSource(nas.url, nas.token, nas.user, period_s=nas.period_s))
+    power = settings.power.entities
+    if settings.ha.enabled and power.any:
+        panels.append(PowerSource(settings.ha.url, settings.ha.token, power, period_s=settings.power.period_s))
+    if router.enabled:
+        wan = WanSource(connect, router.wan_interface, period_s=router.wan_period_s)
+        panels.append(wan)
+        # Samples all the time (the hour's graph), not only while a page is open.
+        tasks.append(asyncio.create_task(wan.run_forever(), name="wan-sampler"))
+
+    hub = StreamHub(
+        [
+            arp,
+            inventory,
+            services,
+            wifi,
+            zigbee,
+            tiles,
+            *panels,
+            *proxmox_sources(settings.proxmox, await http()),
+            *containers,
+        ],
+        grace_s=settings.stream.grace_s,
+    )
+
+    relay = None
+    if settings.relay.enabled:
+        relay = PublicRelay(
+            websocket_connect(settings.relay.url, settings.relay.key),
+            hub,
+            lambda: public_document(inventory, tiles, hub),
+            period_s=settings.relay.period_s,
+        )
+        tasks.append(asyncio.create_task(relay.run(), name="public-relay"))
+
+    return Backend(hub, inventory, services, tile_store, tiles, relay, resources, tasks)
