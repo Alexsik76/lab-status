@@ -24,7 +24,7 @@ function setVisibility(value: DocumentVisibilityState) {
 }
 
 function handlers() {
-  return { doc: vi.fn(), home: vi.fn(), alive: vi.fn(), connected: vi.fn() } satisfies LiveHandlers
+  return { doc: vi.fn(), home: vi.fn(), here: vi.fn(), alive: vi.fn(), connected: vi.fn() } satisfies LiveHandlers
 }
 
 const feeds: { close(): void }[] = []
@@ -69,6 +69,10 @@ describe('applyMessage', () => {
     expect(h.home).toHaveBeenLastCalledWith(false, new Date('2026-01-02T10:05:00Z'))
     applyMessage(JSON.stringify({ type: 'home', online: 'yes', since: 'bad' }), h)
     expect(h.home).toHaveBeenLastCalledWith(false, null)
+    applyMessage(JSON.stringify({ type: 'here', home: true }), h)
+    expect(h.here).toHaveBeenLastCalledWith(true)
+    applyMessage(JSON.stringify({ type: 'here', home: 'yes' }), h)
+    expect(h.here).toHaveBeenLastCalledWith(false)
     for (const raw of ['nope', '[]', 'null', JSON.stringify({ type: 'other' }), 42, new ArrayBuffer(2)]) applyMessage(raw, h)
     expect(h.doc).toHaveBeenCalledTimes(1)
     expect(h.home).toHaveBeenCalledTimes(2)

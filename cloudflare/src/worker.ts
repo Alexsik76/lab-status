@@ -12,6 +12,7 @@
  * uses the WebSocket Hibernation API, so it is not billed for duration while nothing happens.
  */
 import { DurableObject } from 'cloudflare:workers'
+import { networkKey } from './network'
 
 export interface Env {
   RELAY: DurableObjectNamespace<Relay>
@@ -111,19 +112,25 @@ type Role = 'home' | 'viewer'
  * The relay. Messages to visitors (JSON text):
  * - `{"type": "doc", "sentAt", "doc"}`: the latest document (on connect, then on every change);
  * - `{"type": "alive", "sentAt"}`: home is connected and the document did not change;
- * - `{"type": "home", "online", "since"}`: home's connection state (on connect and on change).
+ * - `{"type": "home", "online", "since"}`: home's connection state (on connect and on change);
+ * - `{"type": "here", "home"}`: whether this visitor's public address is home's own network
+ *   (see network.ts; on connect and whenever home connects from another address). No address is
+ *   ever sent or logged; only keyed hashes of the networks are kept.
  * To home: `{"type": "viewers", "count"}` on connect and whenever the count changes.
  * Visitors are not expected to send anything; one that does is disconnected.
  */
 export class Relay extends DurableObject<Env> {
   private last: Last = { doc: null, sentAt: null, offlineSince: null }
   private persistedAt = 0
+  /** The keyed hash of the network home's connection comes from (kept after home disconnects). */
+  private homeNet: string | null = null
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
     // Woken from hibernation, the object starts afresh: the latest document comes from storage.
     ctx.blockConcurrencyWhile(async () => {
       this.last = (await ctx.storage.get<Last>('last')) ?? this.last
+      this.homeNet = (await ctx.storage.get<string>('homeNet')) ?? null
     })
     // A visitor's text "ping" is answered without waking the object (not billed).
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
@@ -146,6 +153,21 @@ export class Relay extends DurableObject<Env> {
   private docMessage(): string | null {
     if (!this.last.doc) return null
     return `{"type":"doc","sentAt":${JSON.stringify(this.last.sentAt)},"doc":${this.last.doc}}`
+  }
+
+  private hereMessage(ws: WebSocket): string {
+    const net = (ws.deserializeAttachment() as { net?: string | null } | null)?.net ?? null
+    return JSON.stringify({ type: 'here', home: net !== null && net === this.homeNet })
+  }
+
+  private tellHere(): void {
+    for (const ws of this.sockets('viewer')) {
+      try {
+        ws.send(this.hereMessage(ws))
+      } catch {
+        // Closing; ignored.
+      }
+    }
   }
 
   private broadcast(message: string): void {
@@ -187,6 +209,7 @@ export class Relay extends DurableObject<Env> {
       return new Response('Too many visitors', { status: 503, headers: { 'Retry-After': '30' } })
     }
     const { 0: client, 1: server } = new WebSocketPair()
+    const net = await networkKey(request.headers.get('CF-Connecting-IP'), this.env.HOME_KEY)
     if (role === 'home') {
       // One home: a new connection replaces the old one.
       for (const old of this.sockets('home')) old.close(4000, 'replaced')
@@ -194,9 +217,16 @@ export class Relay extends DurableObject<Env> {
       this.last.offlineSince = null
       this.tellHome()
       this.broadcast(this.homeMessage())
+      if (net && net !== this.homeNet) {
+        this.homeNet = net
+        await this.ctx.storage.put('homeNet', net)
+        this.tellHere()
+      }
     } else {
       this.ctx.acceptWebSocket(server, ['viewer'])
+      server.serializeAttachment({ net })
       server.send(this.homeMessage())
+      server.send(this.hereMessage(server))
       const doc = this.docMessage()
       if (doc) server.send(doc)
       this.tellHome()

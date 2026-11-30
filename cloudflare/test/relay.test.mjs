@@ -120,6 +120,33 @@ test('relays home documents to visitors and reports the visitor count to home', 
   assert.equal((await viewer.next(type('home'))).online, true)
 })
 
+test('tells each visitor whether it shares home\'s network, without sending addresses', async (t) => {
+  if (!up) return t.skip('no local service')
+  // wrangler dev passes CF-Connecting-IP through; documentation addresses only.
+  const home = connect('/home', { Authorization: `Bearer ${KEY}`, 'CF-Connecting-IP': '2001:db8:12:34::1' })
+  await home.opened
+  await sleep(100)
+  const atHome = connect('/live', { 'CF-Connecting-IP': '2001:db8:12:34:aaaa::5' })
+  const away = connect('/live', { 'CF-Connecting-IP': '198.51.100.9' })
+  await Promise.all([atHome.opened, away.opened])
+  assert.deepEqual(await atHome.next(type('here')), { type: 'here', home: true })
+  assert.deepEqual(await away.next(type('here')), { type: 'here', home: false })
+
+  // Home reconnects from another address: every visitor is told again.
+  home.ws.close(1000)
+  await sleep(100)
+  const moved = connect('/home', { Authorization: `Bearer ${KEY}`, 'CF-Connecting-IP': '198.51.100.9' })
+  await moved.opened
+  assert.deepEqual(await atHome.next(type('here')), { type: 'here', home: false })
+  assert.deepEqual(await away.next(type('here')), { type: 'here', home: true })
+
+  // A visitor without a usable address is never at home.
+  const unknown = connect('/live', { 'CF-Connecting-IP': 'not-an-address' })
+  await unknown.opened
+  assert.deepEqual(await unknown.next(type('here')), { type: 'here', home: false })
+  moved.ws.close(1000)
+})
+
 test('a visitor from another site is refused', async (t) => {
   if (!up) return t.skip('no local service')
   // Node's fetch cannot send an Upgrade header: a WebSocket from a foreign origin is refused instead.

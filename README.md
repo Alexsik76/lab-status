@@ -658,8 +658,7 @@ rule on `/live` (the free plan includes one) limits each address.
 
 1. Cloudflare dashboard, Workers & Pages, create a Worker from this Git repository: build
    command `npm ci && npm run build:public && cd cloudflare && npm ci`, deploy command
-   `cd cloudflare && npx wrangler deploy`, build variables `SITE_FULL_URL` (the full page) and
-   `SITE_PROBE_URL` (the probe, see below).
+   `npx wrangler deploy`, build variable `SITE_FULL_URL` (the full page).
 2. The Worker's settings: the secret `HOME_KEY` (a long random string) and the custom domain of
    the public page.
 3. The stack: `RELAY_URL=wss://<public domain>/home`, `RELAY_KEY=<the same key>`,
@@ -709,7 +708,6 @@ invalid one turns off what needs it:
 | --- | --- | --- |
 | `SITE_PUBLIC_URL` | stack, `web` container (nginx serves it as `/site.json`, `no-cache`) | the public page |
 | `SITE_FULL_URL` | Cloudflare build variable of the public page | the full page (its internal name) |
-| `SITE_PROBE_URL` | Cloudflare build variable of the public page | an address that answers only inside the home network; the page's content security policy allows connections to it and to the site itself only |
 
 **The view switch.** Both pages have the same switch right after the "homelab" title,
 "public · lab" (`src/components/ViewSwitch.vue`), with the thumb on the current view. The
@@ -718,12 +716,22 @@ middle with a mouse, pen or finger (let go before the middle, it springs back). 
 address is used only when the switch is moved; it is not in the markup. Its place in the header is kept
 while it is not shown, so the counts after it do not move.
 
-- **Public page → full page.** On load, every 5 s while the tab is visible and when it is
-  shown again, the page requests `SITE_PROBE_URL` (no cookies, no referrer, 1.5 s timeout).
-  Only while it answers is the switch there (moving it opens `SITE_FULL_URL`); otherwise
-  it is not in the markup at all. It hides at the latest 6.5 s after the home network is
-  gone, at once on `offline`, and moving it checks once more before leaving (home gone: the
-  switch disappears instead). The page never redirects by itself.
+- **Public page → full page.** The switch is there only while the Cloudflare service says
+  this browser is at home (moving it opens `SITE_FULL_URL`); otherwise it is not in the markup
+  at all. The service compares the visitor's public address (`CF-Connecting-IP`) with the
+  address home's own relay connection comes from: the same IPv4 address, or the same IPv6
+  /64 prefix (`cloudflare/src/network.ts`). It tells each visitor `{"type": "here", "home"}`
+  on its live feed, on connect and whenever home reconnects from another address. Only keyed
+  hashes of the networks are kept; no address is sent to a visitor or logged. The browser
+  sends no request to the home network, so nothing fails and nothing is written to the
+  console away from home. The switch hides when the feed closes and on `offline`. The page
+  never redirects by itself.
+
+  Limits: a visitor shares home's address only when its traffic leaves through home's own
+  connection (a VPN to home must route all traffic, not only the home subnets); behind a
+  carrier-grade NAT a neighbour sharing the provider's address sees the switch too (the full
+  page itself stays unreachable for them). If home's connection uses IPv4 and the browser
+  IPv6 (or the other way round), they do not match.
 - **Full page → public page.** Moving the switch opens `SITE_PUBLIC_URL`; without that
   setting the switch is not shown.
   The page also leaves by itself when it loses the home network: when the event stream is
@@ -734,14 +742,6 @@ while it is not shown, so the counts after it do not move.
   public page with `location.replace`. Both down: it stays, saying there is no connection,
   and checks again every 10 s and on network changes. Own origin up: the links come back
   (the backend is restarting); the usual offline notice stays until the stream returns.
-
-The probe address (outside this repository) is a name the local DNS resolves to the internal
-reverse proxy, which answers it with an empty `204` and
-`Access-Control-Allow-Origin: <public page origin>`, over https only, and nothing else
-(an `OPTIONS` preflight answered alike, with `Access-Control-Allow-Private-Network: true`).
-From outside it does not resolve, or does not answer, so the switch never appears there.
-Browsers that guard requests from a public site to the local network (Chrome's Local Network
-Access) ask the visitor at home once for permission; denied, the switch stays hidden.
 
 ## Home page (tiles)
 

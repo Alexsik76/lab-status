@@ -14,8 +14,6 @@ import type { TileCheck } from '../types/tiles'
 import type { PublicDocument, PublicTile } from '../types/public'
 import { countsLine, fetchPublic } from './api'
 import { createLiveFeed, liveUrl, LIVE_STALE_MS } from './live'
-import { PROBE_PERIOD_MS, PROBE_TIMEOUT_MS } from '../config'
-import { answers } from '../site'
 
 /**
  * The public page: the Home page's tiles marked public, for viewing only: not links, and no
@@ -66,35 +64,21 @@ async function loadOnce(): Promise<void> {
 }
 
 /*
- * The view switch exists only while this browser reaches the home network: the
- * probe address (a build setting) answers only there, within PROBE_TIMEOUT_MS. Checked on
- * load, every PROBE_PERIOD_MS while the tab is visible, when the tab is shown again, and once
- * more when the switch is moved, before leaving; `offline` hides it at once. Never a redirect by itself.
+ * The view switch exists only while the service says this browser is at home: its public
+ * address is the one home's own connection comes from (see cloudflare/src/network.ts). The
+ * browser itself sends no request to the home network, so nothing fails and nothing is logged
+ * away from home. Without that word (feed closed, `offline`) there is no switch. Never a
+ * redirect by itself.
  */
-const SITE = typeof __PUBLIC_SITE__ === 'undefined' ? { fullUrl: null, probeUrl: null } : __PUBLIC_SITE__
-const fullUrl = ref<string | null>(null)
-let probeRound = 0
-async function probe(): Promise<boolean> {
-  if (!SITE.fullUrl || !SITE.probeUrl) return false
-  const mine = ++probeRound
-  const ok = await answers(SITE.probeUrl, PROBE_TIMEOUT_MS)
-  if (mine === probeRound) fullUrl.value = ok ? SITE.fullUrl : null
-  return ok
-}
-/** The switch was moved to "lab": leave only if home still answers. */
-async function goFull(target: string): Promise<void> {
-  if (await probe()) window.location.assign(target)
+const SITE = typeof __PUBLIC_SITE__ === 'undefined' ? { fullUrl: null } : __PUBLIC_SITE__
+const atHome = ref(false)
+const fullUrl = computed(() => (atHome.value && SITE.fullUrl ? SITE.fullUrl : null))
+function goFull(target: string): void {
+  window.location.assign(target)
 }
 function onOffline(): void {
-  probeRound++
-  fullUrl.value = null
+  atHome.value = false
 }
-function onVisibility(): void {
-  if (document.visibilityState === 'visible') void probe()
-}
-useIntervalFn(() => {
-  if (document.visibilityState === 'visible') void probe()
-}, PROBE_PERIOD_MS)
 
 onMounted(() => {
   let opened = false
@@ -110,13 +94,19 @@ onMounted(() => {
         offlineSince.value = since
         if (online) lastHeardAt.value = Date.now()
       },
+      here(home) {
+        atHome.value = home
+      },
       alive(sentAt) {
         lastHeardAt.value = Date.now()
         if (sentAt) lastFromHome.value = sentAt
       },
       connected(open) {
         if (open) opened = true
-        else homeOnline.value = null
+        else {
+          homeOnline.value = null
+          atHome.value = false
+        }
       },
     },
   })
@@ -124,14 +114,11 @@ onMounted(() => {
   setTimeout(() => {
     if (!opened && !doc.value) void loadOnce()
   }, 3_000)
-  void probe()
   window.addEventListener('offline', onOffline)
-  document.addEventListener('visibilitychange', onVisibility)
 })
 onUnmounted(() => {
   feed?.close()
   fallback?.abort()
-  document.removeEventListener('visibilitychange', onVisibility)
   window.removeEventListener('offline', onOffline)
 })
 

@@ -20,6 +20,8 @@ export interface LiveHandlers {
   home(online: boolean, since: Date | null): void
   /** Any message from home (a document or a heartbeat), for the staleness check. */
   alive(sentAt: Date | null): void
+  /** Whether this browser's public address is home's own network, as the service decides. */
+  here?(home: boolean): void
   /** The feed itself (to the service) opened or closed. */
   connected?(open: boolean): void
 }
@@ -59,6 +61,8 @@ export function applyMessage(raw: unknown, handlers: LiveHandlers): void {
     handlers.alive(time(message.sentAt))
   } else if (message.type === 'home') {
     handlers.home(message.online === true, message.online === true ? null : time(message.since))
+  } else if (message.type === 'here') {
+    handlers.here?.(message.home === true)
   }
 }
 
