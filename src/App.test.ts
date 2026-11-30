@@ -204,7 +204,7 @@ describe('App', () => {
     await vi.waitFor(() => expect(wrapper.find('.arp-page').exists()).toBe(true))
     expect(active()).toBe('ARP')
     expect(document.title).toBe('Homelab · ARP')
-    expect(wrapper.find('.app-header').text()).toContain(summary)
+    expect(wrapper.find('.header-bar').text()).toContain(summary)
     expect(wrapper.find('.refresh-btn').exists()).toBe(false)
     expect(wrapper.find('.arp-live').exists()).toBe(true)
 
@@ -337,7 +337,7 @@ describe('App', () => {
     expect(wrapper.findAll('.refresh-btn .bit')).toHaveLength(9)
     expect(wrapper.find('.refresh-btn').attributes('aria-label')).toMatch(/^Refresh, data \d+ s old, updated \d\d:\d\d:\d\d$/)
     expect(wrapper.find('.refresh-btn .updated-time').text()).toMatch(/^\d\d:\d\d:\d\d$/)
-    expect(wrapper.find('.app-header').text()).not.toMatch(/rendered/i)
+    expect(wrapper.find('.header-bar').text()).not.toMatch(/rendered/i)
     await wrapper.find('.refresh-btn .updated-time').trigger('click') // anywhere in the block
     const backendCalls = () => fetchMock.mock.calls.filter(([url]) => url !== '/site.json')
     await vi.waitFor(() => expect(backendCalls()).toHaveLength(1))

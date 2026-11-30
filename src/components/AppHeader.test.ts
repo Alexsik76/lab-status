@@ -55,6 +55,6 @@ describe('AppHeader', () => {
   it('has no "rendered" text: the time sits in the refresh block', () => {
     const wrapper = mount(AppHeader, { props: { ...props, updatedAt: new Date('2026-11-17T06:46:29Z') } })
     expect(wrapper.text()).not.toMatch(/rendered/i)
-    expect(wrapper.find('.header-right .refresh-btn .updated-time').exists()).toBe(true)
+    expect(wrapper.find('.header-bar-right .refresh-btn .updated-time').exists()).toBe(true)
   })
 })

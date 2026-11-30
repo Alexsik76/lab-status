@@ -55,14 +55,14 @@ const liveText = computed(() => {
 </script>
 
 <template>
-  <header class="app-header">
-    <div class="header-left">
+  <header class="header-bar">
+    <div class="header-bar-left">
       <HeaderTitle :summary="summary">
         <ViewSwitch v-if="publicUrl" current="lab" :href="publicUrl" @go="go" />
       </HeaderTitle>
     </div>
 
-    <PageSwitch class="app-pages" :current="page" :hrefs="PAGE_HREFS" :aria-label="t().header.pagesLabel">
+    <PageSwitch class="header-bar-pages" :current="page" :hrefs="PAGE_HREFS" :aria-label="t().header.pagesLabel">
       <template #arp>
         <Transition name="badge">
           <HoverTip v-if="arpDisconnected > 0" :text="badgeTip" class="switch-badge">{{ arpDisconnected }}</HoverTip>
@@ -70,7 +70,7 @@ const liveText = computed(() => {
       </template>
     </PageSwitch>
 
-    <div class="header-right">
+    <div class="header-bar-right">
       <template v-if="page !== 'arp'">
         <RefreshClock
           :statuses="statuses"
@@ -93,30 +93,6 @@ const liveText = computed(() => {
 </template>
 
 <style scoped>
-.app-header {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  grid-template-areas: 'left switch right';
-  align-items: center;
-  gap: var(--space-md) var(--space-xl);
-  font-family: var(--font-mono);
-  font-size: var(--text-md);
-  color: var(--color-text-dim);
-}
-
-.header-left {
-  grid-area: left;
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--space-2xs) var(--space-xl);
-  min-width: 0;
-}
-
-.app-pages {
-  grid-area: switch;
-}
-
 .switch-badge {
   min-width: 16px;
   padding: 0 var(--space-xs);
@@ -137,17 +113,6 @@ const liveText = computed(() => {
   transform: scale(0.8);
 }
 
-.header-right {
-  grid-area: right;
-  justify-self: end;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--space-xs) var(--space-xl);
-  min-width: 0;
-}
-
 .arp-live {
   display: inline-flex;
   align-items: center;
@@ -161,16 +126,4 @@ const liveText = computed(() => {
 .phase-live { color: var(--color-state-up); }
 .phase-failed { color: var(--color-state-down); }
 
-/* Narrow screens: the switch takes its own full-width row. */
-@media (max-width: 900px) {
-  .app-header {
-    grid-template-columns: 1fr auto;
-    grid-template-areas:
-      'left right'
-      'switch switch';
-  }
-  .app-pages {
-    width: 100%;
-  }
-}
 </style>

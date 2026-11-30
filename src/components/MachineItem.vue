@@ -102,7 +102,6 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
           <OsIcon :icon="machine.icon" :label="machine.platform" :size="22" />
           <span class="host-name">{{ machine.name }}</span>
         </LinkOrPlain>
-        <span class="spacer"></span>
         <a
           v-if="topologyHref"
           :href="topologyHref"
@@ -117,7 +116,7 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
             <path d="M7 4.4 V7 M3.3 9.6 V7 H10.7 V9.6" />
           </svg>
         </a>
-        <StateBadge :state="machine.state" variant="machine" />
+        <StateBadge class="host-state" :state="machine.state" variant="machine" />
       </div>
 
       <div class="host-meta">
@@ -264,9 +263,9 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
 /* Header title (icon + name): primary link to the domain */
 .host-title {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--space-sm);
-  min-width: 0;
   text-decoration: none;
   color: inherit;
 }
@@ -283,8 +282,13 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
 
 .host-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-sm);
+  gap: var(--space-2xs) var(--space-sm);
+}
+/* The state at the right end; on its own line when the name leaves no room for it. */
+.host-state {
+  margin-left: auto;
 }
 
 .drag-handle {
@@ -316,10 +320,6 @@ const memSpark = computed(() => metrics.value?.mem.spark ?? null)
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--color-text-host);
-}
-
-.spacer {
-  flex: 1;
 }
 
 .topology-link {

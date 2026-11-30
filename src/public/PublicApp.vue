@@ -92,14 +92,18 @@ const cards = computed(() =>
 
 <template>
   <main class="page-frame public-app">
-    <header class="public-header">
-      <HeaderTitle :summary="summary || null">
-        <ViewSwitch v-if="available" :key="switchKey" :current="lab ? 'lab' : 'public'" :href="fullUrl ?? ''" @go="toggleView" />
-      </HeaderTitle>
+    <header class="header-bar">
+      <div class="header-bar-left">
+        <HeaderTitle :summary="summary || null">
+          <ViewSwitch v-if="available" :key="switchKey" :current="lab ? 'lab' : 'public'" :href="fullUrl ?? ''" @go="toggleView" />
+        </HeaderTitle>
+      </div>
       <Transition name="lab-fade">
-        <PageSwitch v-if="lab" class="lab-pages" current="home" :hrefs="labPages" :aria-label="t().publicPage.lab.label" />
+        <PageSwitch v-if="lab" class="header-bar-pages lab-pages" current="home" :hrefs="labPages" :aria-label="t().publicPage.lab.label" />
       </Transition>
-      <LangSwitch class="public-lang" />
+      <div class="header-bar-right">
+        <LangSwitch />
+      </div>
     </header>
 
     <p v-if="labFailed" class="notice home-lost lab-failed" role="status">
@@ -138,21 +142,6 @@ const cards = computed(() =>
   gap: var(--space-3xl);
 }
 
-/* The language buttons at the right end of the header. */
-.public-lang {
-  margin-left: auto;
-}
-
-.public-header {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2xs) var(--space-xl);
-  min-height: var(--header-control-height);
-  font-family: var(--font-mono);
-  font-size: var(--text-md);
-  color: var(--color-text-dim);
-}
 .tiles-wrap {
   min-width: 0;
 }
@@ -191,13 +180,6 @@ const cards = computed(() =>
   height: 100%;
   border-radius: var(--radius-lg);
 }
-/* The lab view: the full page's page switch (Home is this page), at the right before the language switch. */
-.lab-pages {
-  margin-left: auto;
-}
-.lab-pages + .public-lang {
-  margin-left: 0;
-}
 .lab-fade-enter-active,
 .lab-fade-leave-active {
   transition: opacity 0.2s ease;
@@ -216,20 +198,6 @@ const cards = computed(() =>
   font-family: var(--font-mono);
   font-size: var(--text-sm);
 }
-@media (max-width: 1100px) {
-  .lab-pages + .public-lang {
-    margin-left: auto;
-  }
-  .lab-pages {
-    order: 10;
-    width: 100%;
-  }
-  .lab-pages :deep(.switch-item) {
-    min-width: 0;
-    padding: var(--space-xs) var(--space-2xs);
-  }
-}
-
 @media (max-width: 560px) {
   .public-app {
     padding: var(--space-xl) var(--space-xl) var(--space-2xl);
