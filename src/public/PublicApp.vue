@@ -88,15 +88,15 @@ const labTiles = shallowRef<LabTile[] | null>(null)
 const switchKey = ref(0)
 const available = computed(() => !!SITE.fullUrl && (atHome.value || reachedDirectly.value))
 const lab = computed(() => mode.value === 'lab' && labTiles.value !== null)
-const labLinks = computed(() => {
-  if (!SITE.fullUrl) return []
-  const base = SITE.fullUrl.endsWith('/') ? SITE.fullUrl : `${SITE.fullUrl}/`
+/** The full page's address for a page of it (`#/hosts`, ...). */
+const fullBase = computed(() => (SITE.fullUrl ? (SITE.fullUrl.endsWith('/') ? SITE.fullUrl : `${SITE.fullUrl}/`) : ''))
+/** The lab view's page switch, as on the full page: Home is this page, the others open there. */
+const labPages = computed(() => {
   const pages = t().header.pages
   return [
-    { href: `${base}#/hosts`, text: pages.hosts },
-    { href: `${base}#/topology`, text: pages.topology },
-    { href: `${base}#/arp`, text: pages.arp },
-    { href: `${base}#/`, text: t().publicPage.lab.edit },
+    { href: `${fullBase.value}#/hosts`, text: pages.hosts },
+    { href: `${fullBase.value}#/topology`, text: pages.topology },
+    { href: `${fullBase.value}#/arp`, text: pages.arp },
   ]
 })
 
@@ -284,9 +284,12 @@ const cards = computed(() =>
         <ViewSwitch v-if="available" :key="switchKey" :current="lab ? 'lab' : 'public'" :href="SITE.fullUrl ?? ''" @go="toggleView" />
       </span>
       <span v-if="summary" class="homelab-counts">{{ summary }}</span>
-      <nav v-if="lab" class="lab-links" :aria-label="t().publicPage.lab.label">
-        <a v-for="link in labLinks" :key="link.href" :href="link.href">{{ link.text }}</a>
-      </nav>
+      <Transition name="lab-fade">
+        <nav v-if="lab" class="lab-pages" :aria-label="t().publicPage.lab.label">
+          <span class="lab-page is-active" aria-current="page">{{ t().header.pages.home }}</span>
+          <a v-for="page in labPages" :key="page.href" class="lab-page" :href="page.href">{{ page.text }}</a>
+        </nav>
+      </Transition>
       <LangSwitch class="public-lang" />
     </header>
 
@@ -296,7 +299,11 @@ const cards = computed(() =>
 
     <InfoPanels v-bind="panels" />
 
-    <div ref="gridWrap" class="tiles-wrap">
+    <div ref="gridWrap" class="tiles-wrap" :class="{ 'is-lab': lab }">
+      <!-- Always in place, so the grid does not move when the lab view comes or goes. -->
+      <div class="lab-toolbar">
+        <a v-if="lab" class="tb-btn lab-edit" :href="`${fullBase}#/`" :title="t().publicPage.lab.edit">{{ t().tiles.edit }}</a>
+      </div>
       <p v-if="failed && !doc" class="notice">{{ t().publicPage.unavailable }}</p>
       <p v-else-if="doc && cards.length === 0" class="notice">{{ t().publicPage.noTiles }}</p>
       <ul v-if="cards.length" class="tiles-grid" :style="gridStyle" :aria-label="t().publicPage.services">
@@ -377,6 +384,7 @@ a {
 }
 
 .tiles-wrap {
+  position: relative;
   min-width: 0;
 }
 .notice {
@@ -409,32 +417,185 @@ a {
   height: 100%;
   border-radius: var(--radius-lg);
 }
-/* The lab view: tiles are links (as on the full page's Home). */
-.tile.is-link:hover :deep(.tile-body) {
-  border-color: var(--color-border-btn-hover);
-  background: var(--color-bg-control-hover);
+/*
+ * The lab view: tiles are links, drawn as raised acrylic panes. A soft glow comes up behind the
+ * grid; the panes, translucent and blurring it, take on a light top edge and a shadow, and lift
+ * slightly under the pointer. Only opacity, transform and shadows change: nothing moves in the
+ * layout, and the pointer stays as it is.
+ */
+.tiles-wrap::before {
+  content: '';
+  position: absolute;
+  inset: 20px -40px -40px;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 55% at 18% 35%, oklch(0.6 0.14 230 / 0.34), transparent 70%),
+    radial-gradient(35% 50% at 70% 60%, oklch(0.6 0.15 290 / 0.28), transparent 70%),
+    radial-gradient(30% 45% at 95% 20%, oklch(0.65 0.12 170 / 0.22), transparent 70%);
+  filter: blur(24px);
+  opacity: 0;
+  transition: opacity 0.6s ease;
 }
-.tile.is-link:hover :deep(.tile-body.is-down) {
-  background: oklch(0.24 0.05 27);
+.tiles-wrap.is-lab::before {
+  opacity: 1;
+}
+.tiles-grid {
+  position: relative;
+  z-index: 1;
+}
+.tile.is-link {
+  transition: transform 0.18s ease-out;
+}
+.tile.is-link :deep(.tile-body) {
+  background:
+    linear-gradient(165deg, oklch(1 0 0 / 0.075), oklch(1 0 0 / 0.012) 42%, oklch(0 0 0 / 0.06)),
+    oklch(0.2 0.01 250 / 0.55);
+  border-color: oklch(1 0 0 / 0.09);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  backdrop-filter: blur(16px) saturate(1.5);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.13),
+    inset 0 -1px 0 oklch(0 0 0 / 0.25),
+    0 1px 1px oklch(0 0 0 / 0.35),
+    0 8px 20px -8px oklch(0 0 0 / 0.75);
+  transition: box-shadow 0.18s ease-out, border-color 0.18s ease-out, background-color 0.18s ease-out;
+  animation: lab-raise 0.45s ease-out both;
+}
+.tile.is-link :deep(.tile-body.is-down) {
+  background:
+    linear-gradient(165deg, oklch(1 0 0 / 0.06), oklch(1 0 0 / 0.01) 42%),
+    oklch(0.24 0.06 27 / 0.7);
+  border-color: oklch(0.55 0.12 27 / 0.45);
+}
+.tile.is-link:hover,
+.tile.is-link:focus-visible {
+  transform: translateY(-3px);
+}
+.tile.is-link:hover :deep(.tile-body),
+.tile.is-link:focus-visible :deep(.tile-body) {
+  border-color: oklch(1 0 0 / 0.2);
+  background-color: oklch(0.23 0.012 250 / 0.6);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.24),
+    inset 0 -1px 0 oklch(0 0 0 / 0.25),
+    0 0 0 1px oklch(0.75 0.08 230 / 0.18),
+    0 3px 4px oklch(0 0 0 / 0.4),
+    0 18px 34px -10px oklch(0 0 0 / 0.9);
+}
+@keyframes lab-raise {
+  from {
+    background-color: var(--color-bg-tile);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0),
+      inset 0 -1px 0 oklch(0 0 0 / 0),
+      0 0 0 oklch(0 0 0 / 0),
+      0 0 0 -8px oklch(0 0 0 / 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tiles-wrap::before,
+  .tile.is-link,
+  .tile.is-link :deep(.tile-body) {
+    transition: none;
+    animation: none;
+  }
+  .tile.is-link:hover,
+  .tile.is-link:focus-visible {
+    transform: none;
+  }
 }
 .tile.is-link:focus-visible {
   outline: 1px solid var(--color-text-accent);
   outline-offset: 2px;
 }
 
-/* The lab view: the full page's other pages, after the counts. */
-.lab-links {
+/* The lab view: the full page's page switch (Home is this page), at the right before the language switch. */
+.lab-pages {
+  margin-left: auto;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  height: var(--header-control-height);
+  padding: 3px;
+  border: 1px solid var(--color-border-guest);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-slot);
+  font-family: var(--font-mono);
+}
+.lab-page {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 92px;
+  padding: 5px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  color: var(--color-text-muted);
+  transition: color 0.18s ease, background-color 0.18s ease;
+}
+.lab-page.is-active {
+  color: var(--color-text-host);
+  background: var(--color-bg-hover);
+  box-shadow: inset 0 0 0 1px var(--color-border-btn-hover);
+}
+a.lab-page:hover {
+  color: var(--color-text-secondary);
+  background: var(--color-bg-control-hover);
+}
+.lab-pages + .public-lang {
+  margin-left: 0;
+}
+a.lab-page:focus-visible {
+  outline: 1px solid var(--color-border-btn-hover);
+  outline-offset: 1px;
+}
+.lab-fade-enter-active,
+.lab-fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+.lab-fade-enter-from,
+.lab-fade-leave-to {
+  opacity: 0;
+}
+
+/* The lab view: "Edit" above the grid, as on the full page's Home. */
+.lab-toolbar {
   display: flex;
-  gap: 14px;
+  justify-content: flex-end;
+  min-height: 26px;
+  margin-bottom: 10px;
   font-family: var(--font-mono);
   font-size: 12px;
 }
-.lab-links a {
-  color: var(--color-text-secondary);
+.tb-btn {
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 4px 10px;
+  color: var(--color-text-dim);
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
-.lab-links a:hover,
-.lab-links a:focus-visible {
-  color: var(--color-text-title);
+.tb-btn:hover,
+.tb-btn:focus-visible {
+  color: var(--color-text-secondary);
+  background: var(--color-bg-control-hover);
+  border-color: var(--color-border-guest);
+}
+
+@media (max-width: 1100px) {
+  .lab-pages + .public-lang {
+    margin-left: auto;
+  }
+  .lab-pages {
+    order: 10;
+    width: 100%;
+  }
+  .lab-page {
+    min-width: 0;
+    padding: 5px 4px;
+  }
 }
 
 @media (max-width: 560px) {
