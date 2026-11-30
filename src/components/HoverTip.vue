@@ -25,8 +25,6 @@ const id = useId()
   cursor: help;
 }
 .hover-tip:focus-visible {
-  outline: 1px solid var(--color-border-btn-hover);
-  outline-offset: 1px;
   border-radius: var(--radius-xs);
 }
 
@@ -35,14 +33,14 @@ const id = useId()
   z-index: 10;
   width: max-content;
   max-width: 260px;
-  padding: 6px 9px;
+  padding: var(--space-xs) var(--space-sm);
   border: 1px solid var(--color-border-btn-hover);
   border-radius: var(--radius-sm);
   background: var(--color-bg-spine);
   box-shadow: 0 4px 14px oklch(0 0 0 / 0.35);
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 400;
   line-height: 1.4;
   letter-spacing: 0;
@@ -78,11 +76,5 @@ const id = useId()
 .align-start:hover .tip,
 .align-start:focus-visible .tip {
   transform: translateY(0);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tip {
-    transition: none;
-  }
 }
 </style>

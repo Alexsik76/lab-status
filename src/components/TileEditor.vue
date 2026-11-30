@@ -177,7 +177,7 @@ onMounted(() => nextTick(() => nameInput.value?.focus()))
           <span v-else class="uploaded">{{ t().tiles.editor.uploaded }}</span>
           <label class="btn">
             {{ t().tiles.editor.upload }}
-            <input type="file" accept="image/*" class="visually-hidden" @change="onUpload" />
+            <input type="file" accept="image/*" class="sr-only" @change="onUpload" />
           </label>
           <button v-if="customIcon" type="button" class="btn" @click="customIcon = ''">{{ t().tiles.editor.removeIcon }}</button>
         </div>
@@ -227,7 +227,7 @@ onMounted(() => nextTick(() => nameInput.value?.focus()))
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 8vh 16px 16px;
+  padding: 8vh var(--space-xl) var(--space-xl);
   background: oklch(0.1 0.005 250 / 0.7);
   overflow-y: auto;
 }
@@ -236,21 +236,21 @@ onMounted(() => nextTick(() => nameInput.value?.focus()))
   width: min(440px, 100%);
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 18px;
+  gap: var(--space-lg);
+  padding: var(--space-xl);
   background: var(--color-bg-tile);
   border: 1px solid var(--color-border-guest);
   border-radius: var(--radius-lg);
   box-shadow: 0 16px 48px var(--color-drag-shadow);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-secondary);
 }
 
 .editor-title {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: var(--text-xl);
   font-weight: 600;
   color: var(--color-text-title);
 }
@@ -264,7 +264,7 @@ onMounted(() => nextTick(() => nameInput.value?.focus()))
 .field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--space-xs);
 }
 .field-label {
   color: var(--color-text-dim);
@@ -276,23 +276,16 @@ onMounted(() => nextTick(() => nameInput.value?.focus()))
 input:not([type='checkbox']):not([type='file']),
 select {
   width: 100%;
-  padding: 6px 8px;
+  padding: var(--space-xs) var(--space-sm);
   background: var(--color-bg-slot);
   border: 1px solid var(--color-border-guest);
   border-radius: var(--radius-sm);
   color: var(--color-text-primary);
   font: inherit;
 }
-input:focus-visible,
-select:focus-visible,
-.btn:focus-visible {
-  outline: 1px solid var(--color-text-accent);
-  outline-offset: 1px;
-}
-
 .custom-icon {
   display: flex;
-  gap: 6px;
+  gap: var(--space-xs);
   align-items: center;
   flex-wrap: wrap;
 }
@@ -306,7 +299,7 @@ select:focus-visible,
 
 .check {
   display: flex;
-  gap: 8px;
+  gap: var(--space-sm);
   align-items: flex-start;
   line-height: 1.4;
 }
@@ -317,9 +310,9 @@ select:focus-visible,
 
 .editor-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-sm);
   align-items: center;
-  margin-top: 4px;
+  margin-top: var(--space-2xs);
 }
 .spacer {
   flex: 1;
@@ -331,7 +324,7 @@ select:focus-visible,
   background: var(--color-bg-spine);
   border: 1px solid var(--color-border-guest);
   border-radius: var(--radius-sm);
-  padding: 5px 12px;
+  padding: var(--space-xs) var(--space-lg);
   color: var(--color-text-secondary);
   font: inherit;
   cursor: pointer;
@@ -352,14 +345,5 @@ select:focus-visible,
 .btn-danger {
   color: var(--color-notice-err-text);
   border-color: oklch(0.4 0.1 27);
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
 }
 </style>

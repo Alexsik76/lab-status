@@ -230,13 +230,13 @@ function blockDeadLinks(event: MouseEvent) {
 }
 
 .homelab-app {
-  gap: 12px;
+  gap: var(--space-lg);
 }
 
 .hosts-page {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-lg);
 }
 
 /* Page change: a short, barely visible fade with a 4px drift. */
@@ -250,12 +250,6 @@ function blockDeadLinks(event: MouseEvent) {
 }
 .page-leave-to {
   opacity: 0;
-}
-@media (prefers-reduced-motion: reduce) {
-  .page-enter-active,
-  .page-leave-active {
-    transition: none;
-  }
 }
 
 /* The target of a `?focus=` jump: a short accent pulse (a static outline with reduced motion). */
@@ -272,11 +266,6 @@ function blockDeadLinks(event: MouseEvent) {
     box-shadow: 0 0 0 14px transparent;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  [data-focus-flash] {
-    animation: none;
-  }
-}
 
 /* Stream down: the last metrics stay readable but visibly not live. */
 .is-offline .host-metrics,
@@ -287,9 +276,9 @@ function blockDeadLinks(event: MouseEvent) {
 
 .empty-state {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-md);
   color: var(--color-text-dim);
-  padding: 24px;
+  padding: var(--space-3xl);
   text-align: center;
   background: var(--color-bg-tile);
   border: 1px dashed var(--color-border-dashed);

@@ -53,7 +53,7 @@ useSortable(listRef, orderedMachines, {
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-sm);
 }
 
 :deep(.sortable-ghost) {
@@ -71,21 +71,21 @@ useSortable(listRef, orderedMachines, {
 }
 
 .unplaced {
-  margin-top: 16px;
-  padding: 14px 18px;
+  margin-top: var(--space-xl);
+  padding: var(--space-xl) var(--space-xl);
   background: var(--color-bg-tile);
   border: 1px dashed var(--color-border-dashed);
   border-radius: var(--radius-lg);
 }
 
 .unplaced-header {
-  margin-bottom: 10px;
+  margin-bottom: var(--space-md);
 }
 
 .unplaced-title {
-  margin: 0 0 4px 0;
+  margin: 0 0 var(--space-2xs) 0;
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: var(--text-2xl);
   font-weight: 600;
   color: var(--color-text-secondary);
 }
@@ -93,13 +93,13 @@ useSortable(listRef, orderedMachines, {
 .unplaced-desc {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 
 .unplaced-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 4px;
+  gap: var(--space-2xs);
 }
 </style>

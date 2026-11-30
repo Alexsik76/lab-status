@@ -171,7 +171,7 @@ const { exportTiles, importInput, importPlan, importError, onImportFile, applyIm
       </template>
       <button type="button" class="tb-btn" :disabled="!tiles.length" @click="exportTiles">{{ t().tiles.export }}</button>
       <button v-if="writable" type="button" class="tb-btn" @click="importInput?.click()">{{ t().tiles.import }}</button>
-      <input ref="importInput" type="file" accept="application/json,.json" class="visually-hidden" @change="onImportFile" />
+      <input ref="importInput" type="file" accept="application/json,.json" class="sr-only" @change="onImportFile" />
     </div>
 
     <NoticeBanner v-if="storageMessage && loaded">{{ storageMessage }}</NoticeBanner>
@@ -257,9 +257,9 @@ const { exportTiles, importInput, importPlan, importError, onImportFile, applyIm
 .tiles-page {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-md);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-secondary);
 }
 
@@ -267,7 +267,7 @@ const { exportTiles, importInput, importPlan, importError, onImportFile, applyIm
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-xs);
   min-height: 26px;
 }
 .toolbar-hint {
@@ -277,17 +277,10 @@ const { exportTiles, importInput, importPlan, importError, onImportFile, applyIm
   flex: 1;
 }
 
-.link-btn:focus-visible,
-.tile:focus-visible,
-.tile-slot:focus-visible {
-  outline: 1px solid var(--color-text-accent);
-  outline-offset: 2px;
-}
-
 .link-btn {
   background: none;
   border: none;
-  padding: 0 0 0 8px;
+  padding: 0 0 0 var(--space-sm);
   color: inherit;
   font: inherit;
   text-decoration: underline;
@@ -300,7 +293,7 @@ const { exportTiles, importInput, importPlan, importError, onImportFile, applyIm
 
 .tiles-grid {
   display: grid;
-  gap: 12px;
+  gap: var(--space-lg);
 }
 
 .tile {
@@ -345,7 +338,7 @@ const { exportTiles, importInput, importPlan, importError, onImportFile, applyIm
   position: absolute;
   left: 6px;
   top: 3px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-dim);
 }
 
@@ -355,7 +348,7 @@ const { exportTiles, importInput, importPlan, importError, onImportFile, applyIm
   background: transparent;
   color: var(--color-text-empty);
   font: inherit;
-  font-size: 18px;
+  font-size: var(--text-3xl);
   cursor: pointer;
   opacity: 0.6;
   transition: opacity 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
@@ -372,27 +365,11 @@ const { exportTiles, importInput, importPlan, importError, onImportFile, applyIm
 
 .tiles-empty {
   margin: 0;
-  padding: 24px;
+  padding: var(--space-3xl);
   text-align: center;
   color: var(--color-text-dim);
   background: var(--color-bg-tile);
   border: 1px dashed var(--color-border-dashed);
   border-radius: var(--radius-lg);
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tile,
-  .tile-slot {
-    transition: none;
-  }
 }
 </style>

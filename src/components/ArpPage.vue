@@ -59,7 +59,13 @@ const visible = computed(() =>
         </thead>
         <tbody>
           <tr v-for="row in visible" :key="row.id" :class="[`presence-${row.presence}`, { 'is-unknown': !row.netbox }]">
-            <td><span class="presence-dot" :title="row.presence"></span></td>
+            <td>
+              <span
+                class="state-dot"
+                :class="{ 'dot-up': row.presence === 'active', 'dot-ring-down': row.presence === 'disconnected' }"
+                :title="row.presence"
+              ></span>
+            </td>
             <td class="mono">{{ row.address }}</td>
             <td class="mono dim">
               {{ row.mac || '—' }}<span v-if="row.macSource === 'lease'" class="flag" :title="t().arp.leaseMacTitle">lease</span>
@@ -95,9 +101,9 @@ const visible = computed(() =>
 .arp-page {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-lg);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--color-text-secondary);
 }
 
@@ -106,21 +112,12 @@ const visible = computed(() =>
   align-items: baseline;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-}
-
-.presence-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-pill);
-  box-sizing: border-box;
-  border: 1.5px dashed var(--color-state-unknown-dot);
+  gap: var(--space-lg);
 }
 
 .arp-views {
   display: flex;
-  gap: 6px;
+  gap: var(--space-xs);
   flex-wrap: wrap;
 }
 
@@ -128,17 +125,17 @@ const visible = computed(() =>
   background: var(--color-bg-spine);
   border: 1px solid var(--color-border-guest);
   border-radius: var(--radius-sm);
-  padding: 4px 10px;
+  padding: var(--space-2xs) var(--space-md);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
   cursor: pointer;
   transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .view-btn:hover { background: var(--color-bg-hover-dim); }
 .view-btn.is-active { color: var(--color-text-title); border-color: var(--color-border-btn-hover); }
-.view-count { color: var(--color-text-dim); margin-left: 4px; }
+.view-count { color: var(--color-text-dim); margin-left: var(--space-2xs); }
 
 .arp-table-wrap {
   overflow-x: auto;
@@ -156,13 +153,13 @@ const visible = computed(() =>
   text-align: left;
   font-weight: 500;
   color: var(--color-text-dim);
-  padding: 8px 10px;
+  padding: var(--space-sm) var(--space-md);
   border-bottom: 1px solid var(--color-border-spine);
   white-space: nowrap;
 }
 
 .arp-table td {
-  padding: 5px 10px;
+  padding: var(--space-xs) var(--space-md);
   border-bottom: 1px solid var(--color-border-tile);
   white-space: nowrap;
 }
@@ -171,22 +168,20 @@ const visible = computed(() =>
 .mono { font-family: var(--font-mono); color: var(--color-text-primary); }
 .dim { color: var(--color-text-muted); }
 
-.presence-active .presence-dot { background: var(--color-state-up); border: none; }
-.presence-disconnected .presence-dot { background: transparent; border: 1.5px solid var(--color-state-down); }
-.presence-disconnected td { color: var(--color-text-stopped); }
+.presence-disconnected td { color: var(--color-state-stopped); }
 
 .flag {
-  margin-left: 6px;
-  font-size: 10px;
+  margin-left: var(--space-xs);
+  font-size: var(--text-2xs);
   color: var(--color-text-dim);
 }
 
 .nb-name { color: var(--color-text-host); }
 a.nb-name:hover { text-decoration: underline; }
-.nb-kind { margin-left: 6px; font-size: 10px; color: var(--color-text-dim); }
+.nb-kind { margin-left: var(--space-xs); font-size: var(--text-2xs); color: var(--color-text-dim); }
 
 .unknown-label {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -194,13 +189,13 @@ a.nb-name:hover { text-decoration: underline; }
 }
 
 .lease-name {
-  margin-left: 6px;
+  margin-left: var(--space-xs);
   color: var(--color-text-secondary);
 }
 
 .empty {
   text-align: center;
   color: var(--color-text-empty);
-  padding: 20px;
+  padding: var(--space-2xl);
 }
 </style>

@@ -82,7 +82,7 @@ const singleItems = computed<SingleItem[]>(() => {
     class="guest-node guest-card"
     :class="[
       `state-${guest.state}`,
-      { 'is-empty': isEmpty, 'is-blinking': !!guest.blinking },
+      { 'is-empty': isEmpty, blinking: !!guest.blinking },
     ]"
   >
     <!-- Guest header -->
@@ -101,7 +101,7 @@ const singleItems = computed<SingleItem[]>(() => {
           <span class="kind-text">{{ displayKind }}</span>
         </span>
 
-        <span class="guest-name">{{ guest.name }}</span>
+        <span class="guest-name truncate">{{ guest.name }}</span>
 
         <!-- GitHub-style tags with NetBox colors -->
         <span v-if="guestTags.length" class="guest-tags">
@@ -134,7 +134,7 @@ const singleItems = computed<SingleItem[]>(() => {
         class="stack-box is-labeled is-multi"
         :style="{ '--stack-rows': stackGridRows(stack.containers.length) }"
       >
-        <div class="stack-label">
+        <div class="stack-label truncate">
           {{ stack.name }}
         </div>
         <div class="containers-grid">
@@ -150,7 +150,7 @@ const singleItems = computed<SingleItem[]>(() => {
       <div v-if="singleItems.length > 0" class="containers-grid singles-grid">
         <template v-for="item in singleItems" :key="item.key">
           <div v-if="item.isStack" class="stack-box is-labeled is-single">
-            <div class="stack-label">
+            <div class="stack-label truncate">
               {{ item.name }}
             </div>
             <ContainerItem :container="item.container" />
@@ -170,13 +170,13 @@ const singleItems = computed<SingleItem[]>(() => {
 .guest-card {
   min-width: 0;
   box-sizing: border-box;
-  background: var(--color-bg-guest);
+  background: var(--color-bg-spine);
   border: 1px solid var(--color-border-guest);
   border-radius: var(--radius-md);
-  padding: 4px;
+  padding: var(--space-2xs);
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--space-2xs);
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
@@ -195,8 +195,8 @@ const singleItems = computed<SingleItem[]>(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
-  padding: 5px 8px;
+  gap: var(--space-2xs) var(--space-md);
+  padding: var(--space-xs) var(--space-sm);
   border-radius: var(--radius-sm);
   text-decoration: none;
   color: var(--color-text-primary);
@@ -214,7 +214,7 @@ const singleItems = computed<SingleItem[]>(() => {
 .guest-link {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-md);
   min-width: 0;
   /* The name keeps its width; address and specs wrap to a second line when the card is narrow. */
   flex: none;
@@ -244,14 +244,14 @@ const singleItems = computed<SingleItem[]>(() => {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 6px 2px 2px;
+  gap: var(--space-xs);
+  padding: var(--space-3xs) var(--space-xs) var(--space-3xs) var(--space-3xs);
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-kind-active-border);
   background: var(--color-kind-active-bg);
 }
 .kind-badge.is-inactive {
-  border-color: var(--color-kind-inactive-border);
+  border-color: var(--color-border-slot);
   background: transparent;
 }
 
@@ -261,14 +261,14 @@ const singleItems = computed<SingleItem[]>(() => {
 
 .kind-text {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   line-height: 1;
   font-weight: 600;
   letter-spacing: 0.08em;
-  color: var(--color-kind-active-fg);
+  color: var(--color-state-up);
 }
 .kind-badge.is-inactive .kind-text {
-  color: var(--color-kind-inactive-fg);
+  color: var(--color-text-dim);
 }
 .state-down .kind-badge .kind-text {
   color: var(--color-text-white);
@@ -276,31 +276,28 @@ const singleItems = computed<SingleItem[]>(() => {
 
 .guest-name {
   font-family: var(--font-sans);
-  font-size: 20px;
+  font-size: var(--text-display-sm);
   font-weight: 500;
   line-height: 1.1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   color: var(--color-text-primary);
 }
 
 .guest-tags {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-xs);
   flex-wrap: wrap;
-  margin-left: 2px;
+  margin-left: var(--space-3xs);
 }
 
 .state-down .guest-name {
   color: var(--color-text-white);
 }
 .state-stopped .guest-name {
-  color: var(--color-text-stopped);
+  color: var(--color-state-stopped);
 }
 .state-unknown .guest-name {
-  color: var(--color-text-unknown);
+  color: var(--color-state-unknown);
 }
 
 /* Address, specs and state wrap together below the name when the card is narrow. */
@@ -309,19 +306,19 @@ const singleItems = computed<SingleItem[]>(() => {
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
-  gap: 4px 10px;
+  gap: var(--space-2xs) var(--space-md);
   max-width: 100%;
   margin-left: auto;
 }
 
 .guest-ip {
   font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--color-text-ip);
+  font-size: var(--text-md);
+  color: var(--color-text-muted);
   white-space: nowrap;
 }
 .guest-port {
-  color: var(--color-text-port);
+  color: var(--color-text-muted);
 }
 /* Direct ip:port: secondary link that bypasses the reverse proxy, above the stretched one */
 .guest-ip.is-clickable {
@@ -343,8 +340,8 @@ const singleItems = computed<SingleItem[]>(() => {
 
 .guest-specs {
   font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--color-text-port);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
   white-space: nowrap;
 }
 .state-down .guest-specs {
@@ -353,7 +350,7 @@ const singleItems = computed<SingleItem[]>(() => {
 
 .guest-arrow {
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: var(--text-lg);
   color: var(--color-text-muted);
   flex: none;
 }
@@ -371,8 +368,8 @@ const singleItems = computed<SingleItem[]>(() => {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(var(--tile-min, 220px), calc(50% - 2px)), 1fr));
   grid-auto-flow: row dense;
-  gap: 4px;
-  padding: 0 2px 2px;
+  gap: var(--space-2xs);
+  padding: 0 var(--space-3xs) var(--space-3xs);
 }
 .guest-stacks > .stack-box.is-multi {
   grid-column: span 2;
@@ -388,7 +385,7 @@ const singleItems = computed<SingleItem[]>(() => {
 
 .stack-box {
   break-inside: avoid;
-  margin-bottom: 4px;
+  margin-bottom: var(--space-2xs);
 }
 .guest-stacks > .singles-grid {
   column-span: all;
@@ -399,7 +396,7 @@ const singleItems = computed<SingleItem[]>(() => {
   box-sizing: border-box;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  padding: 2px;
+  padding: var(--space-3xs);
   display: flex;
   flex-direction: column;
 }
@@ -415,21 +412,18 @@ const singleItems = computed<SingleItem[]>(() => {
 
 .stack-label {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   font-weight: 500;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--color-text-stack-label);
-  padding: 2px 8px 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: var(--color-text-dim);
+  padding: var(--space-3xs) var(--space-sm) var(--space-3xs);
 }
 
 .containers-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--tile-min, 220px), 1fr));
-  gap: 2px;
+  gap: var(--space-3xs);
 }
 
 @media (max-width: 600px) {
@@ -445,28 +439,9 @@ const singleItems = computed<SingleItem[]>(() => {
 }
 
 .empty-notice {
-  padding: 4px 8px 6px;
+  padding: var(--space-2xs) var(--space-sm) var(--space-xs);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-dim);
-}
-
-.is-blinking {
-  animation: blink-guest 1.2s ease-in-out infinite;
-}
-
-@keyframes blink-guest {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .is-blinking {
-    animation: none;
-  }
 }
 </style>

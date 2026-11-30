@@ -123,9 +123,4 @@ path {
 .cable.is-traced {
   filter: drop-shadow(0 0 3px var(--cable-color));
 }
-@media (prefers-reduced-motion: reduce) {
-  .cable {
-    transition: none;
-  }
-}
 </style>

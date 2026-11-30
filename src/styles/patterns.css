@@ -1,0 +1,72 @@
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.truncate {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.blinking {
+  animation: blink 1.2s ease-in-out infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.state-dot {
+  display: inline-block;
+  flex: none;
+  width: var(--dot-size, 7px);
+  height: var(--dot-size, 7px);
+  border-radius: var(--radius-pill);
+  border: 1.5px dashed var(--color-state-ring);
+}
+.state-dot.dot-up {
+  background: var(--color-state-up);
+  border: none;
+}
+.state-dot.dot-down {
+  background: var(--color-state-down);
+  border: none;
+}
+.state-dot.dot-light {
+  background: var(--color-text-white);
+  border: none;
+}
+.state-dot.dot-stopped {
+  border-style: solid;
+}
+.state-dot.dot-ring-down {
+  border: 1.5px solid var(--color-state-down);
+}
+.state-dot.dot-pending {
+  animation: blink 1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -46,10 +46,3 @@
       0 0 0 0 oklch(0 0 0 / 0);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .tile-raised,
-  .tile-raised .tile-body {
-    transition: none;
-    animation: none;
-  }
-}

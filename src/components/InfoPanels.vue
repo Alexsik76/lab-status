@@ -27,7 +27,7 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
     <section v-if="wan" class="panel panel-wan" :aria-label="t().panels.wan">
       <header class="ph">
         <h2 class="pt">{{ t().panels.wan }}</h2>
-        <span class="badge" :class="`tone-${wan.badge.tone}`" :title="wan.badge.title"><i></i>{{ wan.badge.text }}</span>
+        <span class="badge truncate" :class="`tone-${wan.badge.tone}`" :title="wan.badge.title"><i></i>{{ wan.badge.text }}</span>
       </header>
       <div class="rates">
         <div>
@@ -56,7 +56,7 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
     <section v-if="proxmox" class="panel panel-proxmox" :aria-label="t().panels.proxmox">
       <header class="ph">
         <h2 class="pt">{{ t().panels.proxmox }}</h2>
-        <span class="badge" :class="`tone-${proxmox.badge.tone}`" :title="proxmox.badge.title"><i></i>{{ proxmox.badge.text }}</span>
+        <span class="badge truncate" :class="`tone-${proxmox.badge.tone}`" :title="proxmox.badge.title"><i></i>{{ proxmox.badge.text }}</span>
       </header>
       <div class="gauges">
         <div v-for="(g, k) in proxmox.gauges" :key="g.label" class="gauge">
@@ -69,7 +69,7 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
             <text x="60" y="66" text-anchor="middle" class="gv">{{ g.pct }}%</text>
           </svg>
           <div class="gn">{{ g.label }}</div>
-          <div class="gs">{{ g.sub }}</div>
+          <div class="gs truncate">{{ g.sub }}</div>
           <svg v-if="g.spark" class="gspark" width="108" height="24" viewBox="0 0 108 24" aria-hidden="true">
             <path :d="g.spark" :stroke="GAUGE_COLORS[k]" />
           </svg>
@@ -81,7 +81,7 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
     <section v-if="truenas" class="panel panel-truenas" :aria-label="t().panels.truenas">
       <header class="ph">
         <h2 class="pt">{{ t().panels.truenas }}</h2>
-        <span class="badge" :class="`tone-${truenas.badge.tone}`" :title="truenas.badge.title"><i></i>{{ truenas.badge.text }}</span>
+        <span class="badge truncate" :class="`tone-${truenas.badge.tone}`" :title="truenas.badge.title"><i></i>{{ truenas.badge.text }}</span>
       </header>
       <div class="pools">
         <div v-for="p in truenas.pools" :key="p.name" class="pool">
@@ -98,7 +98,7 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
     <section v-if="power" class="panel panel-power" :aria-label="t().panels.power">
       <header class="ph">
         <h2 class="pt">{{ t().panels.power }}</h2>
-        <span v-if="power.badge" class="badge" :class="`tone-${power.badge.tone}`" :title="power.badge.title"><i></i>{{ power.badge.text }}</span>
+        <span v-if="power.badge" class="badge truncate" :class="`tone-${power.badge.tone}`" :title="power.badge.title"><i></i>{{ power.badge.text }}</span>
       </header>
       <svg class="flow" viewBox="0 0 368 158" role="img" :aria-label="t().panels.powerFlows">
         <g fill="none" stroke-width="2" stroke-linecap="round">
@@ -147,8 +147,8 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
   --panel-node: var(--color-bg-spine);
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
-  gap: 12px;
-  margin-bottom: 14px;
+  gap: var(--space-lg);
+  margin-bottom: var(--space-xl);
   font-family: var(--font-sans);
 }
 @media (min-width: 1500px) {
@@ -166,7 +166,7 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
   background: var(--color-bg-tile);
   border: 1px solid var(--color-border-tile);
   border-radius: 10px;
-  padding: 14px 16px;
+  padding: var(--space-xl) var(--space-xl);
   height: 232px;
   display: flex;
   flex-direction: column;
@@ -176,12 +176,12 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 10px;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
 }
 .pt {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--color-text-secondary);
   letter-spacing: 0.01em;
@@ -189,14 +189,11 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
 }
 .badge {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-xs);
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .badge i {
   flex: none;
@@ -213,34 +210,34 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
 
 .lbl {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-muted);
 }
 .lbl-rx { color: var(--panel-blue); }
 .lbl-tx { color: var(--panel-violet); }
 .big {
-  font-size: 26px;
+  font-size: var(--text-display);
   font-weight: 600;
   line-height: 1;
   color: var(--color-text-primary);
 }
 .big small {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 400;
   color: var(--color-text-muted);
-  margin-left: 4px;
+  margin-left: var(--space-2xs);
   font-family: var(--font-mono);
 }
 .rates {
   display: flex;
-  gap: 22px;
+  gap: var(--space-3xl);
   align-items: flex-end;
 }
 .wan-chart {
   display: block;
   width: 100%;
   height: 78px;
-  margin-top: 12px;
+  margin-top: var(--space-lg);
 }
 .axis { stroke: var(--color-border-tile); }
 .area-rx { fill: var(--panel-blue); opacity: 0.16; }
@@ -252,15 +249,15 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
 .foot {
   margin-top: auto;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-text-muted);
   display: flex;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-md);
 }
 .note {
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 500;
   color: var(--panel-warn);
 }
@@ -276,10 +273,10 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
 .track, .value { fill: none; stroke-width: 9; stroke-linecap: round; }
 .track { stroke: var(--panel-track); }
 .value { transition: stroke-dasharray 0.6s ease; }
-.gv { font-size: 22px; font-weight: 600; fill: var(--color-text-primary); font-family: var(--font-sans); }
-.gn { font-size: 12px; font-weight: 600; color: var(--color-text-secondary); margin-top: -6px; }
-.gs { font-family: var(--font-mono); font-size: 10.5px; color: var(--color-text-muted); margin-top: 3px; }
-.gauge .gspark { display: block; margin: 8px auto 0; height: 24px; max-width: 100%; }
+.gv { font-size: var(--text-display-sm); font-weight: 600; fill: var(--color-text-primary); font-family: var(--font-sans); }
+.gn { font-size: var(--text-sm); font-weight: 600; color: var(--color-text-secondary); margin-top: -6px; }
+.gs { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-muted); margin-top: var(--space-2xs); }
+.gauge .gspark { display: block; margin: var(--space-sm) auto 0; height: 24px; max-width: 100%; }
 .gs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gspark path { fill: none; stroke-width: 1.4; opacity: 0.75; }
 
@@ -287,21 +284,21 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
   overflow-y: auto;
   min-height: 0;
 }
-.pool { margin-bottom: 13px; }
+.pool { margin-bottom: var(--space-lg); }
 .pool-top {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  margin-bottom: 6px;
+  margin-bottom: var(--space-xs);
 }
-.pool b { font-weight: 600; font-size: 13.5px; color: var(--color-text-primary); }
-.pc { font-family: var(--font-mono); font-size: 12px; color: var(--color-text-secondary); }
+.pool b { font-weight: 600; font-size: var(--text-md); color: var(--color-text-primary); }
+.pc { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-text-secondary); }
 .bar { height: 8px; border-radius: 9px; background: var(--panel-track); overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 9px; transition: width 0.6s ease; }
 .fill-ok { background: var(--panel-blue); }
 .fill-warn { background: var(--panel-warn); }
 .fill-down { background: var(--panel-down); }
-.sub { font-family: var(--font-mono); font-size: 10.5px; color: var(--color-text-muted); margin-top: 5px; }
+.sub { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-muted); margin-top: var(--space-xs); }
 .problem { color: var(--panel-down); }
 
 .flow {
@@ -325,7 +322,9 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
   to { stroke-dashoffset: -16; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .spoke.run-in, .spoke.run-out { animation: none; stroke-dasharray: none; }
+  .spoke.run-in, .spoke.run-out {
+    stroke-dasharray: none;
+  }
 }
 .node { fill: var(--panel-node); stroke-width: 2; }
 .n-pv { stroke: var(--panel-amber); }
@@ -334,7 +333,7 @@ const ring = (soc: number) => `${(RING * Math.max(0, Math.min(100, soc))) / 100}
 .n-load { stroke: var(--panel-blue); }
 .n-bat { stroke: var(--panel-track); }
 .soc { fill: none; stroke: var(--panel-up); stroke-width: 2.5; stroke-linecap: round; }
-.nl { font-size: 10.5px; fill: var(--color-text-muted); }
-.nv { font-size: 12px; font-weight: 600; fill: var(--color-text-primary); }
+.nl { font-size: var(--text-xs); fill: var(--color-text-muted); }
+.nv { font-size: var(--text-sm); font-weight: 600; fill: var(--color-text-primary); }
 .nv.is-dim { fill: var(--color-text-muted); }
 </style>
