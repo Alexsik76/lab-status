@@ -27,6 +27,9 @@ from .stream.hub import Source, StreamHub
 from .tiles import DriveStorage, FileStorage, TilesSource, TileStore
 from .tiles.storage import Storage
 
+#: Docker stops a container 10 s after asking; pending clicks get most of that.
+SHUTDOWN_FLUSH_S = 7.0
+
 
 @dataclass
 class Backend:
@@ -40,11 +43,11 @@ class Backend:
     _tasks: list[asyncio.Task[None]] = field(default_factory=list)
 
     async def close(self) -> None:
-        await self.tile_store.flush()
         for task in self._tasks:
             task.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)
         await self.hub.aclose()
+        await self.tile_store.close(SHUTDOWN_FLUSH_S)
         await self._resources.aclose()
 
 

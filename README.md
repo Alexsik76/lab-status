@@ -778,13 +778,23 @@ token after 7 days. The refresh token is made once with `backend/scripts/gdrive_
 address the browser lands on after the consent pasted back; the token goes to a file, never to
 the screen); for a
 "Web application" client, `http://localhost:8765/` must be among its authorized redirect URIs.
-Drive keeps the file's earlier versions itself (Manage versions), so no `backups/` are written;
-a change made in Drive is picked up by the file's Drive version. Clicks are kept in memory and
-written with the next read (at most once a tiles period while a page is open, and on shutdown),
-not one request per click. The last list read or written is copied to `TILES_CACHE_DIR`
-(the volume `tiles-cache`): when Drive cannot be reached the page shows that copy read-only
-(reason `unreachable`; `auth_failed` when Google refuses the token). `docker-compose.yml`
-mounts no network share: the stack starts whether or not the NAS is up.
+Before each edit of the list the file is copied into `backups/` inside the same folder (the
+latest 20 are kept; to restore one, copy its content into `tiles.json`). Drive's own versions
+are not relied on: the click writes make versions too, and Drive keeps them for 30 days at
+most. A failed copy is logged and does not stop the save. A new `tiles.json` is created with
+its content in one request; an empty `tiles.json` counts as no list yet and is overwritten by
+the next save. If the folder is deleted or trashed, the next read or save finds or creates it
+again. A change made in Drive is picked up by the file's Drive version. Clicks are kept in
+memory and written with the next read (at most once a tiles period while a page is open), when
+the tiles source stops (the last page closed and the grace period over) and on shutdown
+(within 7 s, inside Docker's 10 s), not one request per click; a click whose write may have
+reached Drive without an answer is not counted twice. The last list read or written is copied
+to `TILES_CACHE_DIR` (the volume `tiles-cache`), only text that is a valid tile list: when
+Drive cannot be reached the page shows that copy read-only (reason `unreachable`, also for a
+rate limit or a used-up quota; `auth_failed` when Google refuses the token or access), and
+when `tiles.json` in Drive is not a tile list the page keeps the list it has, or that copy,
+read-only (reason `unreadable`) until the file is fixed. `docker-compose.yml` mounts no network
+share: the stack starts whether or not the NAS is up.
 
 **Storage in a directory.** Without Drive (development, or another setup): one file,
 `tiles.json`, in `TILES_DIR`, meant to be a network share mounted into the container. The

@@ -68,7 +68,8 @@ services:
       - RELAY_URL
       - RELAY_KEY
       - RELAY_PERIOD_S
-      # Home page tiles in Google Drive (README, Home page); read-only without these.
+      # Home page tiles in Google Drive (README, Home page); without these the list is empty
+      # and cannot be edited.
       - GDRIVE_CLIENT_ID
       - GDRIVE_CLIENT_SECRET
       - GDRIVE_REFRESH_TOKEN
