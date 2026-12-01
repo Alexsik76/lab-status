@@ -1,6 +1,7 @@
 """Makes the Google Drive refresh token for the tiles' storage (GDRIVE_REFRESH_TOKEN), once.
 
-The OAuth client comes from the environment (GDRIVE_CLIENT_ID, GDRIVE_CLIENT_SECRET). Google
+The OAuth client comes from the environment (GDRIVE_CLIENT_ID, GDRIVE_CLIENT_SECRET, or the
+same names in lower case). Google
 sends its answer to http://localhost:8765/ (add that address to the client's authorized
 redirect URIs if the client is of the "Web application" type). The scope is `drive.file`:
 only files this client creates. The refresh token is written to a file readable only by its
@@ -39,8 +40,8 @@ TOKEN_URL = "https://oauth2.googleapis.com/token"
 
 
 def client() -> tuple[str, str]:
-    client_id = os.environ.get("GDRIVE_CLIENT_ID", "")
-    client_secret = os.environ.get("GDRIVE_CLIENT_SECRET", "")
+    client_id = os.environ.get("GDRIVE_CLIENT_ID") or os.environ.get("gdrive_client_id", "")
+    client_secret = os.environ.get("GDRIVE_CLIENT_SECRET") or os.environ.get("gdrive_client_secret", "")
     if not client_id or not client_secret:
         raise SystemExit("GDRIVE_CLIENT_ID and GDRIVE_CLIENT_SECRET must be set.")
     return client_id, client_secret
