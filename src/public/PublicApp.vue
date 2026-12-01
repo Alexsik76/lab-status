@@ -31,7 +31,7 @@ const { doc, failed, homeLost, lostSince, atHome, clock } = usePublicFeed({
   slow: () => void labView.tryFallback(),
 })
 const labView = useLabView(atHome)
-const { fullUrl, available, lab, labTiles, switchKey, labFailed, fullBase, labPages, toggleView, forceCheck, checking, checkFailed } = labView
+const { fullUrl, available, lab, labTiles, switchKey, labFailed, fullBase, labPages, toggleView, forceCheck, toast } = labView
 
 /* The information panels, read-only. */
 const panels = computed(() => {
@@ -106,8 +106,6 @@ const cards = computed(() =>
       </div>
     </header>
 
-    <p v-if="checking" class="notice lab-check" role="status">{{ t().publicPage.lab.checking }}</p>
-    <p v-else-if="checkFailed" class="notice home-lost lab-check" role="status">{{ t().publicPage.lab.checkFailed }}</p>
     <p v-if="labFailed" class="notice home-lost lab-failed" role="status">
       {{ t().publicPage.lab.failed }}
       <a :href="fullBase" target="_blank" rel="noopener noreferrer">{{ t().publicPage.lab.openFull }}</a>
@@ -136,6 +134,9 @@ const cards = computed(() =>
         </li>
       </ul>
     </div>
+    <Transition name="lab-fade">
+      <p v-if="toast" class="lab-toast" :class="{ 'is-warn': toast === 'unreachable' }" role="status">{{ t().publicPage.lab.toast[toast] }}</p>
+    </Transition>
   </main>
 </template>
 
@@ -158,6 +159,31 @@ const cards = computed(() =>
   padding: var(--space-sm) var(--space-lg);
   border-left: 3px solid var(--color-notice-warn-border);
   border-radius: var(--radius-sm);
+  background: var(--color-notice-warn-bg);
+  color: var(--color-notice-warn-text);
+}
+
+/* The long press's message: at the bottom of the window, over the page, for a few seconds. */
+.lab-toast {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-3xl);
+  z-index: 20;
+  max-width: calc(100vw - 2 * var(--space-lg));
+  margin: 0;
+  padding: var(--space-sm) var(--space-lg);
+  transform: translateX(-50%);
+  border: 1px solid var(--color-border-dashed);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-tile);
+  color: var(--color-text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
+}
+
+.lab-toast.is-warn {
+  border-color: var(--color-notice-warn-border);
   background: var(--color-notice-warn-bg);
   color: var(--color-notice-warn-text);
 }

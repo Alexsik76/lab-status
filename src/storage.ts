@@ -36,6 +36,14 @@ export function readStored(key: string, storage: Pick<Storage, 'getItem'> | unde
   }
 }
 
+export function removeStored(key: string, storage: Pick<Storage, 'removeItem'> | undefined = globalThis.localStorage): void {
+  try {
+    storage?.removeItem(key)
+  } catch {
+    /* storage blocked */
+  }
+}
+
 export function writeStored(key: string, value: string, storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage): void {
   try {
     storage?.setItem(key, value)

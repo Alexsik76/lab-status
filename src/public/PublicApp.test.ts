@@ -252,17 +252,17 @@ describe('PublicApp view switch', () => {
   })
 
   /** Holds the pointer on the "homelab" title for the long press. */
-  async function longPress(wrapper: ReturnType<typeof mount>, ms = 800) {
+  async function longPress(wrapper: ReturnType<typeof mount>, ms = 800, keepFakeClock = false) {
     vi.useFakeTimers()
     const title = wrapper.find('.homelab-title')
     await title.trigger('pointerdown', { button: 0, isPrimary: true, clientX: 5, clientY: 5 })
     vi.advanceTimersByTime(ms)
     await title.trigger('pointerup')
-    vi.useRealTimers()
+    if (!keepFakeClock) vi.useRealTimers()
     await flushPromises()
   }
 
-  it('a long press on the title checks the tunnel by hand: the mark is set, the switch appears', async () => {
+  it('a long press on the title checks the tunnel by hand: the mark is set, the lab view comes on', async () => {
     setSite(SITE)
     const fetchMock = stubFetch(DOC, true, { lab: 'up' })
     const { wrapper, ws } = await mountLive()
@@ -273,8 +273,24 @@ describe('PublicApp view switch', () => {
     expect(localStorage.getItem('lab-status.lab')).toBe('1')
     expect(fetchMock.calls).toEqual(['https://status.example.net/api/tiles'])
     expect(wrapper.find('.view-switch').exists()).toBe(true)
-    expect(wrapper.find('.lab-check').exists()).toBe(false)
+    expect(wrapper.html()).toContain('secret.example.org')
+    expect(wrapper.find('.lab-toast').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('a long press with the mark removes it and leaves the lab view', async () => {
+    setSite(SITE)
+    stubFetch(DOC, true, { lab: 'up' })
+    const { wrapper, ws } = await mountLive()
+    ws.receive({ type: 'here', home: false })
+    await flushPromises()
+    await longPress(wrapper)
+    expect(wrapper.html()).toContain('secret.example.org')
+    await longPress(wrapper)
+    expect(localStorage.getItem('lab-status.lab')).toBeNull()
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
     expect(wrapper.html()).not.toContain('example.org')
+    expect(wrapper.find('.lab-toast').text()).toBe('Перевірку тунелю вимкнено')
     wrapper.unmount()
   })
 
@@ -297,15 +313,22 @@ describe('PublicApp view switch', () => {
     wrapper.unmount()
   })
 
-  it('a failed check by hand says so and shows no switch', async () => {
+  it('a failed check by hand stores nothing, says so for a few seconds and stays public', async () => {
     setSite(SITE)
     stubFetch(DOC, true, { lab: 'down' })
     const { wrapper, ws } = await mountLive()
     ws.receive({ type: 'here', home: false })
     await flushPromises()
-    await longPress(wrapper)
+    await longPress(wrapper, 800, true)
     expect(wrapper.find('.view-switch').exists()).toBe(false)
-    expect(wrapper.find('.lab-check').text()).toContain('Домашня мережа недосяжна')
+    expect(localStorage.getItem('lab-status.lab')).toBeNull()
+    expect(wrapper.find('.lab-toast').text()).toBe('Домашня мережа недосяжна')
+    vi.advanceTimersByTime(4100)
+    vi.useRealTimers()
+    await flushPromises()
+    const toast = wrapper.find('.lab-toast')
+    // Gone, or fading out (the test DOM never ends a CSS transition).
+    expect(!toast.exists() || toast.classes().includes('lab-fade-leave-active')).toBe(true)
     wrapper.unmount()
   })
 
