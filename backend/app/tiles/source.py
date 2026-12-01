@@ -177,6 +177,7 @@ class TilesSource(Source):
     def stopped(self) -> None:
         self._running = False
         self.state = IDLE
+        self.store.flush_soon()
 
     def health(self) -> dict[str, Any]:
         return {

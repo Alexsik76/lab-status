@@ -2,20 +2,21 @@
 
 Clicks are counted in the same document but change neither the revision nor the stream: they
 are kept for a later ordering by use. Where every write is a request (Google Drive), clicks are
-written with the next read instead of one by one.
+written with the next read, when the tiles source stops, and on shutdown, instead of one by one.
 """
 
 import asyncio
 import json
+import logging
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
 from ..stream.polling import iso, utc_now
-from .models import TileList
+from .models import SCHEMA_VERSION, TileList, parse_document
 from .storage import NOT_CONFIGURED, UNREADABLE, Storage, StorageError
 
-SCHEMA_VERSION = 1
+log = logging.getLogger(__name__)
 
 
 class StoreUnavailable(Exception):
@@ -52,6 +53,11 @@ class TileStore:
         self._marker: object = None
         #: Clicks counted since the last write (batched storage only).
         self._clicks: dict[str, int] = {}
+        #: The text of a failed write: it may have reached the storage all the same (the
+        #: answer was lost), and then already holds the pending clicks.
+        self._unsure: str | None = None
+        self._flushing: asyncio.Task[None] | None = None
+        self._closed = False
         self._lock = asyncio.Lock()
         #: Called with the document after every change of its revision (a save, or the file
         #: replaced from outside).
@@ -76,9 +82,29 @@ class TileStore:
         return changed
 
     async def flush(self) -> None:
-        """Writes pending clicks (on shutdown)."""
+        """Writes pending clicks."""
         if self._clicks:
             await self.load()
+
+    def flush_soon(self) -> None:
+        """Writes pending clicks in the background (the tiles source stopped)."""
+        if self._closed or not self._clicks or (self._flushing is not None and not self._flushing.done()):
+            return
+        try:
+            self._flushing = asyncio.get_running_loop().create_task(self.flush(), name="tiles-flush")
+        except RuntimeError:
+            pass
+
+    async def close(self, timeout_s: float) -> None:
+        """Writes pending clicks on shutdown, within `timeout_s` in all."""
+        self._closed = True
+        try:
+            async with asyncio.timeout(timeout_s):
+                if self._flushing is not None:
+                    await self._flushing
+                await self.flush()
+        except TimeoutError:
+            log.warning("Tiles: %d pending clicks not written within %.0f s of shutdown", sum(self._clicks.values()), timeout_s)
 
     async def _load(self) -> bool:
         if self._storage is None:
@@ -92,12 +118,15 @@ class TileStore:
         changed = False
         if snapshot.text is not None:
             try:
-                document = self._parse(json.loads(snapshot.text))
+                document = parse_document(snapshot.text)
             except ValueError:
                 self.reason = UNREADABLE
                 return False
+            if snapshot.text == self._unsure:
+                self._clicks.clear()
             for tile in document["tiles"]:
                 tile["clicks"] += self._clicks.get(tile["id"], 0)
+            self._unsure = None
             changed = document["revision"] != self.document["revision"] or document["tiles"] != self.document["tiles"]
             self.document = document
         self._marker = snapshot.marker
@@ -109,18 +138,6 @@ class TileStore:
             await self._write(backup=False)
         except StoreUnavailable:
             pass
-
-    @staticmethod
-    def _parse(raw: Any) -> dict[str, Any]:
-        if not isinstance(raw, dict) or not isinstance(raw.get("tiles"), list):
-            raise ValueError("not a tiles document")
-        tiles = TileList(revision=int(raw.get("revision") or 0), tiles=raw["tiles"])
-        return {
-            "version": SCHEMA_VERSION,
-            "revision": tiles.revision,
-            "updatedAt": raw.get("updatedAt"),
-            "tiles": [t.model_dump() for t in tiles.tiles],
-        }
 
     async def replace(self, body: TileList) -> dict[str, Any]:
         """The whole list replaced (edits, moves, import). Click counters of tiles that already
@@ -172,11 +189,14 @@ class TileStore:
 
     async def _write(self, backup: bool) -> None:
         assert self._storage is not None
+        text = _text(self.document)
         try:
-            self._marker = await self._storage.write(_text(self.document), backup)
+            self._marker = await self._storage.write(text, backup)
         except StorageError as exc:
+            self._unsure = text
             self.reason = exc.reason
             raise StoreUnavailable(exc.reason) from exc
+        self._unsure = None
         self._clicks.clear()
 
     def _notify(self) -> None:

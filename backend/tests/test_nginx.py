@@ -39,7 +39,11 @@ def test_no_public_entrance_at_home() -> None:
 
 
 #: The stack's view-switching settings as the live test sets them (invented addresses).
-SITE_ENV = {"SITE_PUBLIC_URL": "https://public.example.org"}
+SITE_ENV = {
+    "SITE_PUBLIC_URL": "https://public.example.org",
+    "SITE_PROXMOX_URL": "https://pve.example.org:8006",
+    "SITE_HOST_URLS": "nas-1=https://nas.example.org",
+}
 
 
 def render(text: str, env: dict[str, str]) -> str:
@@ -48,8 +52,9 @@ def render(text: str, env: dict[str, str]) -> str:
 
 
 def test_site_settings_are_the_only_substitutions() -> None:
-    """Only the public page's address is substituted; the compose file always defines it."""
-    names = {"SITE_PUBLIC_URL"}
+    """Only the site settings (the public page's address, the server header links) are
+    substituted; the compose file always defines them."""
+    names = {"SITE_PUBLIC_URL", "SITE_PROXMOX_URL", "SITE_HOST_URLS"}
     assert set(re.findall(r"\$\{([A-Z_][A-Z0-9_]*)\}", FULL_CONF.read_text())) == names
     compose = (REPO / "docker-compose.yml").read_text()
     for name in names:
@@ -162,7 +167,11 @@ def test_live_full_port_settings_and_caching(full_port: int) -> None:
 
     status, body, headers = _request(full_port, "GET", "/site.json")
     assert status == 200 and headers["cache-control"] == "no-cache"
-    assert json.loads(body) == {"publicUrl": "https://public.example.org"}
+    assert json.loads(body) == {
+        "publicUrl": "https://public.example.org",
+        "proxmoxUrl": "https://pve.example.org:8006",
+        "hostUrls": "nas-1=https://nas.example.org",
+    }
 
     status, body, _ = _request(full_port, "GET", "/api/public")
     assert status == 200 and json.loads(body)["services"] == []

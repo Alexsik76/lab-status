@@ -49,6 +49,7 @@ def client() -> tuple[str, str]:
 
 def write_private(path: Path, text: str) -> None:
     fd = os.open(path.expanduser(), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.fchmod(fd, 0o600)
     with os.fdopen(fd, "w") as handle:
         handle.write(text)
 

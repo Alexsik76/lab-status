@@ -2,8 +2,9 @@
 optional icon, a cell on the page's grid (shared by every device), a click counter, a pin flag,
 and whether the backend checks its address."""
 
+import json
 import re
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     BaseModel,
@@ -90,3 +91,24 @@ class TileList(BaseModel):
             ids.add(tile.id)
             cells.add((tile.col, tile.row))
         return self
+
+
+SCHEMA_VERSION = 1
+
+
+def parse_document(text: str) -> dict[str, Any]:
+    """The stored list (`tiles.json`) checked and normalised; ValueError when it is not one."""
+    raw = json.loads(text)
+    if not isinstance(raw, dict) or not isinstance(raw.get("tiles"), list):
+        raise ValueError("not a tiles document")
+    try:
+        revision = int(raw.get("revision") or 0)
+    except TypeError as exc:
+        raise ValueError("revision is not a number") from exc
+    tiles = TileList(revision=revision, tiles=raw["tiles"])
+    return {
+        "version": SCHEMA_VERSION,
+        "revision": tiles.revision,
+        "updatedAt": raw.get("updatedAt"),
+        "tiles": [t.model_dump() for t in tiles.tiles],
+    }
