@@ -1,5 +1,5 @@
 import { gridCell, httpUrl, obj, safeIcon } from '../api/validate'
-import { readStored, removeStored, STORAGE_KEYS, writeStored } from '../storage'
+import { readStored, STORAGE_KEYS, writeStored } from '../storage'
 import type { PublicTile } from '../types/public'
 
 /**
@@ -83,8 +83,4 @@ export function labSeen(): boolean {
 
 export function rememberLab(): void {
   writeStored(LAB_SEEN_KEY, '1')
-}
-
-export function forgetLab(): void {
-  removeStored(LAB_SEEN_KEY)
 }

@@ -1,7 +1,7 @@
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch, type Ref } from 'vue'
 import { lang } from '../i18n'
 import { handoffQuery } from '../presentation/route'
-import { fetchLabTiles, forgetLab, labSeen, rememberLab, type LabTile } from './lab'
+import { fetchLabTiles, labSeen, rememberLab, type LabTile } from './lab'
 
 /*
  * The view switch "public · lab". The lab view stays on this page: it reads the tile list with
@@ -14,13 +14,12 @@ import { fetchLabTiles, forgetLab, labSeen, rememberLab, type LabTile } from './
  *   cloudflare/src/network.ts): no request to home is needed for that, so away from home
  *   nothing fails and nothing is logged; or
  * - the tile list was read directly in this page (a VPN that routes only the home subnets).
- *   A browser that once opened the lab view tries that once on load, when the service says it
- *   is not at home; there are no periodic checks.
+ *   A browser that once opened the lab view tries that once on load, only when the service
+ *   says it is not at home; there are no periodic checks.
  * - a long press on the "homelab" title asked for the check by hand (useful the first time,
  *   when this browser has not opened the lab view yet): it reads the list once and, when
  *   home answers, sets the mark and turns the lab view on; when it does not, a short message
- *   says so and nothing is stored. A long press in a browser with the mark removes it. The
- *   browser may first ask for access to the local network (Chrome's Local Network Access);
+ *   says so and nothing is stored. The browser may first ask for access to the local network (Chrome's Local Network Access);
  *   the read waits for that answer.
  * A failed read hides the switch (and leaves the lab view); so do `offline` and losing both.
  */
@@ -31,8 +30,8 @@ const LAB_FORCED_TIMEOUT_MS = 60_000
 /** How long a message of the check by hand stays at the bottom of the page. */
 export const LAB_TOAST_MS = 4_000
 
-/** The bottom message of the long press: running, home not reachable, mark removed. */
-export type LabToast = 'checking' | 'unreachable' | 'forgotten'
+/** The bottom message of the long press: running, home not reachable. */
+export type LabToast = 'checking' | 'unreachable'
 
 export function useLabView(atHome: Readonly<Ref<boolean>>) {
   const fullUrl = (typeof __PUBLIC_SITE__ === 'undefined' ? { fullUrl: null } : __PUBLIC_SITE__).fullUrl
@@ -112,22 +111,14 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
   }
 
   /**
-   * The long press on the title. With the mark: removes it (and the switch, unless the service
-   * says this browser is at home). Without: reads the tile list once; on success the mark is set
-   * and the lab view comes on, on failure a short message says home is not reachable.
+   * The long press on the title, always "check the connection now": reads the tile list once;
+   * on success the mark is set and the lab view comes on, on failure a short message says home
+   * is not reachable and nothing changes.
    */
   let forcing = false
   async function forceCheck(): Promise<void> {
     if (!fullUrl || forcing) return
     labFailed.value = false
-    if (labSeen()) {
-      forgetLab()
-      labRound++
-      reachedDirectly.value = false
-      if (!atHome.value) leaveLab()
-      showToast('forgotten')
-      return
-    }
     forcing = true
     const mine = ++labRound
     showToast('checking')
@@ -141,7 +132,9 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
       mode.value = 'lab'
       showToast(null)
     } catch {
-      if (mine === labRound) showToast('unreachable')
+      if (mine !== labRound) return
+      reachedDirectly.value = false
+      showToast('unreachable')
     } finally {
       forcing = false
     }

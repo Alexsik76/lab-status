@@ -278,19 +278,30 @@ describe('PublicApp view switch', () => {
     wrapper.unmount()
   })
 
-  it('a long press with the mark removes it and leaves the lab view', async () => {
+  it('a long press in a remembered browser checks again and keeps the mark', async () => {
     setSite(SITE)
-    stubFetch(DOC, true, { lab: 'up' })
+    localStorage.setItem('lab-status.lab', '1')
+    stubFetch(DOC, true, { lab: 'down' })
     const { wrapper, ws } = await mountLive()
     ws.receive({ type: 'here', home: false })
     await flushPromises()
     await longPress(wrapper)
-    expect(wrapper.html()).toContain('secret.example.org')
-    await longPress(wrapper)
-    expect(localStorage.getItem('lab-status.lab')).toBeNull()
+    expect(localStorage.getItem('lab-status.lab')).toBe('1')
     expect(wrapper.find('.view-switch').exists()).toBe(false)
-    expect(wrapper.html()).not.toContain('example.org')
-    expect(wrapper.find('.lab-toast').text()).toBe('Перевірку тунелю вимкнено')
+    expect(wrapper.find('.lab-toast').text()).toBe('Домашня мережа недосяжна')
+    wrapper.unmount()
+  })
+
+  it('at home, or before the service has said where this browser is, no check runs on load', async () => {
+    setSite(SITE)
+    localStorage.setItem('lab-status.lab', '1')
+    const fetchMock = stubFetch(DOC, true, { lab: 'up' })
+    const { wrapper, ws } = await mountLive()
+    await flushPromises()
+    expect(fetchMock.calls).toEqual([])
+    ws.receive({ type: 'here', home: true })
+    await flushPromises()
+    expect(fetchMock.calls).toEqual([])
     wrapper.unmount()
   })
 

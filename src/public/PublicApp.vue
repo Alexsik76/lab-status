@@ -28,7 +28,6 @@ import { usePublicFeed } from './usePublicFeed'
  */
 const { doc, failed, homeLost, lostSince, atHome, clock } = usePublicFeed({
   away: () => void labView.tryFallback(),
-  slow: () => void labView.tryFallback(),
 })
 const labView = useLabView(atHome)
 const { fullUrl, available, lab, labTiles, switchKey, labFailed, fullBase, labPages, toggleView, forceCheck, toast } = labView

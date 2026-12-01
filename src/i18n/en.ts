@@ -346,7 +346,6 @@ export const en: Messages = {
       toast: {
         checking: 'Checking the connection to the home network…',
         unreachable: 'The home network is not reachable',
-        forgotten: 'Tunnel check turned off',
       },
     },
     tileState: { unknown: ': state unknown', up: ': reachable', down: ': unreachable' },
