@@ -75,24 +75,6 @@ class TileStore:
             self._notify()
         return changed
 
-    async def adopt(self, source: Storage) -> bool:
-        """Copies the list from `source` (the earlier storage) while this storage has none yet;
-        True when copied."""
-        async with self._lock:
-            await self._load()
-            if not self.writable or self.document["revision"] or self.document["tiles"]:
-                return False
-            try:
-                snapshot = await source.read(None)
-                if snapshot.text is None:
-                    return False
-                self.document = self._parse(json.loads(snapshot.text))
-            except (StorageError, ValueError):
-                return False
-            await self._write(backup=False)
-        self._notify()
-        return True
-
     async def flush(self) -> None:
         """Writes pending clicks (on shutdown)."""
         if self._clicks:

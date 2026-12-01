@@ -783,16 +783,11 @@ a change made in Drive is picked up by the file's Drive version. Clicks are kept
 written with the next read (at most once a tiles period while a page is open, and on shutdown),
 not one request per click. The last list read or written is copied to `TILES_CACHE_DIR`
 (the volume `tiles-cache`): when Drive cannot be reached the page shows that copy read-only
-(reason `unreachable`; `auth_failed` when Google refuses the token). While Drive has no list
-yet and `TILES_DIR` is set, the list from the share is copied to Drive once at start.
+(reason `unreachable`; `auth_failed` when Google refuses the token). `docker-compose.yml`
+mounts no network share: the stack starts whether or not the NAS is up.
 
-**Storage on a share.** Without Drive: one file, `tiles.json`, in `TILES_DIR` (inside the container `/data/tiles`). In
-`docker-compose.yml` that directory is the volume `tiles`, an SMB share mounted by Docker
-(`type: cifs`) from `TILES_SMB_PATH` (`//<nas>/<share>/<folder>`, the folder must exist) with
-`TILES_SMB_USER` / `TILES_SMB_PASSWORD` (no comma in the password: it is part of the mount
-options). Access depends on the share user's login, not on the address of the host running the
-stack, so the stack can move between hosts unchanged. Docker keeps a volume's options once it
-is created: after changing them, remove the volume (it holds no data itself) and redeploy. The
+**Storage in a directory.** Without Drive (development, or another setup): one file,
+`tiles.json`, in `TILES_DIR`, meant to be a network share mounted into the container. The
 backend refuses writes unless the directory is on a network file system (read from
 `/proc/self/mountinfo`; `TILES_REQUIRE_NETWORK_FS=0` turns the check off for development),
 so a local directory never silently holds the list. A save writes a temporary file and moves

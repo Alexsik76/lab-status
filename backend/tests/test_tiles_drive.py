@@ -202,19 +202,3 @@ def test_drive_is_used_when_its_settings_are_set(monkeypatch: pytest.MonkeyPatch
     monkeypatch.delenv("GDRIVE_REFRESH_TOKEN")
     assert not Settings().gdrive.enabled
 
-
-async def test_copies_the_share_list_once_while_drive_has_none(drive: FakeDrive, tmp_path: Path) -> None:
-    from app.tiles import FileStorage
-
-    share = tmp_path / "share"
-    share.mkdir()
-    (share / "tiles.json").write_text(json.dumps({"revision": 4, "tiles": [tile("a", clicks=9)]}))
-    async with httpx.AsyncClient(transport=httpx.MockTransport(drive.handler)) as client:
-        store = TileStore(storage(drive, client))
-        await store.load()
-        assert await store.adopt(FileStorage(share, require_network_fs=False)) is True
-        assert json.loads(drive.tiles_file()["content"])["tiles"][0]["clicks"] == 9
-        assert store.document["revision"] == 4
-        (share / "tiles.json").write_text(json.dumps({"revision": 5, "tiles": []}))
-        assert await store.adopt(FileStorage(share, require_network_fs=False)) is False
-        assert store.document["revision"] == 4
