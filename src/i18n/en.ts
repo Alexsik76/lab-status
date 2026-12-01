@@ -343,6 +343,8 @@ export const en: Messages = {
     lab: { label: 'Lab pages', edit: 'Edit tiles',
       failed: 'The full page did not answer from this device, so the lab view is not on.',
       openFull: 'Open it directly',
+      checking: 'Checking the connection to the home network…',
+      checkFailed: 'The home network is not reachable from this device. If the browser asked for access to the local network, allow it and long-press “homelab” again.',
     },
     tileState: { unknown: ': state unknown', up: ': reachable', down: ': unreachable' },
     counts: (machines, guests, containers) =>

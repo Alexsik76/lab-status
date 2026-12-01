@@ -251,6 +251,64 @@ describe('PublicApp view switch', () => {
     wrapper.unmount()
   })
 
+  /** Holds the pointer on the "homelab" title for the long press. */
+  async function longPress(wrapper: ReturnType<typeof mount>, ms = 800) {
+    vi.useFakeTimers()
+    const title = wrapper.find('.homelab-title')
+    await title.trigger('pointerdown', { button: 0, isPrimary: true, clientX: 5, clientY: 5 })
+    vi.advanceTimersByTime(ms)
+    await title.trigger('pointerup')
+    vi.useRealTimers()
+    await flushPromises()
+  }
+
+  it('a long press on the title checks the tunnel by hand: the mark is set, the switch appears', async () => {
+    setSite(SITE)
+    const fetchMock = stubFetch(DOC, true, { lab: 'up' })
+    const { wrapper, ws } = await mountLive()
+    ws.receive({ type: 'here', home: false })
+    await flushPromises()
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
+    await longPress(wrapper)
+    expect(localStorage.getItem('lab-status.lab')).toBe('1')
+    expect(fetchMock.calls).toEqual(['https://status.example.net/api/tiles'])
+    expect(wrapper.find('.view-switch').exists()).toBe(true)
+    expect(wrapper.find('.lab-check').exists()).toBe(false)
+    expect(wrapper.html()).not.toContain('example.org')
+    wrapper.unmount()
+  })
+
+  it('a short press or a drag on the title does nothing', async () => {
+    setSite(SITE)
+    const fetchMock = stubFetch(DOC, true, { lab: 'up' })
+    const { wrapper, ws } = await mountLive()
+    ws.receive({ type: 'here', home: false })
+    await flushPromises()
+    await longPress(wrapper, 300)
+    vi.useFakeTimers()
+    const title = wrapper.find('.homelab-title')
+    await title.trigger('pointerdown', { button: 0, isPrimary: true, clientX: 5, clientY: 5 })
+    await title.trigger('pointermove', { clientX: 5, clientY: 40 })
+    vi.advanceTimersByTime(1000)
+    vi.useRealTimers()
+    await flushPromises()
+    expect(fetchMock.calls).toEqual([])
+    expect(localStorage.getItem('lab-status.lab')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('a failed check by hand says so and shows no switch', async () => {
+    setSite(SITE)
+    stubFetch(DOC, true, { lab: 'down' })
+    const { wrapper, ws } = await mountLive()
+    ws.receive({ type: 'here', home: false })
+    await flushPromises()
+    await longPress(wrapper)
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
+    expect(wrapper.find('.lab-check').text()).toContain('Домашня мережа недосяжна')
+    wrapper.unmount()
+  })
+
   it('a failed fallback check shows no switch', async () => {
     setSite(SITE)
     localStorage.setItem('lab-status.lab', '1')

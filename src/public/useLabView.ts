@@ -16,10 +16,16 @@ import { fetchLabTiles, labSeen, rememberLab, type LabTile } from './lab'
  * - the tile list was read directly in this page (a VPN that routes only the home subnets).
  *   A browser that once opened the lab view tries that once on load, when the service says it
  *   is not at home; there are no periodic checks.
+ * - a long press on the "homelab" title asked for the check by hand (useful the first time,
+ *   when this browser has not opened the lab view yet): it sets the mark and reads the list
+ *   once. The browser may first ask for access to the local network (Chrome's Local Network
+ *   Access); the read waits for that answer.
  * A failed read hides the switch (and leaves the lab view); so do `offline` and losing both.
  */
 /** A switch moved by hand waits longer than the silent check on load (a phone just joined Wi-Fi). */
 const LAB_MANUAL_TIMEOUT_MS = 8_000
+/** The check asked for by hand may wait on the browser's permission prompt: a long timeout. */
+const LAB_FORCED_TIMEOUT_MS = 60_000
 
 export function useLabView(atHome: Readonly<Ref<boolean>>) {
   const fullUrl = (typeof __PUBLIC_SITE__ === 'undefined' ? { fullUrl: null } : __PUBLIC_SITE__).fullUrl
@@ -88,8 +94,29 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
     }
   }
 
+  /** The check asked for by a long press on the title: running, and failed. */
+  const checking = ref(false)
+  const checkFailed = ref(false)
+  async function forceCheck(): Promise<void> {
+    if (!fullUrl || checking.value || available.value) return
+    rememberLab()
+    fallbackTried = true
+    labFailed.value = false
+    checkFailed.value = false
+    checking.value = true
+    try {
+      await fetchLabTiles(fullUrl, fetch, LAB_FORCED_TIMEOUT_MS)
+      reachedDirectly.value = true
+    } catch {
+      checkFailed.value = true
+    } finally {
+      checking.value = false
+    }
+  }
+
   watch(available, (yes) => {
     if (!yes) leaveLab()
+    else checkFailed.value = false
   })
 
   function onOffline(): void {
@@ -98,5 +125,5 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
   onMounted(() => window.addEventListener('offline', onOffline))
   onUnmounted(() => window.removeEventListener('offline', onOffline))
 
-  return { fullUrl, available, lab, labTiles, switchKey, labFailed, fullBase, labPages, toggleView, tryFallback }
+  return { fullUrl, available, lab, labTiles, switchKey, labFailed, fullBase, labPages, toggleView, tryFallback, forceCheck, checking, checkFailed }
 }
