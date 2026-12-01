@@ -4,7 +4,7 @@ import type { PublicDocument } from '../types/public'
 import { fetchPublic } from './api'
 import { createLiveFeed, liveUrl, LIVE_STALE_MS } from './live'
 
-export function usePublicFeed(hooks: { away(): void; slow(): void }) {
+export function usePublicFeed(hooks: { away(): void }) {
   const doc = ref<PublicDocument | null>(null)
   const failed = ref(false)
 
@@ -86,7 +86,6 @@ export function usePublicFeed(hooks: { away(): void; slow(): void }) {
     // The feed did not open soon: show what the service last had, once.
     setTimeout(() => {
       if (!opened && !doc.value) void loadOnce()
-      if (!opened) hooks.slow()
     }, 3_000)
     window.addEventListener('offline', onOffline)
   })

@@ -14,18 +14,24 @@ import { fetchLabTiles, labSeen, rememberLab, type LabTile } from './lab'
  *   cloudflare/src/network.ts): no request to home is needed for that, so away from home
  *   nothing fails and nothing is logged; or
  * - the tile list was read directly in this page (a VPN that routes only the home subnets).
- *   A browser that once opened the lab view tries that once on load, when the service says it
- *   is not at home; there are no periodic checks.
+ *   A browser that once opened the lab view tries that once on load, only when the service
+ *   says it is not at home; there are no periodic checks.
  * - a long press on the "homelab" title asked for the check by hand (useful the first time,
- *   when this browser has not opened the lab view yet): it sets the mark and reads the list
- *   once. The browser may first ask for access to the local network (Chrome's Local Network
- *   Access); the read waits for that answer.
+ *   when this browser has not opened the lab view yet): it reads the list once and, when
+ *   home answers, sets the mark and turns the lab view on; when it does not, a short message
+ *   says so and nothing is stored. The browser may first ask for access to the local network (Chrome's Local Network Access);
+ *   the read waits for that answer.
  * A failed read hides the switch (and leaves the lab view); so do `offline` and losing both.
  */
 /** A switch moved by hand waits longer than the silent check on load (a phone just joined Wi-Fi). */
 const LAB_MANUAL_TIMEOUT_MS = 8_000
 /** The check asked for by hand may wait on the browser's permission prompt: a long timeout. */
 const LAB_FORCED_TIMEOUT_MS = 60_000
+/** How long a message of the check by hand stays at the bottom of the page. */
+export const LAB_TOAST_MS = 4_000
+
+/** The bottom message of the long press: running, home not reachable. */
+export type LabToast = 'checking' | 'unreachable'
 
 export function useLabView(atHome: Readonly<Ref<boolean>>) {
   const fullUrl = (typeof __PUBLIC_SITE__ === 'undefined' ? { fullUrl: null } : __PUBLIC_SITE__).fullUrl
@@ -94,36 +100,58 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
     }
   }
 
-  /** The check asked for by a long press on the title: running, and failed. */
-  const checking = ref(false)
-  const checkFailed = ref(false)
+  /** The bottom message of the long press, and its timer. */
+  const toast = ref<LabToast | null>(null)
+  let toastTimer: ReturnType<typeof setTimeout> | null = null
+  function showToast(kind: LabToast | null, ms = LAB_TOAST_MS): void {
+    if (toastTimer !== null) clearTimeout(toastTimer)
+    toastTimer = null
+    toast.value = kind
+    if (kind && kind !== 'checking') toastTimer = setTimeout(() => showToast(null), ms)
+  }
+
+  /**
+   * The long press on the title, always "check the connection now": reads the tile list once;
+   * on success the mark is set and the lab view comes on, on failure a short message says home
+   * is not reachable and nothing changes.
+   */
+  let forcing = false
   async function forceCheck(): Promise<void> {
-    if (!fullUrl || checking.value || available.value) return
-    rememberLab()
-    fallbackTried = true
+    if (!fullUrl || forcing) return
     labFailed.value = false
-    checkFailed.value = false
-    checking.value = true
+    forcing = true
+    const mine = ++labRound
+    showToast('checking')
     try {
-      await fetchLabTiles(fullUrl, fetch, LAB_FORCED_TIMEOUT_MS)
+      const tiles = await fetchLabTiles(fullUrl, fetch, LAB_FORCED_TIMEOUT_MS)
+      if (mine !== labRound) return
+      rememberLab()
+      fallbackTried = true
       reachedDirectly.value = true
+      labTiles.value = tiles
+      mode.value = 'lab'
+      showToast(null)
     } catch {
-      checkFailed.value = true
+      if (mine !== labRound) return
+      reachedDirectly.value = false
+      showToast('unreachable')
     } finally {
-      checking.value = false
+      forcing = false
     }
   }
 
   watch(available, (yes) => {
     if (!yes) leaveLab()
-    else checkFailed.value = false
   })
 
   function onOffline(): void {
     reachedDirectly.value = false
   }
   onMounted(() => window.addEventListener('offline', onOffline))
-  onUnmounted(() => window.removeEventListener('offline', onOffline))
+  onUnmounted(() => {
+    window.removeEventListener('offline', onOffline)
+    if (toastTimer !== null) clearTimeout(toastTimer)
+  })
 
-  return { fullUrl, available, lab, labTiles, switchKey, labFailed, fullBase, labPages, toggleView, tryFallback, forceCheck, checking, checkFailed }
+  return { fullUrl, available, lab, labTiles, switchKey, labFailed, fullBase, labPages, toggleView, tryFallback, forceCheck, toast }
 }
