@@ -31,7 +31,7 @@ const { doc, failed, homeLost, lostSince, atHome, clock } = usePublicFeed({
   slow: () => void labView.tryFallback(),
 })
 const labView = useLabView(atHome)
-const { fullUrl, available, lab, labTiles, switchKey, labFailed, fullBase, labPages, toggleView } = labView
+const { fullUrl, available, lab, labTiles, switchKey, labFailed, fullBase, labPages, toggleView, forceCheck, checking, checkFailed } = labView
 
 /* The information panels, read-only. */
 const panels = computed(() => {
@@ -94,7 +94,7 @@ const cards = computed(() =>
   <main class="page-frame public-app">
     <header class="header-bar">
       <div class="header-bar-left">
-        <HeaderTitle :summary="summary || null">
+        <HeaderTitle :summary="summary || null" :holdable="!!fullUrl" @hold="forceCheck">
           <ViewSwitch v-if="available" :key="switchKey" :current="lab ? 'lab' : 'public'" :href="fullUrl ?? ''" @go="toggleView" />
         </HeaderTitle>
       </div>
@@ -106,6 +106,8 @@ const cards = computed(() =>
       </div>
     </header>
 
+    <p v-if="checking" class="notice lab-check" role="status">{{ t().publicPage.lab.checking }}</p>
+    <p v-else-if="checkFailed" class="notice home-lost lab-check" role="status">{{ t().publicPage.lab.checkFailed }}</p>
     <p v-if="labFailed" class="notice home-lost lab-failed" role="status">
       {{ t().publicPage.lab.failed }}
       <a :href="fullBase" target="_blank" rel="noopener noreferrer">{{ t().publicPage.lab.openFull }}</a>
