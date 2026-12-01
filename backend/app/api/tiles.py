@@ -20,7 +20,7 @@ def _document(store: TileStore) -> dict[str, object]:
 async def get_tiles(request: Request) -> dict[str, object]:
     """The Home page's tiles (the page itself reads them from the stream)."""
     store: TileStore = request.app.state.tiles
-    store.load()
+    await store.load()
     return _document(store)
 
 

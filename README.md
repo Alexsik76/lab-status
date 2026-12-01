@@ -470,7 +470,7 @@ servers are shown as they are.
 | `src/presentation/` | display helpers: layout, links, platform icons, hardware text, the clock's bits and colours, routes, the topology's ELK input and drawing |
 | `src/__fixtures__/` | synthetic responses covering all topology cases, used by the tests |
 | `backend/app/` | FastAPI: stream hub and polling base, ARP mirror, inventory cycle (NetBox), Proxmox, Portainer container states, service checks |
-| `backend/app/*/` | The layout: `config.py` (settings, a class per service), `assembly.py` (builds and wires the parts), `api/` (routes), `stream/` (hub, polling base), `clients/` (RouterOS, NetBox, Portainer), `sources/` (one module per stream source), `tiles/` (models, store, checks, icons), `public/` (the public document, its panels, the relay) |
+| `backend/app/*/` | The layout: `config.py` (settings, a class per service), `assembly.py` (builds and wires the parts), `api/` (routes), `stream/` (hub, polling base), `clients/` (RouterOS, NetBox, Portainer), `sources/` (one module per stream source), `tiles/` (models, store, storage on a share or in Google Drive, checks, icons), `public/` (the public document, its panels, the relay) |
 | `backend/tests/` | pytest suite |
 | `nginx/default.conf.template` | nginx config: the page and the backend's endpoints; it needs no variables |
 | `Dockerfile` | stage 1: Node builds the app; stage 2: `nginx:alpine` serves `dist/` |
@@ -767,7 +767,26 @@ while it is not shown, so the counts after it do not move.
 `#/` (first in the page switch and the page that opens by default; Hosts is `#/hosts`, and the older `#/home` still opens Home) shows link tiles on a grid of
 214 x 84 px cells. Each tile has a logo, a name, a status dot and one live line.
 
-**Storage.** One file, `tiles.json`, in `TILES_DIR` (inside the container `/data/tiles`). In
+**Storage in Google Drive.** When `GDRIVE_CLIENT_ID`, `GDRIVE_CLIENT_SECRET` and
+`GDRIVE_REFRESH_TOKEN` are set, `tiles.json` lives in Google Drive, in the folder
+`GDRIVE_FOLDER` (default `lab-status`) at the top of My Drive (`backend/app/tiles/drive.py`).
+The client is an OAuth client of the owner's Google Cloud project, with the `drive.file` scope:
+the backend sees only the folder and the file it created, nothing else in the Drive. The
+project's OAuth app must be published ("In production"), otherwise Google expires the refresh
+token after 7 days. The refresh token is made once with `backend/scripts/gdrive_token.py`
+(`local` on a computer with a browser; `start` / `finish` on a machine without one, with the
+address the browser lands on after the consent pasted back; the token goes to a file, never to
+the screen); for a
+"Web application" client, `http://localhost:8765/` must be among its authorized redirect URIs.
+Drive keeps the file's earlier versions itself (Manage versions), so no `backups/` are written;
+a change made in Drive is picked up by the file's Drive version. Clicks are kept in memory and
+written with the next read (at most once a tiles period while a page is open, and on shutdown),
+not one request per click. The last list read or written is copied to `TILES_CACHE_DIR`
+(the volume `tiles-cache`): when Drive cannot be reached the page shows that copy read-only
+(reason `unreachable`; `auth_failed` when Google refuses the token). While Drive has no list
+yet and `TILES_DIR` is set, the list from the share is copied to Drive once at start.
+
+**Storage on a share.** Without Drive: one file, `tiles.json`, in `TILES_DIR` (inside the container `/data/tiles`). In
 `docker-compose.yml` that directory is the volume `tiles`, an SMB share mounted by Docker
 (`type: cifs`) from `TILES_SMB_PATH` (`//<nas>/<share>/<folder>`, the folder must exist) with
 `TILES_SMB_USER` / `TILES_SMB_PASSWORD` (no comma in the password: it is part of the mount
@@ -797,7 +816,8 @@ file can be edited by hand; the backend reloads it when its modification time ch
 
 **API.** `GET /api/tiles`; `PUT /api/tiles` with `{revision, tiles}` replaces the whole list
 (409 with the current list when `revision` is stale; 422 for an invalid list; 503 with the
-storage reason `not_configured` / `not_network` / `unreadable` / `write_failed`). Click
+storage reason `not_configured` / `not_network` / `unreadable` / `write_failed` /
+`unreachable` / `auth_failed`). Click
 counters of existing tiles are the store's; new tiles keep theirs (an imported export).
 
 **Stream.** The `tiles` source publishes the list (`{"type": "data", "data": document}` with

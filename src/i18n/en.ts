@@ -201,6 +201,8 @@ export const en: Messages = {
       not_network: 'The tiles directory is not on a network drive, so changes are not saved (the list must not live only on the server’s disk).',
       unreadable: 'The tiles file could not be read; editing is off so that it is not overwritten.',
       write_failed: 'The tiles file could not be written to the network drive.',
+      unreachable: 'Google Drive cannot be reached; showing the last saved list, changes are off.',
+      auth_failed: 'Google Drive refused access (the key has expired or was revoked); changes are off.',
     },
     save: {
       conflict: 'The list was just changed from another device; showing the current one, your change was not saved.',

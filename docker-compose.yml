@@ -68,12 +68,22 @@ services:
       - RELAY_URL
       - RELAY_KEY
       - RELAY_PERIOD_S
-      # Home page tiles: one JSON file in this directory (fixed inside the container).
+      # Home page tiles in Google Drive when these are set (README, Home page); the list on
+      # the SMB share below is copied there once, while Drive has none yet.
+      - GDRIVE_CLIENT_ID
+      - GDRIVE_CLIENT_SECRET
+      - GDRIVE_REFRESH_TOKEN
+      - GDRIVE_FOLDER
+      - TILES_CACHE_DIR=/data/tiles-cache
+      # Otherwise: one JSON file in this directory (fixed inside the container).
       - TILES_DIR=/data/tiles
     volumes:
       - tiles:/data/tiles
+      - tiles-cache:/data/tiles-cache
 
 volumes:
+  # The local copy of the tiles kept in Google Drive, read while Drive cannot be reached.
+  tiles-cache:
   # Home page tiles on an SMB share (e.g. a folder of a TrueNAS share), mounted by Docker
   # wherever the stack runs: access is by the share user's login, not by the host's address.
   # TILES_SMB_PATH is //<nas>/<share>/<folder> (the folder must exist); the password must not

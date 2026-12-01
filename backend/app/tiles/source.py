@@ -91,7 +91,7 @@ class TilesSource(Source):
             while True:
                 self._wake.clear()
                 was_writable = self.store.writable
-                self.store.load()
+                await self.store.load()
                 if self.store.writable != was_writable:
                     self.publish({"type": "data", "data": self._public(self.store.document)})
                 due = time.monotonic() - full_at >= self.period_s
@@ -113,7 +113,7 @@ class TilesSource(Source):
         if not self._running:
             async with self._round_lock:
                 if self._round_at is None or time.monotonic() - self._round_at > self.period_s:
-                    self.store.load()
+                    await self.store.load()
                     await self.check_round(full=True)
         return self.store.document["tiles"], self.checks
 

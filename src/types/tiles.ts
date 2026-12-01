@@ -32,7 +32,13 @@ export interface Tile {
 }
 
 /** Why the list cannot be saved (null when it can). */
-export type TilesStorageReason = 'not_configured' | 'not_network' | 'unreadable' | 'write_failed'
+export type TilesStorageReason =
+  | 'not_configured'
+  | 'not_network'
+  | 'unreadable'
+  | 'write_failed'
+  | 'unreachable'
+  | 'auth_failed'
 
 export interface TilesStorage {
   writable: boolean
