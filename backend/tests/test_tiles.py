@@ -9,9 +9,9 @@ from pydantic import ValidationError
 
 from app.tiles import models as tiles_models
 from app.tiles import source as tiles_source
-from app.tiles import store as tiles_store
-from app.tiles import RevisionConflict, StoreUnavailable, TileList, TilesSource, TileStore, UnknownTile
-from app.tiles.store import NOT_CONFIGURED, NOT_NETWORK, filesystem_type, is_network_fs
+from app.tiles import storage as tiles_storage
+from app.tiles import FileStorage, RevisionConflict, StoreUnavailable, TileList, TilesSource, TileStore, UnknownTile
+from app.tiles.storage import NOT_CONFIGURED, NOT_NETWORK, filesystem_type, is_network_fs
 
 
 class Clock:
@@ -27,9 +27,10 @@ def tile(tile_id: str, col: int = 0, row: int = 0, **extra) -> dict:
     return {"id": tile_id, "name": tile_id.title(), "url": f"http://{tile_id}.example.test/", "col": col, "row": row, **extra}
 
 
-def store_in(directory: Path, fs: str = "nfs4", require: bool = True) -> TileStore:
-    store = TileStore(directory, require_network_fs=require, clock=Clock(), fs_type=lambda _p: fs)
-    store.load()
+async def store_in(directory: Path, fs: str = "nfs4", require: bool = True) -> TileStore:
+    clock = Clock()
+    store = TileStore(FileStorage(directory, require, clock, fs_type=lambda _p: fs), clock=clock)
+    await store.load()
     return store
 
 
@@ -90,7 +91,7 @@ def test_rejects_an_oversized_uploaded_icon() -> None:
 
 
 async def test_saves_atomically_bumps_revision_and_keeps_backups(tmp_path: Path) -> None:
-    store = store_in(tmp_path)
+    store = await store_in(tmp_path)
     assert store.writable and store.document["tiles"] == []
     first = await store.replace(TileList(revision=0, tiles=[tile("a")]))
     assert first["revision"] == 1
@@ -104,8 +105,8 @@ async def test_saves_atomically_bumps_revision_and_keeps_backups(tmp_path: Path)
 
 
 async def test_keeps_only_the_latest_backups(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(tiles_store, "BACKUPS_KEPT", 3)
-    store = store_in(tmp_path)
+    monkeypatch.setattr(tiles_storage, "BACKUPS_KEPT", 3)
+    store = await store_in(tmp_path)
     for revision in range(6):
         await store.replace(TileList(revision=revision, tiles=[tile("a", revision)]))
     backups = sorted((tmp_path / "backups").glob("tiles-*.json"))
@@ -113,14 +114,14 @@ async def test_keeps_only_the_latest_backups(tmp_path: Path, monkeypatch: pytest
 
 
 async def test_stale_revision_is_a_conflict(tmp_path: Path) -> None:
-    store = store_in(tmp_path)
+    store = await store_in(tmp_path)
     await store.replace(TileList(revision=0, tiles=[tile("a")]))
     with pytest.raises(RevisionConflict):
         await store.replace(TileList(revision=0, tiles=[]))
 
 
 async def test_clicks_are_counted_without_a_new_revision_and_survive_edits(tmp_path: Path) -> None:
-    store = store_in(tmp_path)
+    store = await store_in(tmp_path)
     changes: list[int] = []
     store.on_change.append(lambda doc: changes.append(doc["revision"]))
     await store.replace(TileList(revision=0, tiles=[tile("a")]))
@@ -135,23 +136,23 @@ async def test_clicks_are_counted_without_a_new_revision_and_survive_edits(tmp_p
 
 
 async def test_refuses_writes_off_a_network_share(tmp_path: Path) -> None:
-    store = store_in(tmp_path, fs="ext4")
+    store = await store_in(tmp_path, fs="ext4")
     assert store.reason == NOT_NETWORK
     with pytest.raises(StoreUnavailable) as caught:
         await store.replace(TileList(revision=0, tiles=[tile("a")]))
     assert caught.value.reason == NOT_NETWORK
     assert not (tmp_path / "tiles.json").exists()
     # Development: the check can be turned off.
-    assert store_in(tmp_path, fs="ext4", require=False).writable
+    assert (await store_in(tmp_path, fs="ext4", require=False)).writable
 
 
-def test_not_configured_without_a_directory(tmp_path: Path) -> None:
+async def test_not_configured_without_a_directory(tmp_path: Path) -> None:
     assert TileStore(None).reason == NOT_CONFIGURED
-    assert store_in(tmp_path / "missing").reason == NOT_CONFIGURED
+    assert (await store_in(tmp_path / "missing")).reason == NOT_CONFIGURED
 
 
 async def test_reloads_a_file_replaced_from_outside(tmp_path: Path) -> None:
-    store = store_in(tmp_path)
+    store = await store_in(tmp_path)
     await store.replace(TileList(revision=0, tiles=[tile("a")]))
     seen: list[list[str]] = []
     store.on_change.append(lambda doc: seen.append([t["id"] for t in doc["tiles"]]))
@@ -162,7 +163,7 @@ async def test_reloads_a_file_replaced_from_outside(tmp_path: Path) -> None:
     import os
 
     os.utime(path, (1, 1))
-    assert store.load() is True
+    assert await store.load() is True
     assert seen == [["z"]] and store.document["revision"] == 5
 
 
@@ -196,7 +197,7 @@ def transport(answers: dict[str, object]) -> httpx.MockTransport:
 
 
 async def test_checks_tiles_and_tracks_since_when_the_state_holds(tmp_path: Path) -> None:
-    store = store_in(tmp_path)
+    store = await store_in(tmp_path)
     await store.replace(
         TileList(revision=0, tiles=[tile("a", 0), tile("b", 1), tile("c", 2, check=False)])
     )
@@ -222,7 +223,7 @@ async def test_checks_tiles_and_tracks_since_when_the_state_holds(tmp_path: Path
 
 
 async def test_a_list_change_publishes_it_and_checks_only_new_addresses(tmp_path: Path) -> None:
-    store = store_in(tmp_path)
+    store = await store_in(tmp_path)
     await store.replace(TileList(revision=0, tiles=[tile("a", 0)]))
     calls: list[str] = []
 
@@ -243,7 +244,7 @@ async def test_a_list_change_publishes_it_and_checks_only_new_addresses(tmp_path
 
 
 async def test_initial_events_bring_a_subscriber_up_to_date(tmp_path: Path) -> None:
-    store = store_in(tmp_path)
+    store = await store_in(tmp_path)
     async with httpx.AsyncClient(transport=transport({})) as client:
         source = TilesSource(store, client)
         kinds = [e["type"] for e in source.initial_events()]

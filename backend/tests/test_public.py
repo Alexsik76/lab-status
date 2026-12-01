@@ -112,7 +112,7 @@ class _Store:
         self.loads = 0
         self.writable = True
 
-    def load(self) -> bool:
+    async def load(self) -> bool:
         self.loads += 1
         return True
 

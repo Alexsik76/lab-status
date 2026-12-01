@@ -142,6 +142,25 @@ class Tiles(_Group):
     dir: str = ""
     require_network_fs: bool = True
     period_s: float = 60.0
+    #: Local copy of the list kept in Google Drive, served read-only while Drive is unreachable.
+    cache_dir: str = ""
+
+
+class GDrive(_Group):
+    """Google Drive as the tiles' storage (app/tiles/drive.py), used instead of `TILES_DIR` when
+    set: an OAuth client of the owner's Google Cloud project and its refresh token for the
+    `drive.file` scope (scripts/gdrive_token.py), and the name of the folder in My Drive."""
+
+    model_config = _group("GDRIVE_")
+
+    client_id: str = ""
+    client_secret: str = ""
+    refresh_token: str = ""
+    folder: str = "lab-status"
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.client_id and self.client_secret and self.refresh_token)
 
 
 class Power(_Group):
@@ -206,6 +225,7 @@ class Settings(BaseModel):
     ha: HomeAssistant = Field(default_factory=HomeAssistant)
     truenas: TrueNas = Field(default_factory=TrueNas)
     tiles: Tiles = Field(default_factory=Tiles)
+    gdrive: GDrive = Field(default_factory=GDrive)
     power: Power = Field(default_factory=Power)
     relay: Relay = Field(default_factory=Relay)
     stream: Stream = Field(default_factory=Stream)
