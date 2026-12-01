@@ -773,8 +773,10 @@ while it is not shown, so the counts after it do not move.
 The client is an OAuth client of the owner's Google Cloud project, with the `drive.file` scope:
 the backend sees only the folder and the file it created, nothing else in the Drive. The
 project's OAuth app must be published ("In production"), otherwise Google expires the refresh
-token after 7 days. The refresh token is made once with `backend/scripts/gdrive_token.py` (run
-on a computer with a browser; it writes the token to a file, never to the screen); for a
+token after 7 days. The refresh token is made once with `backend/scripts/gdrive_token.py`
+(`local` on a computer with a browser; `start` / `finish` on a machine without one, with the
+address the browser lands on after the consent pasted back; the token goes to a file, never to
+the screen); for a
 "Web application" client, `http://localhost:8765/` must be among its authorized redirect URIs.
 Drive keeps the file's earlier versions itself (Manage versions), so no `backups/` are written;
 a change made in Drive is picked up by the file's Drive version. Clicks are kept in memory and
