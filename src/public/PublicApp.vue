@@ -66,22 +66,41 @@ const LIVE: TileLiveContext = {
   nas: null,
 }
 
-function check(tile: PublicTile | LabCard): TileCheck | undefined {
-  if (!tile.status) return undefined
-  return { url: (tile as Partial<LabCard>).url ?? '', up: tile.status.up, code: 0, ms: tile.status.ms, error: '', since: tile.status.since ?? '' }
+/**
+ * The status shown: none while home is not connected and the view is public (the document is
+ * the last one home sent, so its states are not current; the tiles stay as they are).
+ */
+function statusOf(tile: PublicTile | LabCard) {
+  return !lab.value && homeLost.value ? null : tile.status
 }
 
+function check(tile: PublicTile | LabCard, url: string): TileCheck | undefined {
+  const status = statusOf(tile)
+  if (!status) return undefined
+  return { url, up: status.up, code: 0, ms: status.ms, error: '', since: status.since ?? '' }
+}
+
+/*
+ * A raised tile is a link. In the lab view every tile is one (its own address). In the public
+ * view only a public service is: a tile with an internet address links there (marked ↗), also
+ * while home is not connected; the others lie flat. A checked tile that does not answer lies
+ * flat and dim, link or not.
+ */
 const cards = computed(() =>
   (placed.value ? tiles.value : flowOrder(tiles.value)).map((tile) => {
-    const url = (tile as Partial<LabCard>).url ?? ''
-    // In the public view the tile's address is not known: the view is computed for an empty one.
-    const view = tileView({ url, check: tile.check }, check(tile), null, LIVE, now.value)
+    const own = (tile as Partial<LabCard>).url ?? ''
+    const url = lab.value ? own : tile.publicUrl ?? ''
+    // In the public view the tile's own address is not known: the view is computed for the
+    // internet address, or an empty one.
+    const view = tileView({ url, check: tile.check }, check(tile, url), null, LIVE, now.value)
+    const status = statusOf(tile)
     const states = t().publicPage.tileState
-    const state = !tile.check ? '' : !tile.status ? states.unknown : tile.status.up ? states.up : states.down
+    const state = !tile.check ? '' : !status ? states.unknown : status.up ? states.up : states.down
     return {
       tile,
       url: url || null,
-      icon: resolveIcon({ name: tile.name, url, icon: tile.icon }),
+      internet: !lab.value && !!url,
+      icon: resolveIcon({ name: tile.name, url: own || url, icon: tile.icon }),
       view: { ...view, title: url },
       label: `${tile.name}${state}`,
     }
@@ -132,10 +151,19 @@ const cards = computed(() =>
       <p v-else-if="doc && cards.length === 0" class="notice">{{ t().publicPage.noTiles }}</p>
       <ul v-if="cards.length" class="tiles-grid" :style="gridStyle" :aria-label="t().publicPage.services">
         <li v-for="card in cards" :key="card.tile.id" :style="cellStyle(card.tile.col, card.tile.row)">
-          <a v-if="card.url" class="tile is-link tile-raised" :href="card.url" :title="card.view.title" target="_blank" rel="noopener noreferrer">
+          <a
+            v-if="card.url"
+            class="tile is-link"
+            :class="card.view.down ? 'tile-down' : 'tile-raised'"
+            :href="card.url"
+            :title="card.view.title"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             <TileCard :name="card.tile.name" :icon="card.icon" :view="card.view" />
+            <span v-if="card.internet" class="tile-internet" aria-hidden="true">↗</span>
           </a>
-          <div v-else class="tile" role="group" :aria-label="card.label">
+          <div v-else class="tile" :class="{ 'tile-down': card.view.down }" role="group" :aria-label="card.label">
             <TileCard :name="card.tile.name" :icon="card.icon" :view="card.view" />
           </div>
         </li>
@@ -148,6 +176,17 @@ const cards = computed(() =>
 </template>
 
 <style scoped>
+/* A public service's mark: its link leads to the internet address. */
+.tile-internet {
+  position: absolute;
+  right: 9px;
+  bottom: 6px;
+  font-size: var(--text-sm);
+  line-height: 1;
+  color: var(--color-text-accent);
+  pointer-events: none;
+}
+
 .public-app {
   gap: var(--space-3xl);
 }
@@ -211,6 +250,7 @@ const cards = computed(() =>
   min-width: 0;
 }
 .tile {
+  position: relative;
   display: block;
   height: 100%;
   border-radius: var(--radius-lg);

@@ -44,8 +44,10 @@ describe('TilesPage', () => {
     expect(links[2].find('.tile-dot').exists()).toBe(false)
     expect(links[2].find('.tile-sub').exists()).toBe(false)
     expect(links.every((a) => a.attributes('target') === '_blank')).toBe(true)
-    // Links are raised (styles/raised.css), as in the public page's lab view.
-    expect(links.every((a) => a.classes().includes('tile-raised'))).toBe(true)
+    // Links are raised (styles/raised.css), as in the public page's lab view; one that does not answer lies flat and dim.
+    expect(links.map((a) => [a.classes().includes('tile-raised'), a.classes().includes('tile-down')])).toEqual([
+      [true, false], [false, true], [true, false],
+    ])
   })
 
   it('counts an opening', async () => {

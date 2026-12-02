@@ -3,6 +3,9 @@
  * comes in smoothly when the tile becomes a link), a little more under the pointer, and sinks
  * while pressed. The tile itself (colours, border), the layout and the pointer stay as they are.
  * Shared by the public page's lab view and the full page's Home, so the two look the same.
+ *
+ * A checked tile that does not answer lies flat and dim (`.tile-down`), link or not: the red
+ * dot and "недоступна · N хв" say why; a click still opens it (a check can be wrong).
  */
 .tile-raised {
   transform: translateY(-4px);
@@ -45,4 +48,14 @@
       0 0 0 oklch(0 0 0 / 0),
       0 0 0 0 oklch(0 0 0 / 0);
   }
+}
+
+.tile-down {
+  opacity: 0.62;
+  filter: saturate(0.45);
+  transition: opacity 0.18s ease-out;
+}
+.tile-down:hover,
+.tile-down:focus-visible {
+  opacity: 0.85;
 }

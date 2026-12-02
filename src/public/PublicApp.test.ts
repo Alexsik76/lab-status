@@ -68,13 +68,13 @@ const LAB = {
 }
 
 /** GET /api/public answers `body`; the full page's tile list answers as `lab` says. */
-function stubFetch(body: unknown, ok = true, options: { lab?: 'up' | 'down' } = {}) {
+function stubFetch(body: unknown, ok = true, options: { lab?: 'up' | 'down'; labBody?: unknown } = {}) {
   const calls: string[] = []
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
     calls.push(url)
     if (url.startsWith('https://status.example.net/')) {
-      if (options.lab === 'up') return { ok: true, status: 200, json: async () => LAB }
+      if (options.lab === 'up') return { ok: true, status: 200, json: async () => options.labBody ?? LAB }
       throw new TypeError('Failed to fetch')
     }
     return { ok, status: ok ? 200 : 503, json: async () => body }
@@ -506,6 +506,64 @@ describe('PublicApp', () => {
     expect(ws.sent).toEqual([])
     wrapper.unmount()
     expect(ws.closed).toBe(true)
+  })
+
+  it('a public service is a raised link to its internet address; the other tiles lie flat', async () => {
+    stubFetch(DOC)
+    const doc = { ...DOC, tiles: [tile('grafana', 0, 0, { publicUrl: 'https://grafana.example.com/' }), ...DOC.tiles.slice(1)] }
+    const { wrapper } = await mountLive(doc)
+    const links = wrapper.findAll('a.tile')
+    expect(links.map((a) => a.attributes('href'))).toEqual(['https://grafana.example.com/'])
+    expect(links[0].classes()).toContain('tile-raised')
+    expect(links[0].find('.tile-internet').exists()).toBe(true)
+    expect(links[0].find('.tile-dot').classes()).toContain('dot-up')
+    expect(wrapper.findAll('div.tile')).toHaveLength(3)
+    expect(wrapper.findAll('div.tile.tile-raised')).toHaveLength(0)
+    // A public service that does not answer lies flat and dim, still a link.
+    const down = { ...doc, tiles: [tile('grafana', 0, 0, { publicUrl: 'https://grafana.example.com/', status: { up: false, ms: null, since: null } })] }
+    const ws = FakeWebSocket.latest()
+    ws.receive({ type: 'doc', sentAt: '2026-01-02T10:15:01Z', doc: down })
+    await flushPromises()
+    expect(wrapper.find('a.tile').classes()).toEqual(expect.arrayContaining(['tile-down']))
+    expect(wrapper.find('a.tile').classes()).not.toContain('tile-raised')
+    wrapper.unmount()
+  })
+
+  it('while home is not connected, a public service stays a link and every state is unknown', async () => {
+    stubFetch(DOC)
+    const doc = { ...DOC, tiles: [tile('grafana', 0, 0, { publicUrl: 'https://grafana.example.com/' }), ...DOC.tiles.slice(1)] }
+    const { wrapper, ws } = await mountLive(doc)
+    ws.receive({ type: 'home', online: false, since: new Date(2026, 0, 2, 10, 20).toISOString() })
+    await flushPromises()
+    const link = wrapper.find('a.tile')
+    expect(link.attributes('href')).toBe('https://grafana.example.com/')
+    expect(link.classes()).toContain('tile-raised')
+    expect(wrapper.findAll('.tile-dot').every((d) => d.classes().includes('dot-unknown'))).toBe(true)
+    expect(wrapper.findAll('.tile-down')).toHaveLength(0)
+    wrapper.unmount()
+  })
+
+  it('in the lab view, every tile has home\'s own state; one that does not answer lies flat and dim', async () => {
+    setSite(SITE)
+    const labBody = {
+      ...LAB,
+      checks: {
+        grafana: { url: 'https://grafana.example.org/', up: true, code: 200, ms: 5, error: '', since: '2026-01-02T09:00:00Z' },
+        secret: { url: 'https://secret.example.org/', up: false, code: 0, ms: null, error: 'timed out', since: '2026-01-02T09:58:00Z' },
+      },
+    }
+    stubFetch(DOC, true, { lab: 'up', labBody })
+    const { wrapper, ws } = await mountLive()
+    ws.receive({ type: 'here', home: true })
+    await flushPromises()
+    const links = wrapper.findAll('a.tile')
+    expect(links.map((a) => [a.attributes('href'), a.classes().includes('tile-raised'), a.classes().includes('tile-down')])).toEqual([
+      ['https://grafana.example.org/', true, false],
+      ['https://secret.example.org/', false, true],
+    ])
+    expect(links[1].find('.tile-dot').classes()).toContain('dot-down')
+    expect(wrapper.find('.tile-internet').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('updates in place when home sends a new document', async () => {
