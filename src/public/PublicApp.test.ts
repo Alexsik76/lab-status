@@ -138,20 +138,22 @@ describe('parsePublic', () => {
 })
 
 describe('PublicApp view switch', () => {
-  it('appears only when the service says this browser is at home, and sends no request for it', async () => {
+  it('appears only when the service says this browser is at home; a failed automatic read stays public quietly', async () => {
     setSite(SITE)
     const fetchMock = stubFetch(DOC)
     const { wrapper, ws } = await mountLive()
     expect(wrapper.find('.view-switch').exists()).toBe(false)
+    expect(fetchMock.calls).toEqual([])
     ws.receive({ type: 'here', home: true })
     await flushPromises()
     const view = wrapper.find('.view-switch')
     expect(view.exists()).toBe(true)
     expect(view.attributes('role')).toBe('switch')
     expect(view.attributes('aria-checked')).toBe('false')
-    // The address is used on the move only; it is not in the markup.
+    // The address is used for the read only; it is not in the markup.
     expect(wrapper.html()).not.toContain('status.example.net')
-    expect(fetchMock.calls).toEqual([])
+    expect(fetchMock.calls).toEqual(['https://status.example.net/api/tiles'])
+    expect(wrapper.find('.lab-failed').exists()).toBe(false)
     ws.receive({ type: 'here', home: false })
     await flushPromises()
     expect(wrapper.find('.view-switch').exists()).toBe(false)
@@ -167,15 +169,13 @@ describe('PublicApp view switch', () => {
     wrapper.unmount()
   })
 
-  it('switches to the lab view in place: every tile a link, the full page\'s pages in the header', async () => {
+  it('at home, the lab view comes on by itself in place: every tile a link, the full page\'s pages in the header', async () => {
     setSite(SITE)
     const fetchMock = stubFetch(DOC, true, { lab: 'up' })
     const assign = vi.fn()
     vi.stubGlobal('location', { ...window.location, assign })
     const { wrapper, ws } = await mountLive()
     ws.receive({ type: 'here', home: true })
-    await flushPromises()
-    await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
     await flushPromises()
     expect(assign).not.toHaveBeenCalled()
     expect(fetchMock.calls).toEqual(['https://status.example.net/api/tiles'])
@@ -207,6 +207,38 @@ describe('PublicApp view switch', () => {
     wrapper.unmount()
   })
 
+  it('turned off by hand, stays public while home is reachable; on again after home is lost and reached again', async () => {
+    setSite(SITE)
+    const fetchMock = stubFetch(DOC, true, { lab: 'up' })
+    const { wrapper, ws } = await mountLive()
+    ws.receive({ type: 'here', home: true })
+    await flushPromises()
+    expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('true')
+    await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
+    await flushPromises()
+    expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('false')
+    // The service says "at home" again: nothing changes, nothing is read.
+    ws.receive({ type: 'here', home: true })
+    await flushPromises()
+    expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('false')
+    expect(fetchMock.calls).toHaveLength(1)
+    // On again by hand, off by hand: still the switch decides.
+    await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
+    await flushPromises()
+    expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('true')
+    await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
+    await flushPromises()
+    // Home lost (the browser went offline), then reached again: the lab view comes on by itself.
+    window.dispatchEvent(new Event('offline'))
+    await flushPromises()
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
+    ws.receive({ type: 'here', home: true })
+    await flushPromises()
+    expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('true')
+    expect(wrapper.html()).toContain('secret.example.org')
+    wrapper.unmount()
+  })
+
   it('stays public when the tile list cannot be read', async () => {
     setSite(SITE)
     stubFetch(DOC, true, { lab: 'down' })
@@ -232,8 +264,9 @@ describe('PublicApp view switch', () => {
     ws.receive({ type: 'here', home: false })
     await flushPromises()
     expect(wrapper.find('.view-switch').exists()).toBe(true)
-    // The data of that check is dropped: still the public view, no addresses.
-    expect(wrapper.html()).not.toContain('example.org')
+    // The list of that check is kept: the lab view is on.
+    expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('true')
+    expect(wrapper.html()).toContain('secret.example.org')
     ws.receive({ type: 'here', home: false })
     await flushPromises()
     expect(fetchMock.calls).toEqual(['https://status.example.net/api/tiles'])
@@ -292,7 +325,7 @@ describe('PublicApp view switch', () => {
     wrapper.unmount()
   })
 
-  it('at home, or before the service has said where this browser is, no check runs on load', async () => {
+  it('before the service has said where this browser is, nothing is read; at home, one read for the lab view', async () => {
     setSite(SITE)
     localStorage.setItem('lab-status.lab', '1')
     const fetchMock = stubFetch(DOC, true, { lab: 'up' })
@@ -301,7 +334,7 @@ describe('PublicApp view switch', () => {
     expect(fetchMock.calls).toEqual([])
     ws.receive({ type: 'here', home: true })
     await flushPromises()
-    expect(fetchMock.calls).toEqual([])
+    expect(fetchMock.calls).toEqual(['https://status.example.net/api/tiles'])
     wrapper.unmount()
   })
 
