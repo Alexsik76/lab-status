@@ -744,16 +744,23 @@ address is used only when the switch is moved; it is not in the markup. Its plac
 while it is not shown, so the counts after it do not move.
 
 - **Public page: the lab view, in place. One address for everything.** On the public page the
-  switch does not leave. In "lab" the page shows the lab's own pages, the same code as the
-  full page (`src/App.vue`, a chunk of its own, fetched when the switch first appears, so a
-  visitor from outside never downloads it): Home with every tile, its live widgets and the
-  tile editor, Hosts, Topology and ARP, at `#/`, `#/hosts`, `#/topology`, `#/arp` of the
-  public page's own address. Their data does not pass through Cloudflare: the browser reads it
+  switch does not leave, and nothing is rebuilt: the page has one header, one row of panels
+  and one grid of tiles (`src/public/PublicApp.vue`, with the full page's own `AppHeader`,
+  `InfoPanels` and `TilesPage`), and the view only changes what feeds them. In "lab" the
+  tiles get their own addresses (raised links), live widgets and every internal tile, the
+  toolbar its buttons (the tile editor works on the same grid), the header its page switch
+  and refresh block, the panels home's own data; a tile keeps its element and its icon. The
+  lab's part (`src/App.vue` embedded, a chunk of its own, fetched when the switch first
+  appears, so a visitor from outside never downloads it) holds the home backend's data and
+  hands it to the page (`src/labState.ts`), and draws the lab's other pages, Hosts, Topology
+  and ARP, at `#/hosts`, `#/topology`, `#/arp` of the public page's own address (the grid is
+  hidden meanwhile, not taken away). Their data does not pass through Cloudflare: the browser reads it
   straight from the home backend at `SITE_FULL_URL` (`apiUrl` in `src/config.ts`): the event
   stream, `/site.json`, and the writes (`PUT /api/tiles`, `POST /api/tiles/<id>/click`,
   `POST /api/refresh`). That address answers only inside the home network, which stays the
   security boundary; the relay still carries only the public document. Back to "public", the
-  lab's pages are taken away and the stream is closed. The home nginx answers those requests
+  lab's part is taken away and the stream is closed; the grid shows the public document's
+  tiles again (an edit in progress is closed). The home nginx answers those requests
   with CORS for the public page's origin only (`SITE_PUBLIC_URL`; Chrome's private network
   preflight too); a write carrying any other foreign origin is refused. The public page's
   content security policy allows connections to itself and to `SITE_FULL_URL`'s origin, and
@@ -793,9 +800,10 @@ while it is not shown, so the counts after it do not move.
   without a notice. A request every few seconds is deliberately not used: in Firefox each
   such request from the public origin broke the stream's connection. For the same reason the
   stack's addresses (`/site.json`) are read by the public page before the lab's pages are
-  mounted, not by those pages beside their opening stream. In the public view nothing is read. The lab view's page switch
-  keeps its place in the header while the view is off (hidden, without addresses; on a
-  narrow screen its row is given back), so the header and the tiles do not move.
+  mounted, not by those pages beside their opening stream. In the public view nothing is read.
+  The page switch keeps its place in the header while the view is off (hidden, without
+  addresses; on a narrow screen its row is given back), and so does the toolbar above the
+  tiles (empty), so the header and the tiles do not move.
 
   Limits: behind a carrier-grade NAT a neighbour sharing the provider's address sees the
   switch, but the read fails for them; if home's connection uses IPv4 and the browser IPv6

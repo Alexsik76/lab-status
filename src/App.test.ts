@@ -638,30 +638,44 @@ describe('App', () => {
       document.title = 'outer'
       // The public page read the stack's addresses before mounting: nothing is requested beside the stream.
       const links = { publicUrl: null, fullUrl: null, probeUrl: null, proxmoxUrl: null, hostUrls: {} }
-      const wrapper = mount(App, { props: { embedded: true, links } })
+      // The real page transition: the Home page is shown again only once the page before it has left.
+      const wrapper = mount(App, { props: { embedded: true, links }, global: { stubs: { transition: false } } })
       await vi.waitFor(() => expect(wrapper.findAll('.machine-node')).toHaveLength(5))
       expect(FakeEventSource.latest().url).toBe('https://lab.example.net/api/stream')
       expect(fetchMock.mock.calls).toHaveLength(0)
       expect(document.title).not.toBe('outer')
 
-      // The view switch is there without a configured public address, and only asks the public page.
-      const assign = vi.fn()
-      vi.stubGlobal('location', { ...window.location, assign })
-      await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
-      expect(wrapper.emitted('public')).toHaveLength(1)
-      expect(assign).not.toHaveBeenCalled()
+      // Embedded, it draws no header of its own: the one page's header and grid are fed from what it hands over.
+      expect(wrapper.find('.header-bar').exists()).toBe(false)
+      const state = wrapper.emitted('state')?.[0]?.[0] as import('./labState').LabState
+      expect(state.page.value).toBe('hosts')
+      expect(state.homeShown.value).toBe(false)
+      expect(state.tiles.tiles.value).toEqual([])
+      expect(state.header.value.counts?.machines).toBeGreaterThan(0)
+      expect(state.panels.value).toHaveProperty('proxmox')
+      // The Home page is the one page's own: embedded, nothing of it is drawn here.
+      window.location.hash = '#/'
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+      await vi.waitFor(() => expect(state.homeShown.value).toBe(true))
+      expect(wrapper.find('.tiles-page').exists()).toBe(false)
+      window.location.hash = '#/hosts'
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+      await vi.waitFor(() => expect(wrapper.findAll('.machine-node')).toHaveLength(5))
 
       // The stream is lost: no links-off state and no check of its own (the public page watches home).
       FakeEventSource.latest().fail(false)
       expect(wrapper.emitted('lost')).toBeUndefined()
-      await vi.waitFor(() => expect(wrapper.find('main').classes()).toContain('is-offline'))
+      await vi.waitFor(() => expect(wrapper.find('.homelab-app').classes()).toContain('is-offline'))
       // The public page is told at once (and again while the stream stays lost).
       expect(wrapper.emitted('lost')).toHaveLength(1)
-      expect(wrapper.find('main').classes()).not.toContain('links-off')
+      expect(state.offline.value).toBe(true)
+      expect(wrapper.find('.homelab-app').classes()).not.toContain('links-off')
       expect(wrapper.find('.reach-banner').exists()).toBe(false)
       expect(fetchMock.mock.calls).toHaveLength(0)
 
       wrapper.unmount()
+      // Taken away: the one page is told that nothing is handed over any more.
+      expect(wrapper.emitted('state')?.at(-1)).toEqual([null])
       expect(document.title).toBe('outer')
       expect(FakeEventSource.latest().closed).toBe(true)
     } finally {

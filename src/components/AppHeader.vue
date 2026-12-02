@@ -29,21 +29,52 @@ const props = withDefaults(
     arpDisconnected: number
     /** The public page (stack settings); the view switch is shown only with it. */
     publicUrl?: string | null
-    /** Shown inside the public page (its lab view): the view switch turns the view off in place. */
+    /**
+     * The header of the one page (src/public/PublicApp.vue), the same in its two views: the view
+     * switch changes the view in place (`toggle`) and is shown while `switchShown`.
+     */
     embedded?: boolean
+    view?: 'public' | 'lab'
+    switchShown?: boolean
+    /** Re-creates the view switch (after a switch that failed, its thumb returns). */
+    switchKey?: number
+    /** The public view's totals, in place of `counts`. */
+    summaryText?: string | null
+    /** A long press on the title asks for a check of the home network (`hold`). */
+    holdable?: boolean
+    /**
+     * The public view: the page switch only keeps its place (hidden, without addresses), so
+     * the header does not move when the lab view comes or goes; no refresh block.
+     */
+    idle?: boolean
+    /** No page switch at all (the one page built without a home address). */
+    noPages?: boolean
   }>(),
-  { statuses: () => ({}), streamState: 'idle', publicUrl: null, embedded: false },
+  {
+    statuses: () => ({}),
+    streamState: 'idle',
+    publicUrl: null,
+    embedded: false,
+    view: 'lab',
+    switchShown: false,
+    switchKey: 0,
+    summaryText: undefined,
+    holdable: false,
+    idle: false,
+    noPages: false,
+  },
 )
-const emit = defineEmits<{ refresh: []; public: [] }>()
+const emit = defineEmits<{ refresh: []; toggle: []; hold: [] }>()
 
 const PAGE_HREFS = { home: '#/', hosts: '#/hosts', topology: '#/topology', arp: '#/arp' }
 
 function go(href: string): void {
-  if (props.embedded) emit('public')
+  if (props.embedded) emit('toggle')
   else window.location.assign(href)
 }
 
 const summary = computed(() => {
+  if (props.summaryText !== undefined) return props.summaryText
   const c = props.counts
   if (!c) return null
   return t().header.counts(c.machines, c.guests, c.stoppedGuests, c.containers)
@@ -60,12 +91,27 @@ const liveText = computed(() => {
 <template>
   <header class="header-bar">
     <div class="header-bar-left">
-      <HeaderTitle :summary="summary">
-        <ViewSwitch v-if="publicUrl || embedded" current="lab" :href="publicUrl ?? ''" @go="go" />
+      <HeaderTitle :summary="summary" :holdable="holdable" @hold="$emit('hold')">
+        <ViewSwitch
+          v-if="embedded ? switchShown : !!publicUrl"
+          :key="switchKey"
+          :current="view"
+          :href="publicUrl ?? ''"
+          @go="go"
+        />
       </HeaderTitle>
     </div>
 
-    <PageSwitch class="header-bar-pages" :current="page" :hrefs="PAGE_HREFS" :aria-label="t().header.pagesLabel">
+    <PageSwitch
+      v-if="!noPages"
+      class="header-bar-pages"
+      :class="{ 'is-idle': idle }"
+      :current="page"
+      :hrefs="idle ? {} : PAGE_HREFS"
+      :aria-label="t().header.pagesLabel"
+      :aria-hidden="idle ? 'true' : undefined"
+      :inert="idle"
+    >
       <template #arp>
         <Transition name="badge">
           <HoverTip v-if="arpDisconnected > 0" :text="badgeTip" class="switch-badge">{{ arpDisconnected }}</HoverTip>
@@ -74,7 +120,8 @@ const liveText = computed(() => {
     </PageSwitch>
 
     <div class="header-bar-right">
-      <template v-if="page !== 'arp'">
+      <template v-if="idle"></template>
+      <template v-else-if="page !== 'arp'">
         <RefreshClock
           :statuses="statuses"
           :stream-state="streamState"
@@ -135,6 +182,16 @@ const liveText = computed(() => {
   text-transform: uppercase;
   color: var(--color-text-dim);
 }
+/* The public view: the page switch keeps its place; on a narrow screen it has a row of its own, given back. */
+.header-bar-pages.is-idle {
+  visibility: hidden;
+}
+@media (max-width: 900px) {
+  .header-bar-pages.is-idle {
+    display: none;
+  }
+}
+
 .phase-live { color: var(--color-state-up); }
 .phase-failed { color: var(--color-state-down); }
 

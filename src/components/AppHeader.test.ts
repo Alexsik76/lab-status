@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import AppHeader from './AppHeader.vue'
 
 const props = {
@@ -19,10 +19,25 @@ describe('AppHeader', () => {
     expect(view.attributes('aria-checked')).toBe('true')
   })
 
-  it('embedded in the public page, the view switch only asks to leave the lab view', async () => {
-    const wrapper = mount(AppHeader, { props: { ...props, embedded: true } })
+  it('as the one page\'s header, the view switch changes the view in place; the public view keeps the page switch\'s place', async () => {
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    const wrapper = mount(AppHeader, { props: { ...props, embedded: true, switchShown: true } })
     await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
-    expect(wrapper.emitted('public')).toHaveLength(1)
+    expect(wrapper.emitted('toggle')).toHaveLength(1)
+    expect(assign).not.toHaveBeenCalled()
+    // Not shown while home is not reachable.
+    await wrapper.setProps({ switchShown: false })
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
+    // The public view: totals of its own, the page switch hidden and without addresses, no refresh block.
+    await wrapper.setProps({ idle: true, view: 'public', summaryText: '3 machines' })
+    expect(wrapper.text()).toContain('3 machines')
+    const pages = wrapper.find('.header-bar-pages')
+    expect(pages.classes()).toContain('is-idle')
+    expect(pages.attributes('aria-hidden')).toBe('true')
+    expect(pages.findAll('a')).toHaveLength(0)
+    expect(wrapper.find('.refresh-clock').exists()).toBe(false)
+    vi.unstubAllGlobals()
   })
 
   it('shows the summary and links the four pages in order', () => {

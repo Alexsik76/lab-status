@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, onUnmounted, provide, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, onUnmounted, provide, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
 import AppHeader from './components/AppHeader.vue'
 import ArpPage from './components/ArpPage.vue'
 import ErrorPage from './components/ErrorPage.vue'
@@ -25,6 +25,7 @@ import { useZigbee } from './composables/useZigbee'
 import { countViews, type ArpPresenceIndex } from './domain/arp'
 import type { Machine } from './domain/model'
 import { hostLinksKey, statusPhaseKey, topologyDevicesKey } from './injection'
+import type { LabState } from './labState'
 import { fetchSite, NO_SITE, type SiteLinks } from './site'
 import { t } from './i18n'
 
@@ -36,15 +37,16 @@ const TopologyPage = defineAsyncComponent({
 })
 
 /**
- * `embedded`: this app is the lab view of the public page (src/public/PublicApp.vue), which
- * mounts it while home answers and takes it away when home is lost. The view switch then asks
- * the public page to turn the view off (`public`), and the automatic exit is the public page's
- * (it is told when the stream is lost, `lost`). `links`: the stack's addresses (site.json), read
+ * `embedded`: this app is the lab's part of the one page (src/public/PublicApp.vue), which
+ * mounts it while home answers and takes it away when home is lost. The one page keeps its own
+ * header, panels and grid of tiles and only feeds them from here (`state`, see src/labState.ts):
+ * embedded, this app draws just the lab's other pages (Hosts, Topology, ARP). The automatic exit
+ * is the public page's (it is told when the stream is lost, `lost`). `links`: the stack's addresses (site.json), read
  * by the public page before it mounts this app, so that no request to the home backend starts
  * beside the opening event stream (in Firefox such a request broke the stream's connection).
  */
 const props = defineProps<{ embedded?: boolean; links?: SiteLinks }>()
-const emit = defineEmits<{ public: []; lost: [] }>()
+const emit = defineEmits<{ public: []; lost: []; state: [state: LabState | null] }>()
 
 /*
  * Embedded, the event stream is also the sensor of the home network: when it is lost, and every
@@ -105,6 +107,40 @@ const topologyUnavailable = computed(() => (lab.topology ? null : lab.inventoryE
 
 const { tileLive, panels } = useHomeLive({ lab: labState, sources, wifi, zigbee, truenas })
 
+/*
+ * Embedded: the Home page is the one page's own; it is shown again only once the page that was
+ * on screen has left (the page transition is out-in).
+ */
+const homeShown = ref(page.value === 'home')
+watch(page, (to) => {
+  if (to !== 'home') homeShown.value = false
+})
+function onPageLeft() {
+  homeShown.value = page.value === 'home'
+}
+if (props.embedded) {
+  emit('state', {
+    page,
+    homeShown,
+    offline: computed(() => !!labState.offlineSince.value),
+    tiles,
+    tileLive,
+    panels,
+    editRequested,
+    header: computed(() => ({
+      counts: labState.counts.value,
+      refreshing: labState.isRefreshing.value,
+      updatedAt: labState.updatedAt.value,
+      statuses: sources.statuses.value,
+      streamState: sources.streamState.value,
+      arpPhase: arp.phase.value,
+      arpDisconnected: arpDisconnected.value,
+    })),
+    refresh: labState.refresh,
+  })
+  onBeforeUnmount(() => emit('state', null))
+}
+
 const sourceWarnings = computed(() =>
   [
     { key: 'status', phase: lab.statusPhase, hasData: lab.hasStatusData, error: lab.statusError, stale: t().app.statusStale, none: t().app.statusNone },
@@ -156,14 +192,16 @@ function blockDeadLinks(event: MouseEvent) {
 </script>
 
 <template>
-  <main
+  <component
+    :is="embedded ? 'div' : 'main'"
     ref="appRoot"
-    class="page-frame homelab-app"
-    :class="{ 'is-offline': !!lab.offlineSince, 'links-off': linksOff }"
+    class="homelab-app"
+    :class="[embedded ? 'lab-parts' : 'page-frame', { 'is-offline': !!lab.offlineSince, 'links-off': linksOff }]"
     @click.capture="blockDeadLinks"
     @auxclick.capture="blockDeadLinks"
   >
     <AppHeader
+      v-if="!embedded"
       :page="page"
       :counts="lab.counts"
       :refreshing="lab.isRefreshing"
@@ -173,18 +211,18 @@ function blockDeadLinks(event: MouseEvent) {
       :arp-phase="arp.phase.value"
       :arp-disconnected="arpDisconnected"
       :public-url="site.publicUrl"
-      :embedded="embedded"
       @refresh="labState.refresh"
-      @public="$emit('public')"
     />
 
     <NoticeBanner v-if="linksOff" kind="error" class="reach-banner">
       <strong>{{ t().app.reachTitle }}</strong> {{ reachText }}
     </NoticeBanner>
 
-    <Transition name="page" mode="out-in" @enter="restoreScroll" @after-enter="onPageEntered">
+    <Transition name="page" mode="out-in" @enter="restoreScroll" @after-enter="onPageEntered" @after-leave="onPageLeft">
+      <!-- Embedded, the Home page is the one page's own grid: only its place in the transition is kept. -->
+      <span v-if="page === 'home' && embedded" key="home-place" hidden></span>
       <TilesPage
-        v-if="page === 'home'"
+        v-else-if="page === 'home'"
         key="home"
         :tiles="tiles.tiles.value"
         :checks="tiles.checks.value"
@@ -266,7 +304,7 @@ function blockDeadLinks(event: MouseEvent) {
         </template>
       </div>
     </Transition>
-  </main>
+  </component>
 </template>
 
 <style>
@@ -280,6 +318,10 @@ function blockDeadLinks(event: MouseEvent) {
 
 .homelab-app {
   gap: var(--space-lg);
+}
+/* Embedded: its pages stand in the one page's own column. */
+.lab-parts {
+  display: contents;
 }
 
 .hosts-page {

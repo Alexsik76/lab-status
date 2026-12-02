@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { computed, defineComponent, h, onBeforeUnmount, ref } from 'vue'
 import PublicApp from './PublicApp.vue'
 import { countsLine, parsePublic, PUBLIC_URL } from './api'
 import { lang } from '../i18n'
@@ -12,8 +12,14 @@ import { lang } from '../i18n'
 vi.mock('../App.vue', () => ({
   default: defineComponent({
     props: { embedded: Boolean },
-    emits: ['public', 'lost'],
+    emits: ['public', 'lost', 'state'],
     setup(props, { emit }) {
+      // What the lab's part hands over (src/labState.ts), when a test sets it.
+      const state = (globalThis as Record<string, unknown>).__LAB_STATE__
+      if (state) {
+        emit('state', state)
+        onBeforeUnmount(() => emit('state', null))
+      }
       return () =>
         h('main', { class: 'lab-app', 'data-embedded': String(props.embedded) }, [
           h('button', { class: 'view-switch', role: 'switch', 'aria-checked': 'true', onKeydown: () => emit('public') }),
@@ -218,9 +224,9 @@ describe('PublicApp view switch', () => {
     expect(fetchMock.calls).toEqual(['https://status.example.net/api/tiles'])
     // The stack's addresses are read once, before the lab's pages (and their stream) are there.
     expect(fetchMock.site).toHaveLength(1)
-    // The lab's pages take the public view's place; nothing of the full page's address is in the markup.
+    // The lab's part is mounted beside the same header, panels and grid; nothing of the full page's address is in the markup.
     expect(wrapper.find('.lab-app').attributes('data-embedded')).toBe('true')
-    expect(wrapper.find('.public-app').exists()).toBe(false)
+    expect(wrapper.find('.home-app').exists()).toBe(true)
     expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('true')
     expect(wrapper.html()).not.toContain('status.example.net')
     expect(localStorage.getItem('lab-status.lab')).toBe('1')
@@ -229,14 +235,83 @@ describe('PublicApp view switch', () => {
     await flushPromises()
     expect(wrapper.find('.lab-app').exists()).toBe(false)
     expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('false')
-    expect(wrapper.findAll('a.tile')).toHaveLength(0)
+    expect(wrapper.findAll('a.tile[href]')).toHaveLength(0)
     // The page switch's place is kept, hidden and without addresses.
-    expect(wrapper.find('.lab-pages').classes()).toContain('is-idle')
-    expect(wrapper.find('.lab-pages').attributes('aria-hidden')).toBe('true')
-    expect(wrapper.findAll('.lab-pages a')).toHaveLength(0)
+    expect(wrapper.find('.header-bar-pages').classes()).toContain('is-idle')
+    expect(wrapper.find('.header-bar-pages').attributes('aria-hidden')).toBe('true')
+    expect(wrapper.findAll('.header-bar-pages a')).toHaveLength(0)
     expect(wrapper.html()).not.toContain('example.net')
     expect(wrapper.findAll('.tile')).toHaveLength(4)
     wrapper.unmount()
+  })
+
+  it('one grid in both views: the lab view feeds the same tiles, which keep their elements and icons', async () => {
+    setSite(SITE)
+    stubFetch(DOC, true, { lab: 'up' })
+    const own = (id: string, col: number, row: number) => ({
+      id, name: id, url: `https://${id}.example.org/`, icon: null, col, row, clicks: 0, pinned: false, check: true, public: true, widget: null, publicUrl: null,
+    })
+    const save = vi.fn()
+    ;(globalThis as Record<string, unknown>).__LAB_STATE__ = {
+      page: ref('home'),
+      homeShown: ref(true),
+      offline: ref(false),
+      tiles: {
+        tiles: ref([own('grafana', 0, 0), own('recipes', 1, 0), own('wiki', 0, 1), own('docs', 2, 1), own('secret', 3, 1)]),
+        checks: ref({}),
+        loaded: ref(true),
+        writable: ref(true),
+        storageMessage: ref(null),
+        saveError: ref(null),
+        save,
+        countClick: vi.fn(),
+        dismissError: vi.fn(),
+      },
+      tileLive: computed(() => ({ online: true, containers: null, proxmox: null, zigbee: null, wifi: null, lab: null, sources: null, nas: null })),
+      panels: computed(() => ({ wan: null, proxmox: null, truenas: null, power: null })),
+      editRequested: ref(false),
+      header: computed(() => ({ counts: { machines: 9, guests: 1, stoppedGuests: 0, containers: 2 }, refreshing: false, updatedAt: null, statuses: {}, streamState: 'open', arpPhase: 'live', arpDisconnected: 0 })),
+      refresh: vi.fn(),
+    }
+    try {
+      const { wrapper, ws } = await mountLive()
+      const before = wrapper.findAll('.tiles-grid .tile').map((el) => el.element)
+      expect(before).toHaveLength(4)
+      expect(wrapper.find('.tiles-toolbar .tb-btn').exists()).toBe(false)
+      ws.receive({ type: 'here', home: true })
+      await flushPromises()
+      // The same elements, now links to their own addresses, plus the lab's own tile; the toolbar gets its buttons.
+      const after = wrapper.findAll('.tiles-grid .tile')
+      expect(after).toHaveLength(5)
+      expect(before.every((el) => after.some((w) => w.element === el))).toBe(true)
+      expect(after.map((el) => el.attributes('href'))).toContain('https://secret.example.org/')
+      expect(wrapper.findAll('.tiles-toolbar .tb-btn').map((b) => b.text())).toContain('Змінити')
+      expect(wrapper.find('.header-bar-pages').classes()).not.toContain('is-idle')
+      expect(wrapper.text()).toContain('9 машин')
+      // The editor works on the same grid.
+      await wrapper.findAll('.tb-btn').find((b) => b.text() === 'Змінити')!.trigger('click')
+      expect(wrapper.findAll('.tiles-grid .tile').every((el) => before.includes(el.element) || el.text().includes('secret'))).toBe(true)
+      // Another lab page: the grid is hidden, not taken away.
+      const st = (globalThis as Record<string, any>).__LAB_STATE__
+      st.page.value = 'hosts'
+      st.homeShown.value = false
+      await flushPromises()
+      expect(wrapper.find('.tiles-page').attributes('style')).toContain('display: none')
+      st.page.value = 'home'
+      st.homeShown.value = true
+      await flushPromises()
+      // Back to public: still the same elements, links gone, the edit mode closed.
+      await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
+      await flushPromises()
+      const back = wrapper.findAll('.tiles-grid .tile')
+      expect(back.map((el) => el.element)).toEqual(before)
+      expect(wrapper.findAll('a.tile[href]')).toHaveLength(0)
+      expect(wrapper.find('.tiles-page').classes()).not.toContain('is-editing')
+      expect(save).not.toHaveBeenCalled()
+      wrapper.unmount()
+    } finally {
+      delete (globalThis as Record<string, unknown>).__LAB_STATE__
+    }
   })
 
   it('turned off by hand, stays public while home is reachable; on again after home is lost and reached again', async () => {
@@ -530,15 +605,17 @@ describe('PublicApp', () => {
     stubFetch(DOC)
     const doc = { ...DOC, tiles: [tile('grafana', 0, 0, { publicUrl: 'https://grafana.example.com/' }), ...DOC.tiles.slice(1)] }
     const { wrapper } = await mountLive(doc)
-    const links = wrapper.findAll('a.tile')
+    const links = wrapper.findAll('a.tile[href]')
     expect(links.map((a) => a.attributes('href'))).toEqual(['https://grafana.example.com/'])
     expect(links[0].classes()).toContain('tile-raised')
     // Marked by a small globe in the dot's place and the domain under the name.
     expect(links[0].find('.tile-globe').classes()).toContain('globe-up')
     expect(links[0].find('.tile-dot').exists()).toBe(false)
     expect(links[0].find('.tile-sub').text()).toBe('grafana.example.com')
-    expect(wrapper.findAll('div.tile')).toHaveLength(3)
-    expect(wrapper.findAll('div.tile.tile-raised')).toHaveLength(0)
+    // The others: no address, a group named with its state, lying flat.
+    const flat = wrapper.findAll('.tile:not([href])')
+    expect(flat).toHaveLength(3)
+    expect(flat.every((el) => el.attributes('role') === 'group' && !el.classes().includes('tile-raised'))).toBe(true)
     // A public service that does not answer lies flat and dim, still a link.
     const down = { ...doc, tiles: [tile('grafana', 0, 0, { publicUrl: 'https://grafana.example.com/', status: { up: false, ms: null, since: null } })] }
     const ws = FakeWebSocket.latest()

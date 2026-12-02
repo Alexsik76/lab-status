@@ -85,7 +85,9 @@ describe('TilesPage', () => {
   it('moves a tile with the arrow keys in edit mode', async () => {
     const wrapper = mount(TilesPage, { props })
     await wrapper.findAll('.tb-btn').find((b) => b.text() === 'Змінити')!.trigger('click')
-    expect(wrapper.find('a.tile').exists()).toBe(false)
+    // Edit mode: the same elements, no longer links (no address, a button role), lying flat.
+    expect(wrapper.findAll('a.tile[href]')).toHaveLength(0)
+    expect(wrapper.find('.tile').attributes('role')).toBe('button')
     expect(wrapper.find('.tile-raised').exists()).toBe(false)
     // happy-dom has no layout: one column fits, so the two-column layout flows and cannot be arranged.
     expect(wrapper.text()).toContain('не вміщується')
