@@ -235,16 +235,18 @@ const tags = computed(() => {
 
     <template v-else-if="graph">
       <div class="topo-toolbar">
-        <button
-          type="button"
-          class="zoom-btn"
-          :aria-pressed="zoom === 'detail'"
-          :title="zoom === 'whole' ? t().topology.zoomWholeTitle : t().topology.zoomDetailTitle"
-          @click="toggleZoom"
-        >
-          {{ zoom === 'whole' ? t().topology.zoomWhole : t().topology.zoomDetail }}
-        </button>
-        <TopologyLayerSwitch :states="layers" @change="onLayer" />
+        <div class="topo-controls">
+          <button
+            type="button"
+            class="zoom-btn"
+            :aria-pressed="zoom === 'detail'"
+            :title="zoom === 'whole' ? t().topology.zoomWholeTitle : t().topology.zoomDetailTitle"
+            @click="toggleZoom"
+          >
+            {{ zoom === 'whole' ? t().topology.zoomWhole : t().topology.zoomDetail }}
+          </button>
+          <TopologyLayerSwitch :states="layers" @change="onLayer" />
+        </div>
         <TopologyLegend
           :vlans="graph.vlans"
           :has-trunk="graph.hasTrunk"
@@ -349,8 +351,18 @@ const tags = computed(() => {
   outline: none;
 }
 
-/* Layer switches and legend: a strip above the diagram, never over it. */
+/*
+ * Layer switches and legend: a strip above the diagram, never over it. The switches keep a row
+ * of their own at the right, so a legend that shrinks when a layer is hidden never pulls them
+ * onto its line.
+ */
 .topo-toolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-sm);
+}
+.topo-controls {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
