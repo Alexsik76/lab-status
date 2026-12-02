@@ -61,8 +61,10 @@ a hidden tab. A click anywhere on the block sends `POST /api/refresh` (the backe
 NetBox, Proxmox and the container lists and re-runs every service check; answered 202). A
 request that does not reach the backend (a network error, a timeout or a 5xx from the proxy:
 Firefox now and then closes its HTTP/3 connection to home, and a request in flight is lost
-with it) is sent again up to three times, 1 s apart;
-the clock returns to zero when the new `updatedAt` arrives. The tooltip starts with the full
+with it) is sent again up to three times, 1 s apart.
+The clock returns to zero at the click: the age counts from the request, not from the answer,
+until a newer `updatedAt` arrives. The button is not dimmed meanwhile; a click while the
+request is being sent is ignored. The tooltip starts with the full
 date and time of the inventory, then lists every source: its age for polling sources, `live`
 or the connection state for `arp` and `containers`, and the error, if any. Its label for
 assistive technology is "Refresh, data N s old, updated HH:MM:SS".
