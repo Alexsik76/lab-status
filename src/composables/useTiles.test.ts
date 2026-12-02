@@ -24,7 +24,7 @@ const doc = (revision: number, tiles: Tile[], writable = true): TilesDocument =>
 let stream: EventStream
 beforeEach(() => {
   FakeEventSource.instances = []
-  stream = createEventStream({ url: '/api/stream', eventSource: FakeEventSource as unknown as typeof EventSource })
+  stream = createEventStream({ url: '/api/stream', eventSource: FakeEventSource as unknown as typeof EventSource, lostGraceMs: 0 })
 })
 afterEach(() => {
   stream.close()

@@ -1,7 +1,8 @@
-import { onScopeDispose, readonly, ref, type Ref } from 'vue'
+import { computed, onScopeDispose, readonly, ref, type Ref } from 'vue'
 import {
   STREAM_HIDDEN_CLOSE_MS,
   STREAM_LIVENESS_MS,
+  STREAM_LOST_GRACE_MS,
   STREAM_RETRY_INITIAL_MS,
   STREAM_RETRY_MAX_MS,
   STREAM_URL,
@@ -11,10 +12,11 @@ import {
 /**
  * - `idle`: no EventSource (not supported, or closed for good);
  * - `connecting` / `open`: as the browser reports it;
- * - `error`: the connection dropped; the browser retries by itself, or, when it gave up
- *   (an HTTP error answer closes an EventSource for good) or the connection went silent
- *   (no event, not even the backend's `ping`, within the liveness window), the stream reopens
- *   it with backoff;
+ * - `error`: the connection failed (an error, or no event, not even the backend's `ping`,
+ *   within the liveness window). The stream closes it itself: a connection that was open is
+ *   reopened at once, a failed attempt with backoff. While a dropped connection is being
+ *   reopened within the grace window, the state still reads `open` (a short drop goes
+ *   unnoticed); once the loss is reported it reads `error` until a connection opens;
  * - `paused`: closed on purpose while the tab is hidden, reopened when it is shown again.
  */
 export type StreamState = 'idle' | 'connecting' | 'open' | 'error' | 'paused'
@@ -22,8 +24,9 @@ export type StreamState = 'idle' | 'connecting' | 'open' | 'error' | 'paused'
 export interface EventStream {
   readonly state: Readonly<Ref<StreamState>>
   /**
-   * When the connection was lost (or first failed to open); null while it is open. It stays
-   * set through the retries and a hidden-tab pause, and is cleared only when a connection opens.
+   * When the connection was lost (or first failed to open), once it has stayed lost for the
+   * grace window; null while it is open or being restored within that window. It stays set
+   * through the retries and a hidden-tab pause, and is cleared only when a connection opens.
    */
   readonly disconnectedAt: Readonly<Ref<Date | null>>
   /** Calls `handler` with the parsed JSON of every event named `event`; returns the unsubscribe. */
@@ -36,7 +39,7 @@ export interface EventStreamOptions {
   url: string
   /** A tab hidden for longer than this closes the stream. */
   hiddenCloseMs?: number
-  /** First delay before reopening a connection the browser gave up on; doubles up to `retryMaxMs`. */
+  /** First delay before retrying a failed connection attempt; doubles up to `retryMaxMs`. */
   retryInitialMs?: number
   retryMaxMs?: number
   /**
@@ -44,6 +47,11 @@ export interface EventStreamOptions {
    * 0 turns the check off. The backend's `ping` every 2 s keeps a healthy one alive.
    */
   livenessMs?: number
+  /**
+   * A loss is reported (`disconnectedAt`) only when no connection has opened again for this
+   * long; 0 reports it at once.
+   */
+  lostGraceMs?: number
   eventSource?: typeof EventSource
   doc?: Document
   /** Its `online` / `offline` events and the Network Information `change` trigger a check at once. */
@@ -51,9 +59,6 @@ export interface EventStreamOptions {
 }
 
 type Handler = (data: unknown) => void
-
-/** `EventSource.CLOSED`; a literal, so test doubles need not define the static. */
-const CLOSED = 2
 
 /**
  * One Server-Sent Events connection, demultiplexed by the SSE `event:` field. Subscribers
@@ -68,8 +73,27 @@ export function createEventStream(options: EventStreamOptions): EventStream {
   const retryMaxMs = options.retryMaxMs ?? STREAM_RETRY_MAX_MS
   const livenessMs = options.livenessMs ?? STREAM_LIVENESS_MS
   const win = options.win ?? (typeof window === 'undefined' ? undefined : window)
-  const state = ref<StreamState>('idle')
+  const lostGraceMs = options.lostGraceMs ?? STREAM_LOST_GRACE_MS
+  /** The connection's own state; `state` hides a short drop of an open connection. */
+  const rawState = ref<StreamState>('idle')
+  /** A connection that was open is being restored within the grace window. */
+  const quiet = ref(false)
   const disconnectedAt = ref<Date | null>(null)
+  /**
+   * While a loss is being restored: `open` within the grace window after an open connection
+   * dropped, `error` once the loss is reported (also between the retries).
+   */
+  const state = computed<StreamState>(() => {
+    const raw = rawState.value
+    if (raw !== 'error' && raw !== 'connecting') return raw
+    if (disconnectedAt.value) return 'error'
+    return quiet.value ? 'open' : raw
+  })
+  /** When the current loss began, reported or not; null while a connection is open. */
+  let lostAt: Date | null = null
+  let graceTimer: ReturnType<typeof setTimeout> | null = null
+  /** When the current connection opened. */
+  let openedAt = 0
   const handlers = new Map<string, Set<Handler>>()
   let source: EventSource | null = null
   let hideTimer: ReturnType<typeof setTimeout> | null = null
@@ -82,6 +106,42 @@ export function createEventStream(options: EventStreamOptions): EventStream {
   const touch = () => {
     lastSeen = Date.now()
   }
+
+  function clearGrace() {
+    if (graceTimer !== null) clearTimeout(graceTimer)
+    graceTimer = null
+  }
+
+  /** A loss begins (`dropped`: an open connection was lost); reported after the grace window. */
+  function markLost(dropped: boolean) {
+    if (lostAt !== null) return
+    const since = new Date()
+    lostAt = since
+    if (!lostGraceMs) {
+      disconnectedAt.value = since
+      return
+    }
+    quiet.value = dropped
+    graceTimer = setTimeout(() => {
+      graceTimer = null
+      quiet.value = false
+      disconnectedAt.value = since
+    }, lostGraceMs)
+  }
+
+  /** The connection is restored: whatever was lost is forgotten. */
+  function markOpen() {
+    clearGrace()
+    lostAt = null
+    quiet.value = false
+    disconnectedAt.value = null
+  }
+
+  /**
+   * An open connection that lasted at least the first retry delay is reopened at once; anything
+   * shorter (a backend that accepts and drops) or a failed attempt waits for the backoff.
+   */
+  const reopensAtOnce = (dropped: boolean) => dropped && Date.now() - openedAt >= retryInitialMs
 
   const dispatch = (event: string) => (message: Event) => {
     touch()
@@ -107,7 +167,7 @@ export function createEventStream(options: EventStreamOptions): EventStream {
     if (!Source || source || closed) return
     const es = new Source(options.url)
     source = es
-    if (!renew) state.value = 'connecting'
+    if (!renew) rawState.value = 'connecting'
     touch()
     // The heartbeat: only a sign of life, nobody subscribes to it.
     es.addEventListener('ping', () => {
@@ -124,22 +184,16 @@ export function createEventStream(options: EventStreamOptions): EventStream {
     es.onopen = () => {
       if (source !== es) return
       touch()
+      openedAt = Date.now()
       retryDelay = retryInitialMs
-      state.value = 'open'
-      disconnectedAt.value = null
+      rawState.value = 'open'
+      markOpen()
     }
-    // Meanwhile the subscribers keep their last data.
+    // Meanwhile the subscribers keep their last data. The browser's own retry of a network
+    // drop waits for the backend's `retry:` (5 s); the stream does not wait for it.
     es.onerror = () => {
       if (source !== es) return
-      state.value = 'error'
-      disconnectedAt.value ??= new Date()
-      // A network drop is retried by the browser itself (readyState CONNECTING); an HTTP
-      // error answer (e.g. 502 while the backend restarts) closes it for good.
-      if (es.readyState === CLOSED) {
-        es.close()
-        source = null
-        scheduleRetry()
-      }
+      lose(reopensAtOnce(rawState.value === 'open'))
     }
     for (const event of handlers.keys()) listen(es, event)
   }
@@ -147,10 +201,11 @@ export function createEventStream(options: EventStreamOptions): EventStream {
   /** Drops the current connection as lost and reopens it with backoff (or at once, `now`). */
   function lose(now = false) {
     if (closed) return
+    const dropped = rawState.value === 'open'
     source?.close()
     source = null
-    state.value = 'error'
-    disconnectedAt.value ??= new Date()
+    rawState.value = 'error'
+    markLost(dropped)
     if (now) {
       cancelRetry()
       retryDelay = retryInitialMs
@@ -162,22 +217,22 @@ export function createEventStream(options: EventStreamOptions): EventStream {
 
   /** A connection (or attempt) silent for longer than the liveness window is lost. */
   function check() {
-    if (!livenessMs || !source || state.value === 'paused') return
-    if (Date.now() - lastSeen > livenessMs) lose()
+    if (!livenessMs || !source || rawState.value === 'paused') return
+    if (Date.now() - lastSeen > livenessMs) lose(reopensAtOnce(rawState.value === 'open'))
   }
 
   /** The network is back or changed: whatever the connection was, try again at once. */
   function onNetworkChange() {
-    if (closed || state.value === 'paused') return
+    if (closed || rawState.value === 'paused') return
     if (doc?.visibilityState === 'hidden') return
     // An open connection is checked (a silent one is lost); any other is retried at once
     // instead of waiting for the backoff.
-    if (state.value === 'open') check()
+    if (rawState.value === 'open') check()
     else lose(true)
   }
 
   function onOffline() {
-    if (closed || state.value === 'paused' || !source) return
+    if (closed || rawState.value === 'paused' || !source) return
     lose()
   }
 
@@ -201,7 +256,7 @@ export function createEventStream(options: EventStreamOptions): EventStream {
     cancelRetry()
     source?.close()
     source = null
-    state.value = 'paused'
+    rawState.value = 'paused'
   }
 
   function onVisibility() {
@@ -214,7 +269,7 @@ export function createEventStream(options: EventStreamOptions): EventStream {
       clearTimeout(hideTimer)
       hideTimer = null
     }
-    if (state.value === 'paused') open()
+    if (rawState.value === 'paused') open()
     else check()
   }
 
@@ -257,8 +312,8 @@ export function createEventStream(options: EventStreamOptions): EventStream {
       cancelRetry()
       source?.close()
       source = null
-      state.value = 'idle'
-      disconnectedAt.value = null
+      rawState.value = 'idle'
+      markOpen()
     },
   }
 }

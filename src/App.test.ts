@@ -15,7 +15,7 @@ import { INVENTORY_SCHEMA_VERSION, INVENTORY_STORAGE_KEY } from './composables/u
 import { normalizeInventory } from './domain/normalize'
 
 // The fake stream sends no heartbeat; the liveness check has its own tests (useEventStream).
-vi.mock('./config', async (importOriginal) => ({ ...(await importOriginal<typeof import('./config')>()), STREAM_LIVENESS_MS: 0 }))
+vi.mock('./config', async (importOriginal) => ({ ...(await importOriginal<typeof import('./config')>()), STREAM_LIVENESS_MS: 0, STREAM_LOST_GRACE_MS: 0 }))
 
 // Unmounting closes the app's shared stream, so every test opens its own.
 enableAutoUnmount(afterEach)
@@ -562,8 +562,9 @@ describe('App', () => {
     expect(wrapper.find('.offline-banner').exists()).toBe(false)
     const stoppedBefore = states(wrapper).filter((s) => s === 'stopped').length
 
-    // The tunnel goes down: the browser keeps retrying a dropped connection.
-    FakeEventSource.latest().fail(false)
+    // The tunnel goes down: the stream closes the dropped connection and retries.
+    const dropped = FakeEventSource.latest()
+    dropped.fail(false)
 
     await vi.waitFor(() => expect(wrapper.find('.offline-banner').exists()).toBe(true))
     // The page's own origin still answers (only the backend is gone): the links stay on.
@@ -578,6 +579,7 @@ describe('App', () => {
     expect(wrapper.findAll('.machine-node')).toHaveLength(5)
 
     // The connection returns and the backend re-sends every source's state.
+    await vi.waitFor(() => expect(FakeEventSource.latest()).not.toBe(dropped), { timeout: 3_000 })
     FakeEventSource.latest().open()
     await vi.waitFor(() => expect(wrapper.find('.offline-banner').exists()).toBe(false))
     expect(states(wrapper)).toContain('up')
@@ -604,7 +606,8 @@ describe('App', () => {
     expect(wrapper.find('main').classes()).not.toContain('links-off')
 
     homeReachable = false
-    FakeEventSource.latest().fail(false)
+    const dropped = FakeEventSource.latest()
+    dropped.fail(false)
     await vi.waitFor(() => expect(wrapper.find('main').classes()).toContain('links-off'))
     await vi.waitFor(() => expect(wrapper.find('.reach-banner').text()).toContain('the public view opens by itself'))
     expect(fetchMock.mock.calls.map(([url]) => url)).toContain('https://public.example.org/api/public')
@@ -620,6 +623,7 @@ describe('App', () => {
     external.remove()
 
     homeReachable = true
+    await vi.waitFor(() => expect(FakeEventSource.latest()).not.toBe(dropped), { timeout: 3_000 })
     FakeEventSource.latest().open()
     await vi.waitFor(() => expect(wrapper.find('main').classes()).not.toContain('links-off'))
   })

@@ -32,6 +32,12 @@ export const STREAM_RETRY_MAX_MS = 30_000
  */
 export const STREAM_LIVENESS_MS = 5_000
 
+/**
+ * A lost stream is reported (the banner, and the one page's automatic exit) only when it has
+ * not opened again for this long; a short drop, reopened at once, goes unnoticed.
+ */
+export const STREAM_LOST_GRACE_MS = 10_000
+
 /** The page's settings for switching between the full and the public view (nginx, from the stack's env). */
 export const SITE_URL = '/site.json'
 /** How long the full page waits for its own origin and for the public entrance when the stream is lost. */
