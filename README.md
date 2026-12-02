@@ -759,6 +759,13 @@ while it is not shown, so the counts after it do not move.
   reachable; once the switch has hidden (home lost, `offline`, the live feed closed) and
   appears again, the lab view comes on again.
 
+  While the lab view is on and the page is visible, the tile list is read again every 5 s
+  (3 s timeout; at once when the page becomes visible again): the browser's `offline` event
+  does not come everywhere when a VPN goes down. A read that fails leaves the lab view in
+  place, without a notice; in the public view nothing is read. The lab view's page switch
+  keeps its place in the header while the view is off (hidden, without addresses; on a
+  narrow screen its row is given back), so the header and the tiles do not move.
+
   Limits: behind a carrier-grade NAT a neighbour sharing the provider's address sees the
   switch, but the read fails for them; if home's connection uses IPv4 and the browser IPv6
   (or the other way round), they do not match (the fallback above then applies).

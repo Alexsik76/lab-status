@@ -212,7 +212,10 @@ describe('PublicApp view switch', () => {
     await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
     await flushPromises()
     expect(wrapper.findAll('a.tile')).toHaveLength(0)
-    expect(wrapper.find('.lab-pages').exists()).toBe(false)
+    // The page switch keeps its place, hidden and without addresses.
+    expect(wrapper.find('.lab-pages').classes()).toContain('is-idle')
+    expect(wrapper.find('.lab-pages').attributes('aria-hidden')).toBe('true')
+    expect(wrapper.findAll('.lab-pages a')).toHaveLength(0)
     expect(wrapper.find('.lab-edit').exists()).toBe(false)
     expect(wrapper.html()).not.toContain('example.org')
     expect(wrapper.findAll('.tile')).toHaveLength(4)
@@ -248,6 +251,61 @@ describe('PublicApp view switch', () => {
     await flushPromises()
     expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('true')
     expect(wrapper.html()).toContain('secret.example.org')
+    wrapper.unmount()
+  })
+
+  it('while the lab view is on, reads the tile list again every few seconds and leaves the view when home stops answering', async () => {
+    vi.useFakeTimers()
+    setSite(SITE)
+    let up = true
+    const calls: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      calls.push(String(input))
+      if (!up) throw new TypeError('Failed to fetch')
+      return { ok: true, status: 200, json: async () => LAB }
+    }))
+    const { wrapper, ws } = await mountLive()
+    ws.receive({ type: 'here', home: true })
+    await flushPromises()
+    expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('true')
+    expect(calls).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(5_100)
+    await flushPromises()
+    expect(calls).toHaveLength(2)
+    expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('true')
+    // Home stops answering: the next read fails, the view is public in place, with no notice.
+    up = false
+    await vi.advanceTimersByTimeAsync(5_100)
+    await flushPromises()
+    expect(calls).toHaveLength(3)
+    expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('false')
+    expect(wrapper.findAll('a.tile')).toHaveLength(0)
+    expect(wrapper.html()).not.toContain('example.org')
+    expect(wrapper.find('.lab-failed').exists()).toBe(false)
+    // In the public view nothing more is read.
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(calls).toHaveLength(3)
+    wrapper.unmount()
+  })
+
+  it('through a VPN, a failed repeated read hides the switch too', async () => {
+    vi.useFakeTimers()
+    setSite(SITE)
+    localStorage.setItem('lab-status.lab', '1')
+    let up = true
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      if (!up) throw new TypeError('Failed to fetch')
+      return { ok: true, status: 200, json: async () => LAB }
+    }))
+    const { wrapper, ws } = await mountLive()
+    ws.receive({ type: 'here', home: false })
+    await flushPromises()
+    expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('true')
+    up = false
+    await vi.advanceTimersByTimeAsync(5_100)
+    await flushPromises()
+    expect(wrapper.find('.view-switch').exists()).toBe(false)
+    expect(wrapper.findAll('a.tile')).toHaveLength(0)
     wrapper.unmount()
   })
 
