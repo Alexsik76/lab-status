@@ -9,6 +9,7 @@ import { computed } from 'vue'
 import TileCard from '../components/TileCard.vue'
 import { useTileClock, useTileGrid } from '../composables/useTileGrid'
 import { flowOrder } from '../domain/tiles'
+import { targetDomain, tileGlobe } from '../presentation/tileTarget'
 import InfoPanels from '../components/InfoPanels.vue'
 import { powerView, proxmoxView, truenasView, wanView } from '../presentation/panels'
 import { resolveIcon } from '../presentation/tileIcons'
@@ -81,31 +82,36 @@ function check(tile: PublicTile | LabCard, url: string): TileCheck | undefined {
 }
 
 /*
- * A raised tile is a link. In the lab view every tile is one (its own address). In the public
- * view only a public service is: a tile with an internet address links there (marked ↗), also
- * while home is not connected; the others lie flat. A checked tile that does not answer lies
- * flat and dim, link or not.
+ * A raised tile is a link. A published service (a tile with an internet address) is shown only
+ * by that address, in both views: it links there, its state is that address's, and it is marked
+ * by a globe in the dot's place and the domain under its name; it stays a link while home is not
+ * connected. In the lab view the other tiles link to their own addresses; in the public view
+ * they lie flat. A checked tile that does not answer lies flat and dim, link or not.
  */
 const cards = computed(() =>
   (placed.value ? tiles.value : flowOrder(tiles.value)).map((tile) => {
     const own = (tile as Partial<LabCard>).url ?? ''
-    const url = lab.value ? own : tile.publicUrl ?? ''
-    // In the public view the tile's own address is not known: the view is computed for the
-    // internet address, or an empty one.
+    const url = tile.publicUrl || (lab.value ? own : '')
     const view = tileView({ url, check: tile.check }, check(tile, url), null, LIVE, now.value)
     const status = statusOf(tile)
     const states = t().publicPage.tileState
     const state = !tile.check ? '' : !status ? states.unknown : status.up ? states.up : states.down
+    const globe = tileGlobe(tile)
+    // A published service's domain under its name, unless the line already says it does not answer.
+    const text = globe && !view.down && !view.text ? targetDomain(url) : view.text
     return {
       tile,
       url: url || null,
-      internet: !lab.value && !!url,
+      globe,
       icon: resolveIcon({ name: tile.name, url: own || url, icon: tile.icon }),
-      view: { ...view, title: url },
+      view: { ...view, text, title: url },
       label: `${tile.name}${state}`,
     }
   }),
 )
+
+/** Changes with every round of home's checks: the published services' globes glow once. */
+const pulse = computed(() => (homeLost.value ? null : doc.value?.updatedAt ?? null))
 </script>
 
 <template>
@@ -157,8 +163,7 @@ const cards = computed(() =>
             target="_blank"
             rel="noopener noreferrer"
           >
-            <TileCard :name="card.tile.name" :icon="card.icon" :view="card.view" />
-            <span v-if="card.internet" class="tile-internet" aria-hidden="true">↗</span>
+            <TileCard :name="card.tile.name" :icon="card.icon" :view="card.view" :globe="card.globe" :pulse="pulse" />
           </a>
           <div v-else class="tile" :class="{ 'tile-down': card.view.down }" role="group" :aria-label="card.label">
             <TileCard :name="card.tile.name" :icon="card.icon" :view="card.view" />
@@ -173,16 +178,6 @@ const cards = computed(() =>
 </template>
 
 <style scoped>
-/* A public service's mark: its link leads to the internet address. */
-.tile-internet {
-  position: absolute;
-  right: 9px;
-  bottom: 6px;
-  font-size: var(--text-sm);
-  line-height: 1;
-  color: var(--color-text-accent);
-  pointer-events: none;
-}
 
 .public-app {
   gap: var(--space-3xl);

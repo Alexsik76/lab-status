@@ -31,6 +31,26 @@ const props = {
 }
 
 describe('TilesPage', () => {
+  it('shows a published service only by its internet address: link, state, globe and domain', () => {
+    const wrapper = mount(TilesPage, {
+      props: {
+        ...props,
+        tiles: [tile('a', 'Recipes', 0, 0, { publicUrl: 'https://recipes.example.com/' })],
+        checks: {
+          a: {
+            url: 'https://a.example.test/', up: false, code: 0, ms: null, error: 'timed out', since: '',
+            public: { url: 'https://recipes.example.com/', up: true, code: 200, ms: 9, error: '', since: '' },
+          },
+        },
+      },
+    })
+    const link = wrapper.find('a.tile')
+    expect(link.attributes('href')).toBe('https://recipes.example.com/')
+    expect(link.classes()).toContain('tile-raised')
+    expect(link.find('.tile-globe').classes()).toEqual(expect.arrayContaining(['globe-own', 'globe-up']))
+    expect(link.find('.tile-sub').text()).toBe('recipes.example.com')
+  })
+
   it('renders each tile as a link with its logo and live line', () => {
     const wrapper = mount(TilesPage, { props })
     const links = wrapper.findAll('a.tile')
