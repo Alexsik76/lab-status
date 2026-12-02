@@ -113,10 +113,19 @@ const liveText = computed(() => {
   transform: scale(0.8);
 }
 
+/* In the clock's place and frame: the same height, border, background and width. */
 .arp-live {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-xs);
+  box-sizing: border-box;
+  height: var(--header-control-height);
+  min-width: 85px;
+  padding: 0 var(--space-md);
+  background: var(--color-bg-slot);
+  border: 1px solid var(--color-border-guest);
+  border-radius: var(--radius-md);
   font-size: var(--text-2xs);
   font-weight: 600;
   letter-spacing: 0.1em;
