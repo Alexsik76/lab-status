@@ -85,8 +85,9 @@ class Proxmox(_Group):
     token: str = ""
     period_s: float = 15.0
     metrics_period_s: float = 60.0
-    #: Names of the Proxmox storages shown as pools on the storage panel (see sources/proxmox.py).
+    #: Names of the ZFS pools (or Proxmox storages) shown on the storage panel (see sources/proxmox.py).
     pools: Annotated[tuple[str, ...], NoDecode] = ()
+    pools_period_s: float = 60.0
 
     @field_validator("pools", mode="before")
     @classmethod
