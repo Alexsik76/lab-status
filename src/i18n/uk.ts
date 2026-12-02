@@ -357,7 +357,6 @@ export const uk = {
   },
 
   publicPage: {
-    homeLost: (since: string | null) => `Дім не на зв'язку${since ? ` з ${since}` : ''}. Показано останні отримані дані.`,
     unavailable: 'Дані тимчасово недоступні.',
     noTiles: 'Плиток немає.',
     services: 'Служби',

@@ -637,8 +637,8 @@ reopens.
 
 **Home not connected.** When home's connection drops, the relay tells the visitors at once;
 when home is silent for 30 s (it sends at least a heartbeat every 10 s while there are
-visitors), the page decides so itself. It then shows "Дім не на зв'язку з HH:MM" above the last
-data. The relay writes the latest document to its storage at most once a minute (and when home
+visitors), the page decides so itself. It then keeps the last data in place, with every
+tile's state unknown (grey dot); no banner is shown, so nothing on the page moves. The relay writes the latest document to its storage at most once a minute (and when home
 leaves), so the page has data after the object was evicted.
 
 **Cloudflare free plan** (as documented in November 2026; daily limits reset at 00:00 UTC; over

@@ -575,17 +575,19 @@ describe('PublicApp', () => {
     wrapper.unmount()
   })
 
-  it('says that home is not connected, with the time, and keeps the last data', async () => {
+  it('while home is not connected, keeps the last data with every state unknown, and no banner moves the page', async () => {
     stubFetch(DOC)
     const { wrapper, ws } = await mountLive()
     const since = new Date(2026, 0, 2, 10, 20)
     ws.receive({ type: 'home', online: false, since: since.toISOString() })
     await flushPromises()
-    expect(wrapper.find('.home-lost').text()).toContain("Дім не на зв'язку з 02.01 10:20")
+    expect(wrapper.find('.home-lost').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain("Дім не на зв'язку")
     expect(wrapper.findAll('.tile')).toHaveLength(4)
+    expect(wrapper.findAll('.dot-up')).toHaveLength(0)
     ws.receive({ type: 'home', online: true, since: null })
     await flushPromises()
-    expect(wrapper.find('.home-lost').exists()).toBe(false)
+    expect(wrapper.findAll('.dot-up').length).toBeGreaterThan(0)
     wrapper.unmount()
   })
 
@@ -596,9 +598,9 @@ describe('PublicApp', () => {
     await vi.advanceTimersByTimeAsync(20_000)
     ws.receive({ type: 'alive', sentAt: new Date().toISOString() })
     await vi.advanceTimersByTimeAsync(25_000)
-    expect(wrapper.find('.home-lost').exists()).toBe(false)
+    expect(wrapper.findAll('.dot-up').length).toBeGreaterThan(0)
     await vi.advanceTimersByTimeAsync(10_000)
-    expect(wrapper.find('.home-lost').exists()).toBe(true)
+    expect(wrapper.findAll('.dot-up')).toHaveLength(0)
     wrapper.unmount()
   })
 
