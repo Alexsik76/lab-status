@@ -3,8 +3,9 @@
  * plain surface of the info panels. A tile that is not a link lies flush, in a dark cut line.
  * A tile that is a link is raised: it rises 3 px, its edge catches the light, and it casts a
  * light shadow to the upper left and a deep dark one to the lower right (the rise comes in
- * smoothly when the tile becomes a link); under the pointer it rises further, and it sinks
- * while pressed. Shared by the public page and the full page's Home, so the two look the same.
+ * smoothly when the tile becomes a link); under the pointer it is the same tile 2 px higher
+ * (nothing else changes: a lighter surface or shadow reads as a tilt), and it sinks while
+ * pressed. Shared by the public page and the full page's Home, so the two look the same.
  *
  * A checked tile that does not answer lies flush and dim (`.tile-down`), link or not: the red
  * dot and "недоступна · N хв" say why; a click still opens it (a check can be wrong).
@@ -26,20 +27,18 @@
   box-shadow:
     -3px -3px 8px var(--color-relief-light),
     4px 6px 12px 1px var(--color-relief-dark);
-  transition: box-shadow 0.18s ease-out, background-color 0.15s ease, border-color 0.15s ease;
+  transition: box-shadow 0.18s ease-out;
   animation: tile-relief 0.4s ease-out both;
 }
 .tile-raised:hover,
 .tile-raised:focus-visible {
-  transform: translateY(-6px);
+  transform: translateY(-5px);
 }
 .tile-raised:hover .tile-body,
 .tile-raised:focus-visible .tile-body {
-  background-color: var(--color-bg-spine);
-  border-color: var(--color-border-btn-hover);
   box-shadow:
-    -4px -4px 10px color-mix(in oklch, var(--color-relief-light), white 6%),
-    7px 11px 20px 2px var(--color-relief-dark);
+    -3px -3px 8px var(--color-relief-light),
+    4px 8px 14px 1px var(--color-relief-dark);
 }
 .tile-raised:active {
   transform: translateY(-1px);
