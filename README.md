@@ -677,7 +677,15 @@ Wrangler finds them from the root and from `cloudflare/`. Local run: `npm run bu
 only: icon, name and state. The tile's own address never appears (not in the text, a tooltip
 or the page's markup, not in the data). The one exception is a tile's internet address
 (`publicUrl`, "Адреса в інтернеті" in the editor): an address that is open from the internet
-anyway, given by hand for that tile, and carried in the document with its own check result. No editing, import or export, no other
+anyway, given by hand for that tile, and carried in the document with its own check result.
+
+**Raised and flat tiles** (one rule for the public page and the full page's Home,
+`src/styles/raised.css`): a raised tile is a link. In the public view, a tile with an internet
+address is raised, marked ↗, and opens that address, also while home is not connected (the
+relay keeps the last document); the other tiles lie flat. In the lab view and on the full page
+every tile is a link. A checked tile that does not answer lies flat and dim, with its red dot
+and "недоступна · N хв"; a click still opens it, since a check can be wrong. While home is not
+connected the public view shows every state as unknown (grey), as the document is not current. No editing, import or export, no other
 pages. The header shows the totals. A tile whose logo is found only by its address (not by its
 name) shows a letter there; choose the icon in the editor to fix that. Icons given as an image
 URL are not shown (a letter instead); uploaded images and bundled icons are.
@@ -728,8 +736,8 @@ while it is not shown, so the counts after it do not move.
   (`GET SITE_FULL_URL/api/tiles`, `src/public/lab.ts`; no cookies, no referrer, 4 s timeout)
   and shows every tile, the non-public ones too, as a link (new tab), with links to Hosts,
   Topology, ARP and tile editing on the full page after the counts. Tiles show reachability
-  only: the public tiles' status from the live document, none for the others (no live
-  widgets). Back to "public", the addresses are dropped from memory; they are never stored. A
+  only (no live widgets): each tile's own check from the same answer (`checks`); from a backend
+  that sends none, the public tiles' status from the live document. Back to "public", the addresses are dropped from memory; they are never stored. A
   failed read keeps the public view. The home nginx allows that one read to the public page's
   origin (CORS on `GET /api/tiles` for `SITE_PUBLIC_URL` only, with Chrome's private network
   preflight); writes (`PUT /api/tiles`, `POST /api/tiles/<id>/click`, `POST /api/refresh`)

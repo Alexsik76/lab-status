@@ -26,6 +26,25 @@ describe('lab view data', () => {
     expect(() => parseLabTiles({})).toThrow()
   })
 
+  it('takes each tile\'s state from the answer\'s checks, for its current address only', () => {
+    const tiles = parseLabTiles({
+      tiles: [
+        { id: 'a', name: 'A', url: 'https://a.example.org/', col: 0, row: 0, check: true },
+        { id: 'b', name: 'B', url: 'https://b.example.org/', col: 1, row: 0, check: true },
+        { id: 'c', name: 'C', url: 'https://c.example.org/', col: 2, row: 0, check: false },
+      ],
+      checks: {
+        a: { url: 'https://a.example.org/', up: false, ms: null, since: '2026-01-02T09:00:00Z' },
+        b: { url: 'https://old.example.org/', up: true, ms: 3, since: null },
+        c: { url: 'https://c.example.org/', up: true, ms: 3, since: null },
+      },
+    })
+    expect(tiles.map((t) => t.status)).toEqual([{ up: false, ms: null, since: '2026-01-02T09:00:00Z' }, null, null])
+    // Home's own state wins over the public document's.
+    const cards = labCards(tiles, [{ id: 'a', name: 'A', icon: null, col: 0, row: 0, check: true, publicUrl: null, status: { up: true, ms: 1, since: null } }])
+    expect(cards[0].status?.up).toBe(false)
+  })
+
   it('merges the public status by id; tiles that are not public have none', () => {
     const cards = labCards(
       [

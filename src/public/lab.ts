@@ -1,6 +1,6 @@
 import { gridCell, httpUrl, obj, safeIcon } from '../api/validate'
 import { readStored, STORAGE_KEYS, writeStored } from '../storage'
-import type { PublicTile } from '../types/public'
+import type { PublicTile, PublicTileStatus } from '../types/public'
 
 /**
  * The "lab" view of the public page: at home, the page reads the tile list with addresses
@@ -19,6 +19,8 @@ export interface LabTile {
   col: number
   row: number
   check: boolean
+  /** The home backend's latest check of the tile's address (`checks` of the answer), when it has one. */
+  status?: PublicTileStatus | null
 }
 
 /** A tile of the lab view: the lab list's tile with the public document's status, when it has one. */
@@ -35,8 +37,16 @@ export function tilesUrl(fullUrl: string): string {
 
 const cell = (value: unknown) => gridCell(value, 1000)
 
+/** A check result of `GET /api/tiles` for this address, reduced to the public status; null when none. */
+function labStatus(value: unknown, url: string): PublicTileStatus | null {
+  const c = obj(value)
+  if (!c || c.url !== url || typeof c.up !== 'boolean') return null
+  return { up: c.up, ms: typeof c.ms === 'number' && Number.isFinite(c.ms) ? c.ms : null, since: typeof c.since === 'string' ? c.since : null }
+}
+
 /** The tile list of `GET /api/tiles`, validated; anything malformed is dropped. */
 export function parseLabTiles(body: unknown): LabTile[] {
+  const checks = obj(obj(body)?.checks)
   const raw = obj(body)?.tiles
   if (!Array.isArray(raw)) throw new Error('no tile list')
   const out: LabTile[] = []
@@ -47,7 +57,11 @@ export function parseLabTiles(body: unknown): LabTile[] {
     const col = cell(t.col)
     const row = cell(t.row)
     if (typeof t.id !== 'string' || !t.id || typeof t.name !== 'string' || !t.name || !url || col === null || row === null) continue
-    out.push({ id: t.id, name: t.name, url, icon: safeIcon(t.icon), col, row, check: t.check === true })
+    const check = t.check === true
+    const tile: LabTile = { id: t.id, name: t.name, url, icon: safeIcon(t.icon), col, row, check }
+    // Older backends send no `checks`: then the public document's status is used (labCards).
+    if (checks) tile.status = check ? labStatus(checks[t.id], url) : null
+    out.push(tile)
   }
   return out
 }
@@ -71,10 +85,17 @@ export async function fetchLabTiles(fullUrl: string, fetcher: typeof fetch = fet
   }
 }
 
-/** Every tile of the lab list, with the public document's status for the public ones. */
+/**
+ * Every tile of the lab list with its status: home's own check of the tile's address, or (from
+ * a backend that sends no checks) the public document's status for the public ones.
+ */
 export function labCards(lab: readonly LabTile[], publicTiles: readonly PublicTile[]): LabCard[] {
   const byId = new Map(publicTiles.map((t) => [t.id, t]))
-  return lab.map((t) => ({ ...t, publicUrl: byId.get(t.id)?.publicUrl ?? null, status: byId.get(t.id)?.status ?? null }))
+  return lab.map((t) => {
+    const pub = byId.get(t.id)
+    const status = t.status !== undefined ? t.status : pub && !pub.publicUrl ? pub.status : null
+    return { ...t, publicUrl: pub?.publicUrl ?? null, status }
+  })
 }
 
 export function labSeen(): boolean {

@@ -217,7 +217,8 @@ const { exportTiles, importInput, importPlan, importError, onImportFile, applyIm
           :key="card.tile.id"
           class="tile"
           :class="{
-            'tile-raised': !editing,
+            'tile-raised': !editing && !card.view.down,
+            'tile-down': !editing && card.view.down,
             'is-dragging': drag?.moved && drag.id === card.tile.id,
             'is-target': drag?.moved && drag.id !== card.tile.id && drag.target?.col === card.tile.col && drag.target?.row === card.tile.row,
           }"
