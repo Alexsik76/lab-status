@@ -478,8 +478,8 @@ describe('App', () => {
     refreshGate = () => slow.gate
 
     await wrapper.find('.refresh-btn').trigger('click')
-    // During manual refresh, button shows progress
-    expect(wrapper.find('.refresh-btn').attributes('disabled')).toBeDefined()
+    // During manual refresh, the button is busy (not dimmed)
+    expect(wrapper.find('.refresh-btn').attributes('disabled')).toBeUndefined()
     expect(wrapper.find('.refresh-btn').attributes('aria-busy')).toBe('true')
 
     // Data MUST NOT be cleared while refresh is in flight!

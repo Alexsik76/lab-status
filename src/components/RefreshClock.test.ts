@@ -195,9 +195,29 @@ describe('RefreshClock', () => {
     expect(pattern(wrapper)).toBe('000000000')
   })
 
-  it('is disabled and busy while a refresh is being sent', () => {
-    const wrapper = mount(RefreshClock, { props: { statuses: statuses(1), streamState: 'open', refreshing: true } })
-    expect(wrapper.find('button').attributes('disabled')).toBeDefined()
+  it('is busy, not dimmed, while a refresh is being sent, and ignores a click meanwhile', async () => {
+    const wrapper = mount(RefreshClock, { props: { statuses: statuses(250), streamState: 'open', refreshing: true } })
+    expect(wrapper.find('button').attributes('disabled')).toBeUndefined()
     expect(wrapper.find('button').attributes('aria-busy')).toBe('true')
+    await wrapper.find('button').trigger('click')
+    expect(wrapper.emitted('refresh')).toBeUndefined()
+    expect(pattern(wrapper)).not.toBe('000000000')
+  })
+
+  it('returns to zero at the click and counts from it until newer data arrives', async () => {
+    const wrapper = mountClock(statuses(250))
+    await wrapper.find('button').trigger('click')
+    expect(wrapper.emitted('refresh')).toHaveLength(1)
+    expect(pattern(wrapper)).toBe('000000000')
+    expect(wrapper.find('.updated-time').text()).toBe(hhmmss(0))
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(wrapper.find('button').attributes('aria-label')).toBe(`Refresh, data 3 s old, updated ${hhmmss(0)}`)
+    // The fresh inventory (read 1 s after the click) takes over.
+    await wrapper.setProps({ statuses: statuses(-1) })
+    expect(wrapper.find('button').attributes('aria-label')).toBe(`Refresh, data 2 s old, updated ${hhmmss(-1)}`)
+    // An answer older than the click (e.g. a status re-sent on reconnect) does not.
+    await wrapper.find('button').trigger('click')
+    await wrapper.setProps({ statuses: statuses(60) })
+    expect(pattern(wrapper)).toBe('000000000')
   })
 })
