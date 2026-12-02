@@ -18,7 +18,7 @@ import { labSeen, reachHome, rememberLab } from './lab'
  * - a long press on the "homelab" title asked for the check by hand (useful the first time,
  *   when this browser has not opened the lab view yet): it reads the list once and, when
  *   home answers, sets the mark and turns the lab view on; when it does not, a short message
- *   says so and nothing is stored. The browser may first ask for access to the local network (Chrome's Local Network Access);
+ *   says so and nothing is stored. A switch set to "public" by hand stays there. The browser may first ask for access to the local network (Chrome's Local Network Access);
  *   the read waits for that answer.
  * A failed read hides the switch (and leaves the lab view); so do `offline` and losing both.
  *
@@ -132,8 +132,9 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
 
   /**
    * The long press on the title, always "check the connection now": reads the tile list once;
-   * on success the mark is set and the lab view comes on, on failure a short message says home
-   * is not reachable and nothing changes.
+   * on success the mark is set and the lab view comes on (unless the switch was set to "public"
+   * by hand: it stays there), on failure a short message says home is not reachable and nothing
+   * changes.
    */
   let forcing = false
   async function forceCheck(): Promise<void> {
@@ -146,11 +147,13 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
       await reachHome(fullUrl, fetch, LAB_FORCED_TIMEOUT_MS)
       if (mine !== labRound) return
       rememberLab()
-      keptPublic = false
       fallbackTried = true
       reachedDirectly.value = true
-      reached.value = true
-      mode.value = 'lab'
+      // A switch set to "public" by hand keeps its place: the press only checks the connection.
+      if (!keptPublic) {
+        reached.value = true
+        mode.value = 'lab'
+      }
       showToast(null)
     } catch {
       if (mine !== labRound) return
