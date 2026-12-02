@@ -28,17 +28,18 @@ import { labSeen, reachHome, rememberLab } from './lab'
  * A read that fails on its own says nothing: the switch stays on "public", and moving it by
  * hand tries again and gives the notice.
  *
- * While the lab view is on (and the page is visible), the tile list is read again every few
- * seconds: the browser's `offline` event does not come everywhere when a VPN goes down. A
- * read that fails leaves the lab view in place, so no dead links stay on the page.
+ * While the lab view is on, nothing is read from here: the lab's pages hold the event stream,
+ * which notices a lost connection within seconds (the browser's `offline` event does not come
+ * everywhere when a VPN goes down), and then ask for one read (`checkHome`). A request of its
+ * own every few seconds is not used: in Firefox each such request from this (public) origin to
+ * the home network's address broke the stream's connection (NS_ERROR_NET_PARTIAL_TRANSFER).
  */
 /** A switch moved by hand waits longer than the silent check on load (a phone just joined Wi-Fi). */
 const LAB_MANUAL_TIMEOUT_MS = 8_000
 /** The check asked for by hand may wait on the browser's permission prompt: a long timeout. */
 const LAB_FORCED_TIMEOUT_MS = 60_000
-/** While the lab view is on: the pause between two reads of the tile list, and how long one may take. */
-export const LAB_WATCH_MS = 5_000
-const LAB_WATCH_TIMEOUT_MS = 3_000
+/** How long the read may take that follows a lost event stream. */
+const LAB_CHECK_TIMEOUT_MS = 3_000
 /** How long a message of the check by hand stays at the bottom of the page. */
 export const LAB_TOAST_MS = 4_000
 
@@ -160,39 +161,26 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
     }
   }
 
-  /** The watch of the lab view: one read after each pause while the view is on and the page is visible. */
-  let watchTimer: ReturnType<typeof setTimeout> | null = null
-  let watching = false
-  function stopWatch(): void {
-    if (watchTimer !== null) clearTimeout(watchTimer)
-    watchTimer = null
-  }
-  function scheduleWatch(ms = LAB_WATCH_MS): void {
-    stopWatch()
-    if (lab.value && !document.hidden) watchTimer = setTimeout(() => void watchOnce(), ms)
-  }
-  async function watchOnce(): Promise<void> {
-    watchTimer = null
-    if (!fullUrl || watching || !lab.value) return
-    watching = true
+  /**
+   * The lab's pages say their event stream is lost (and again every few seconds while it stays
+   * lost): one read tells a restarting backend (the view stays, the stream returns by itself)
+   * from a lost home network (the view is left, so no dead links stay on the page).
+   */
+  let checking = false
+  async function checkHome(): Promise<void> {
+    if (!fullUrl || checking || !lab.value) return
+    checking = true
     const round = labRound
     try {
-      await reachHome(fullUrl, fetch, LAB_WATCH_TIMEOUT_MS)
-          } catch {
+      await reachHome(fullUrl, fetch, LAB_CHECK_TIMEOUT_MS)
+    } catch {
       if (round === labRound && lab.value) {
         reachedDirectly.value = false
         leaveLab()
       }
     } finally {
-      watching = false
-      scheduleWatch()
+      checking = false
     }
-  }
-  watch(lab, () => scheduleWatch())
-  /** Back to a visible page: check at once instead of showing links that may be dead. */
-  function onVisibility(): void {
-    if (document.hidden) stopWatch()
-    else scheduleWatch(0)
   }
 
   watch(available, (yes) => {
@@ -207,14 +195,11 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
   }
   onMounted(() => {
     window.addEventListener('offline', onOffline)
-    document.addEventListener('visibilitychange', onVisibility)
   })
   onUnmounted(() => {
     window.removeEventListener('offline', onOffline)
-    document.removeEventListener('visibilitychange', onVisibility)
-    stopWatch()
     if (toastTimer !== null) clearTimeout(toastTimer)
   })
 
-  return { fullUrl, available, lab, switchKey, labFailed, toggleView, tryFallback, forceCheck, toast }
+  return { fullUrl, available, lab, switchKey, labFailed, toggleView, tryFallback, forceCheck, checkHome, toast }
 }

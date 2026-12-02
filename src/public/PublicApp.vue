@@ -35,7 +35,7 @@ const { doc, failed, homeLost, atHome, clock } = usePublicFeed({
   away: () => void labView.tryFallback(),
 })
 const labView = useLabView(atHome)
-const { fullUrl, available, lab, switchKey, labFailed, toggleView, forceCheck, toast } = labView
+const { fullUrl, available, lab, switchKey, labFailed, toggleView, forceCheck, checkHome, toast } = labView
 
 /** The lab's pages, once their chunk has arrived; the public view stays until then. */
 const LabApp = shallowRef<Component | null>(null)
@@ -138,7 +138,7 @@ const pulse = computed(() => (homeLost.value ? null : doc.value?.updatedAt ?? nu
 </script>
 
 <template>
-  <component :is="LabApp" v-if="showLab" embedded @public="toggleView" />
+  <component :is="LabApp" v-if="showLab" embedded @public="toggleView" @lost="checkHome" />
   <main v-else class="page-frame public-app">
     <header class="header-bar">
       <div class="header-bar-left">

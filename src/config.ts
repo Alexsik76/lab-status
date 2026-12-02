@@ -40,3 +40,5 @@ export const REACH_TIMEOUT_MS = 3_000
 export const REACH_RETRY_MS = 10_000
 /** How long the full page, opened at its own address, waits for the public page before it opens itself. */
 export const LEAVE_TIMEOUT_MS = 1_500
+/** Embedded in the public page: while the stream stays lost, the public page is told again this often. */
+export const STREAM_LOST_REPEAT_MS = 5_000
