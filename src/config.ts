@@ -12,6 +12,9 @@ export function apiUrl(path: string): string {
 /** Endpoint (see apiUrl) that makes the backend's polling sources (inventory, Proxmox, containers, service checks) run at once. */
 export const REFRESH_URL = '/api/refresh'
 export const REFRESH_TIMEOUT_MS = 5_000
+/** A refresh request that did not reach the backend is sent again this many times, this far apart. */
+export const REFRESH_RETRIES = 3
+export const REFRESH_RETRY_MS = 1_000
 
 /**
  * Server-Sent Events stream (see apiUrl) of the backend; the SSE `event:` field names the
