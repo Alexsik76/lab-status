@@ -18,10 +18,12 @@ def _document(store: TileStore) -> dict[str, object]:
 
 @router.get("")
 async def get_tiles(request: Request) -> dict[str, object]:
-    """The Home page's tiles (the page itself reads them from the stream)."""
+    """The Home page's tiles with the latest check results (`checks`, as in the stream), for
+    the public page's lab view; the full page itself reads both from the stream."""
     store: TileStore = request.app.state.tiles
     await store.load()
-    return _document(store)
+    source = getattr(request.app.state, "tiles_source", None)
+    return {**_document(store), "checks": source.checks if source is not None else {}}
 
 
 @router.put("", response_model=None)

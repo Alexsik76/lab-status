@@ -2,8 +2,10 @@
 optional icon, a cell on the page's grid (shared by every device), a click counter, a pin flag,
 and whether the backend checks its address."""
 
+import ipaddress
 import json
 import re
+from urllib.parse import urlsplit
 from typing import Annotated, Any, Literal
 
 from pydantic import (
@@ -45,6 +47,9 @@ class Tile(BaseModel):
     check: bool = True
     #: Shown on the public page (the public port).
     public: bool = True
+    #: The service's address on the internet, or null. The only address that reaches the public
+    #: page: a public tile with one is a link there, also while home is unreachable.
+    publicUrl: str | None = None
     widget: Literal[WIDGETS] | None = None  # type: ignore[valid-type]
 
     @field_validator("url")
@@ -53,6 +58,13 @@ class Tile(BaseModel):
         if not re.match(r"^https?://[^\s/?#]+", value, re.IGNORECASE):
             raise ValueError("must be an http:// or https:// address")
         return value
+
+    @field_validator("publicUrl")
+    @classmethod
+    def _internet_url(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return internet_url(value.strip())
 
     @field_validator("icon")
     @classmethod
@@ -72,6 +84,35 @@ class Tile(BaseModel):
         if not re.match(r"^[a-z0-9][a-z0-9-]{0,63}$", value):
             raise ValueError("must be an icon name, an image URL or a data:image URL")
         return value
+
+
+#: Name endings that never resolve on the internet.
+LOCAL_SUFFIXES = (".local", ".lan", ".home", ".internal", ".intranet", ".corp", ".localdomain", ".home.arpa", ".localhost", ".test", ".invalid")
+
+
+def internet_url(value: str) -> str:
+    """An `https://` address whose host is a public name or a public IP address; it is shown to
+    everyone, so a private, loopback or link-local address, a one-word name (`nas`) or a local
+    name ending (`.lan`, `.home.arpa`...) is refused. A name that resolves to a private address
+    inside the home network cannot be told apart here."""
+    if len(value) > 2000:
+        raise ValueError("internet address is too long")
+    parts = urlsplit(value)
+    if parts.scheme.lower() != "https" or not parts.hostname:
+        raise ValueError("internet address must be an https:// address")
+    if parts.username is not None or parts.password is not None or re.search(r"\s", value):
+        raise ValueError("internet address must not carry a user name, a password or spaces")
+    host = parts.hostname.lower().rstrip(".")
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        ip = None
+    if ip is not None:
+        if not ip.is_global:
+            raise ValueError("internet address must not be a private address")
+    elif "." not in host or host == "localhost" or host.endswith(LOCAL_SUFFIXES):
+        raise ValueError("internet address must be a public name")
+    return value
 
 
 class TileList(BaseModel):

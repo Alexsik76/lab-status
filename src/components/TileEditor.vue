@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
-import { isHttpUrl } from '../domain/tiles'
+import { isHttpUrl, isInternetUrl } from '../domain/tiles'
 import { t } from '../i18n'
 import { findIcon, resolveIcon, TILE_ICONS, tileWidget } from '../presentation/tileIcons'
 import type { Tile, TileWidget } from '../types/tiles'
@@ -17,6 +17,7 @@ type IconMode = 'auto' | 'custom' | string
 const draft = reactive({
   name: props.tile.name,
   url: props.tile.url,
+  publicUrl: props.tile.publicUrl ?? '',
   check: props.tile.check,
   public: props.tile.public,
   pinned: props.tile.pinned,
@@ -38,17 +39,21 @@ const icon = computed<string | null>(() => {
 
 const nameError = computed(() => (draft.name.trim() ? null : t().tiles.editor.nameError))
 const urlError = computed(() => (isHttpUrl(draft.url) ? null : t().tiles.editor.urlError))
+const publicUrlError = computed(() =>
+  draft.publicUrl.trim() && !isInternetUrl(draft.publicUrl) ? t().tiles.editor.publicUrlError : null,
+)
 const customError = computed(() =>
   iconMode.value === 'custom' && customIcon.value && !isCustom(customIcon.value.trim())
     ? t().tiles.editor.iconUrlError
     : null,
 )
-const valid = computed(() => !nameError.value && !urlError.value && !customError.value)
+const valid = computed(() => !nameError.value && !urlError.value && !publicUrlError.value && !customError.value)
 
 const result = computed<Tile>(() => ({
   ...props.tile,
   name: draft.name.trim(),
   url: draft.url.trim(),
+  publicUrl: draft.publicUrl.trim() || null,
   icon: icon.value,
   check: draft.check,
   public: draft.public,
@@ -158,6 +163,13 @@ onMounted(() => nextTick(() => nameInput.value?.focus()))
         <span class="field-label">{{ t().tiles.editor.url }}</span>
         <input v-model="draft.url" type="url" placeholder="https://" autocomplete="off" />
         <span v-if="touched && urlError" class="field-error">{{ urlError }}</span>
+      </label>
+
+      <label class="field">
+        <span class="field-label">{{ t().tiles.editor.publicUrl }}</span>
+        <input v-model="draft.publicUrl" type="url" placeholder="https://" autocomplete="off" />
+        <span v-if="publicUrlError" class="field-error">{{ publicUrlError }}</span>
+        <span v-else class="field-hint">{{ t().tiles.editor.publicUrlHint }}</span>
       </label>
 
       <div class="field">
@@ -271,6 +283,10 @@ onMounted(() => nextTick(() => nameInput.value?.focus()))
 }
 .field-error {
   color: var(--color-notice-err-text);
+}
+.field-hint {
+  color: var(--color-text-dim);
+  font-size: var(--text-xs);
 }
 
 input:not([type='checkbox']):not([type='file']),

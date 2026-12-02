@@ -14,6 +14,36 @@ export function isHttpUrl(value: string): boolean {
   return HTTP_RE.test(value.trim())
 }
 
+/** Name endings that never resolve on the internet (as the backend's `LOCAL_SUFFIXES`). */
+const LOCAL_SUFFIXES = ['.local', '.lan', '.home', '.internal', '.intranet', '.corp', '.localdomain', '.home.arpa', '.localhost', '.test', '.invalid']
+
+function isPrivateIpv4(host: string): boolean {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host)
+  if (!m) return false
+  const [a, b] = [Number(m[1]), Number(m[2])]
+  return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)
+}
+
+/**
+ * An address the public page may show: https, no user name or password, and a host that is a
+ * public name or address. The backend checks it too (and more strictly for IP addresses).
+ */
+export function isInternetUrl(value: string): boolean {
+  const text = value.trim()
+  if (!/^https:\/\//i.test(text) || /\s/.test(text)) return false
+  let parsed: URL
+  try {
+    parsed = new URL(text)
+  } catch {
+    return false
+  }
+  if (parsed.username || parsed.password) return false
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, '')
+  if (host.startsWith('[')) return !/^\[(::1?|f[cd]|fe[89ab])/.test(host)
+  if (isPrivateIpv4(host)) return false
+  return host.includes('.') && host !== 'localhost' && !LOCAL_SUFFIXES.some((s) => host.endsWith(s))
+}
+
 /** Host of a tile's address (without `www.`), or the address itself when it does not parse. */
 export function hostOf(url: string): string {
   try {
@@ -149,6 +179,7 @@ export function parseImport(text: string, cols = 7): ImportResult {
       check: entry.check !== false,
       public: entry.public !== false,
       widget,
+      publicUrl: typeof entry.publicUrl === 'string' && isInternetUrl(entry.publicUrl) ? entry.publicUrl.trim() : null,
     }
     if (isCell(entry.col, GRID_COLUMNS) && isCell(entry.row, GRID_ROWS) && !cells.has(cellKey(entry.col, entry.row))) {
       tile.col = entry.col

@@ -73,8 +73,8 @@ export async function fetchLabTiles(fullUrl: string, fetcher: typeof fetch = fet
 
 /** Every tile of the lab list, with the public document's status for the public ones. */
 export function labCards(lab: readonly LabTile[], publicTiles: readonly PublicTile[]): LabCard[] {
-  const status = new Map(publicTiles.map((t) => [t.id, t.status]))
-  return lab.map((t) => ({ ...t, status: status.get(t.id) ?? null }))
+  const byId = new Map(publicTiles.map((t) => [t.id, t]))
+  return lab.map((t) => ({ ...t, publicUrl: byId.get(t.id)?.publicUrl ?? null, status: byId.get(t.id)?.status ?? null }))
 }
 
 export function labSeen(): boolean {

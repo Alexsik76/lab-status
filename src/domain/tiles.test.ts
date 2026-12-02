@@ -7,6 +7,7 @@ import {
   gridExtent,
   hostOf,
   ImportError,
+  isInternetUrl,
   moveTile,
   parseImport,
   removeTile,
@@ -25,6 +26,7 @@ const tile = (id: string, col: number, row: number, extra: Partial<Tile> = {}): 
   check: true,
   public: true,
   widget: null,
+  publicUrl: null,
   ...extra,
 })
 
@@ -106,5 +108,31 @@ describe('import and export', () => {
   it('rejects text that is not a list of tiles', () => {
     expect(() => parseImport('not json')).toThrow(ImportError)
     expect(() => parseImport('{"links": []}')).toThrow(ImportError)
+  })
+})
+
+describe('internet address', () => {
+  it('accepts https addresses with a public name or address', () => {
+    for (const ok of ['https://app.example.org', ' https://app.example.org/x?y=1 ', 'https://8.8.8.8/', 'https://[2001:db8::1]/']) {
+      expect(isInternetUrl(ok), ok).toBe(true)
+    }
+  })
+
+  it('refuses http, local names and private addresses', () => {
+    for (const bad of [
+      'http://app.example.org', 'https://nas', 'https://localhost', 'https://nas.lan', 'https://box.home.arpa',
+      'https://10.1.2.3', 'https://192.168.0.1', 'https://172.20.0.1', 'https://127.0.0.1', 'https://[fd00::1]',
+      'https://[::1]', 'https://u:p@app.example.org', 'not a url', '',
+    ]) {
+      expect(isInternetUrl(bad), bad).toBe(false)
+    }
+  })
+
+  it('import keeps a valid internet address and drops a local one', () => {
+    const { tiles } = parseImport(JSON.stringify([
+      { name: 'A', url: 'http://a.example.test', publicUrl: 'https://a.example.org' },
+      { name: 'B', url: 'http://b.example.test', publicUrl: 'https://nas.lan' },
+    ]))
+    expect(tiles.map((t) => t.publicUrl)).toEqual(['https://a.example.org', null])
   })
 })

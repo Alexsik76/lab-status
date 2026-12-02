@@ -29,6 +29,11 @@ export interface Tile {
   public: boolean
   /** null: chosen from the icon. */
   widget: TileWidget | null
+  /**
+   * The service's address on the internet (https, a public name), or null; the only address
+   * that reaches the public page. Missing in lists saved before the field existed.
+   */
+  publicUrl?: string | null
 }
 
 /** Why the list cannot be saved (null when it can). */
@@ -51,6 +56,8 @@ export interface TilesDocument {
   updatedAt: string | null
   tiles: Tile[]
   storage: TilesStorage
+  /** `GET /api/tiles` only: the latest check results, as in the stream. */
+  checks?: TileChecks
 }
 
 export interface TileCheck {
@@ -64,6 +71,8 @@ export interface TileCheck {
   error: string
   /** When `up` last changed (ISO 8601, UTC). */
   since: string
+  /** The same for the tile's internet address, when it has one. */
+  public?: Omit<TileCheck, 'public'>
 }
 
 export type TileChecks = Record<string, TileCheck>

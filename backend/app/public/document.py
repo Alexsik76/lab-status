@@ -6,8 +6,10 @@ The document is built from an allow-list, never by filtering the full data:
   read-only: name, icon (a bundled icon's slug or an uploaded image; for a tile without one,
   the slug of the logo its host names, never the host itself), grid cell, whether the
   address is checked, and the check's result reduced to `up`, the response time and since when
-  the state holds. No address of any kind: not the tile's, not an image URL, no HTTP code or
-  error text (the page shows the tiles without links);
+  the state holds. The only address is the tile's internet address (`publicUrl`, set in the
+  tile editor and checked to be an https address with a public name), for a tile that has one;
+  then the status is that of the internet address. Never the tile's own address, an image URL,
+  an HTTP code or error text;
 - `counts`: totals without names (machines, guests, containers) from the NetBox inventory.
 
 Click counters, pin flags, the storage state, the revision, live widget data (Proxmox,
@@ -69,9 +71,15 @@ def public_tile(tile: Json, checks: dict[str, Json]) -> Json:
     entry["check"] = bool(entry["check"])
     # A tile without its own icon: the logo its name or address names, by the full page's rule.
     entry["icon"] = public_icon(tile.get("icon")) if tile.get("icon") else icon_for(tile.get("name"), tile.get("url"))
+    public_url = tile.get("publicUrl") or None
+    entry["publicUrl"] = public_url
     result = checks.get(str(tile.get("id"))) if entry["check"] else None
+    target = tile.get("url")
+    if result is not None and public_url:
+        # A public service's state is that of the address the public page links to.
+        result, target = result.get("public"), public_url
     # A result for an earlier address does not describe this one.
-    if result is not None and result.get("url") == tile.get("url"):
+    if result is not None and result.get("url") == target:
         entry["status"] = {"up": result.get("up") is True, "ms": result.get("ms"), "since": result.get("since")}
     else:
         entry["status"] = None
