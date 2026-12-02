@@ -268,13 +268,16 @@ describe('PublicApp view switch', () => {
         dismissError: vi.fn(),
       },
       tileLive: computed(() => ({ online: true, containers: null, proxmox: null, zigbee: null, wifi: null, lab: null, sources: null, nas: null })),
-      panels: computed(() => ({ wan: null, proxmox: null, truenas: null, power: null })),
+      panels: computed(() => ({ wan: null, proxmox: { badge: { tone: 'unknown', text: 'невідомо' }, gauges: [] }, truenas: null, power: null })),
+      panelsReady: ref({ wan: false, proxmox: false, truenas: false, power: false }),
       editRequested: ref(false),
       header: computed(() => ({ counts: { machines: 9, guests: 1, stoppedGuests: 0, containers: 2 }, refreshing: false, updatedAt: null, statuses: {}, streamState: 'open', arpPhase: 'live', arpDisconnected: 0 })),
       refresh: vi.fn(),
     }
     try {
-      const { wrapper, ws } = await mountLive()
+      const proxmoxPanel = { nodes: 2, nodesOnline: 2, guests: 3, guestsRunning: 3, cpu: 0.25, cores: 8, mem: 4, maxmem: 8, disk: 1, maxdisk: 2, cpuHistory: [0.2, 0.3], memHistory: [0.5, 0.5] }
+      const { wrapper, ws } = await mountLive({ ...DOC, panels: { wan: null, proxmox: proxmoxPanel, truenas: null, power: null } })
+      expect(wrapper.findAll('.panel-proxmox .gauge')).toHaveLength(3)
       const before = wrapper.findAll('.tiles-grid .tile').map((el) => el.element)
       expect(before).toHaveLength(4)
       expect(wrapper.find('.tiles-toolbar .tb-btn').exists()).toBe(false)
@@ -288,6 +291,13 @@ describe('PublicApp view switch', () => {
       expect(wrapper.findAll('.tiles-toolbar .tb-btn').map((b) => b.text())).toContain('Змінити')
       expect(wrapper.find('.header-bar-pages').classes()).not.toContain('is-idle')
       expect(wrapper.text()).toContain('9 машин')
+      // Home's own Proxmox panel has no data yet: the public one stays (no empty panel for a moment).
+      expect(wrapper.findAll('.panel-proxmox .gauge')).toHaveLength(3)
+      ;(globalThis as Record<string, any>).__LAB_STATE__.panelsReady.value = { wan: false, proxmox: true, truenas: false, power: false }
+      await flushPromises()
+      expect(wrapper.findAll('.panel-proxmox .gauge')).toHaveLength(0)
+      ;(globalThis as Record<string, any>).__LAB_STATE__.panelsReady.value = { wan: false, proxmox: false, truenas: false, power: false }
+      await flushPromises()
       // The editor works on the same grid.
       await wrapper.findAll('.tb-btn').find((b) => b.text() === 'Змінити')!.trigger('click')
       expect(wrapper.findAll('.tiles-grid .tile').every((el) => before.includes(el.element) || el.text().includes('secret'))).toBe(true)

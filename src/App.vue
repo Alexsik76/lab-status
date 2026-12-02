@@ -105,7 +105,7 @@ const NO_PRESENCE: ArpPresenceIndex = new Map()
 const topologyPresence = computed(() => (lab.offlineSince ? NO_PRESENCE : arp.presence.value))
 const topologyUnavailable = computed(() => (lab.topology ? null : lab.inventoryError ?? lab.topologyError))
 
-const { tileLive, panels } = useHomeLive({ lab: labState, sources, wifi, zigbee, truenas })
+const { tileLive, panels, panelsReady } = useHomeLive({ lab: labState, sources, wifi, zigbee, truenas })
 
 /*
  * Embedded: the Home page is the one page's own; it is shown again only once the page that was
@@ -126,6 +126,7 @@ if (props.embedded) {
     tiles,
     tileLive,
     panels,
+    panelsReady,
     editRequested,
     header: computed(() => ({
       counts: labState.counts.value,

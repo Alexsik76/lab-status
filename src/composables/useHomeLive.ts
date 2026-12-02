@@ -69,5 +69,20 @@ export function useHomeLive(deps: {
     }
   })
 
-  return { tileLive, panels }
+  /**
+   * Which panels already show home's own data (with the Proxmox load graphs too). The one page
+   * keeps the public document's panel until then, so a panel does not empty and refill when the
+   * lab view comes on (src/public/PublicApp.vue).
+   */
+  const panelsReady = computed(() => {
+    const proxmox = lab.proxmoxData.value
+    return {
+      wan: !!wan.data.value && tileLive.value.online,
+      proxmox: !!proxmox && Object.keys(proxmox.rrdByNode).length > 0 && tileLive.value.online,
+      truenas: !!truenas.pools.value && tileLive.value.online,
+      power: !!power.data.value && tileLive.value.online,
+    }
+  })
+
+  return { tileLive, panels, panelsReady }
 }
