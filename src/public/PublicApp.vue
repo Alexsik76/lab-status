@@ -100,6 +100,7 @@ const panels = computed<PanelViews>(() => {
   return own && (!doc.value || homeLost.value) ? own : publicPanels.value
 })
 
+/** The counts line, from the public document in both views (counted by the lab view's rules); home's own without it. */
 const summary = computed(() => (doc.value ? countsLine(doc.value.counts) : ''))
 
 /*
@@ -159,7 +160,7 @@ const header = computed(() => labOn.value?.header.value ?? null)
       embedded
       :page="labOn?.page.value ?? 'home'"
       :counts="header?.counts ?? null"
-      :summary-text="header ? undefined : summary || null"
+      :summary-text="summary || (header ? undefined : null)"
       :refreshing="header?.refreshing ?? false"
       :updated-at="header?.updatedAt ?? null"
       :statuses="header?.statuses"

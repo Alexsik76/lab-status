@@ -99,9 +99,49 @@ def test_only_public_tiles() -> None:
     assert "hidden" not in json.dumps(doc).lower()
 
 
-def test_counts_leave_out_reserve() -> None:
-    assert build_public(INVENTORY, [], {}, None)["counts"] == {"machines": 2, "guests": 2, "containers": 2}
-    assert build_public(None, [], {}, None)["counts"] == {"machines": None, "guests": None, "containers": None}
+LAB = {
+    "device_list": [
+        {"id": "1", "name": "core-switch", "status": "active", "role": {"slug": "switch"}},
+        {"id": "2", "name": "hv-one", "status": "active", "role": {"slug": "server"}},
+        {"id": "3", "name": "hv-two", "status": "active", "role": {"slug": "server"}},
+        {"id": "4", "name": "spare-box", "status": "inventory", "role": {"slug": "server"}},
+        {"id": "5", "name": "camera", "status": "active", "role": {"slug": "camera"}},
+    ],
+    "virtual_machine_list": [
+        {"id": "10", "name": "vm-docker", "status": "active", "virtual_machine_type": {"name": "KVM"}, "device": {"id": "2"}},
+        {"id": "11", "name": "ct-dns", "status": "active", "virtual_machine_type": {"name": "LXC"}, "device": {"id": "2"}},
+        {"id": "12", "name": "ct-off", "status": "offline", "virtual_machine_type": {"name": "LXC"}, "device": {"id": "2"}},
+        {"id": "13", "name": "vm-two", "status": "active", "virtual_machine_type": {"name": "KVM"}, "device": {"id": "3"}},
+        {"id": "14", "name": "vm-spare", "status": "active", "virtual_machine_type": {"name": "KVM"}, "device": {"id": "4"}},
+        {"id": "15", "name": "vm-nowhere", "status": "active", "virtual_machine_type": {"name": "KVM"}},
+        {"id": "20", "name": "grafana", "status": "active", "virtual_machine_type": {"name": "Docker"}, "custom_fields": {"host": 10}},
+        {"id": "21", "name": "wiki", "status": "active", "virtual_machine_type": {"name": "Docker"}, "custom_fields": {"host": "10"}},
+        {"id": "22", "name": "agent", "status": "active", "virtual_machine_type": {"name": "Docker"}, "device": {"id": "3"}},
+        {"id": "23", "name": "stray", "status": "active", "virtual_machine_type": {"name": "Docker"}, "custom_fields": {"host": "99"}},
+        {"id": "24", "name": "old", "status": "inventory", "virtual_machine_type": {"name": "Docker"}, "custom_fields": {"host": "10"}},
+        {"id": "25", "name": "spare-app", "status": "active", "virtual_machine_type": {"name": "Docker"}, "custom_fields": {"host": "14"}},
+    ],
+    "service_list": [],
+}
+
+
+def test_counts_follow_the_lab_view() -> None:
+    # Servers only; guests on a server; containers placed in such a guest or on a server; reserve left out.
+    assert build_public(LAB, [], {}, None)["counts"] == {"machines": 2, "guests": 4, "stoppedGuests": 1, "containers": 3}
+    assert build_public(None, [], {}, None)["counts"] == {"machines": None, "guests": None, "stoppedGuests": None, "containers": None}
+
+
+def test_stopped_guests_come_from_proxmox_first() -> None:
+    resources = [
+        {"type": "node", "node": "hv-one", "status": "online"},
+        {"type": "qemu", "name": "vm-docker", "status": "stopped"},
+        {"type": "lxc", "name": "ct-off", "status": "running"},
+    ]
+    # vm-docker is stopped by Proxmox; ct-off runs although NetBox says offline.
+    assert build_public(LAB, [], {}, None, resources)["counts"]["stoppedGuests"] == 1
+    # The guests of an offline node are stopped (Proxmox lists them without names).
+    resources.append({"type": "node", "node": "hv-two", "status": "offline"})
+    assert build_public(LAB, [], {}, None, resources)["counts"]["stoppedGuests"] == 2
 
 
 def test_only_allowed_keys() -> None:

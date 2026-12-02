@@ -46,7 +46,7 @@ const DOC = {
     tile('wiki', 0, 1, { status: null }),
     tile('docs', 2, 1, { check: false, status: null }),
   ],
-  counts: { machines: 4, guests: 7, containers: 19 },
+  counts: { machines: 4, guests: 7, stoppedGuests: 1, containers: 19 },
   updatedAt: '2026-01-02T10:15:00Z',
 }
 
@@ -160,7 +160,7 @@ describe('parsePublic', () => {
     })
     expect(doc.tiles.map((t) => [t.id, t.icon])).toEqual([['c', null], ['e', 'data:image/png;base64,AAAA']])
     expect(JSON.stringify(doc)).not.toContain('example.org')
-    expect(doc.counts).toEqual({ machines: null, guests: null, containers: null })
+    expect(doc.counts).toEqual({ machines: null, guests: null, stoppedGuests: null, containers: null })
   })
 
   it('keeps an internet address that passes the check, and drops a local one', () => {
@@ -176,7 +176,7 @@ describe('parsePublic', () => {
   })
 
   it('writes the counts line', () => {
-    expect(countsLine(DOC.counts)).toBe('4 машини · 7 гостей · 19 контейнерів')
+    expect(countsLine(DOC.counts)).toBe('4 машини · 7 гостей (1 зупинено) · 19 контейнерів')
   })
 })
 
@@ -289,7 +289,9 @@ describe('PublicApp view switch', () => {
       expect(after.map((el) => el.attributes('href'))).toContain('https://secret.example.org/')
       expect(wrapper.findAll('.tiles-toolbar .tb-btn').map((b) => b.text())).toContain('Змінити')
       expect(wrapper.find('.header-bar-pages').classes()).not.toContain('is-idle')
-      expect(wrapper.text()).toContain('9 машин')
+      // The counts line stays the public document's: the same in both views.
+      expect(wrapper.text()).toContain('4 машини · 7 гостей (1 зупинено)')
+      expect(wrapper.text()).not.toContain('9 машин')
       // The panels stay the public document's: the same data, so nothing blinks on the switch.
       expect(wrapper.findAll('.panel-proxmox .gauge')).toHaveLength(3)
       // The editor works on the same grid.
@@ -596,7 +598,7 @@ describe('PublicApp', () => {
     const recipes = tiles.find((t) => t.attributes('aria-label')?.startsWith('recipes'))!
     expect(recipes.attributes('aria-label')).toBe('recipes: недоступна')
     expect(recipes.find('.tile-body').classes()).toContain('is-down')
-    expect(wrapper.text()).toContain('4 машини · 7 гостей · 19 контейнерів')
+    expect(wrapper.text()).toContain('4 машини · 7 гостей (1 зупинено) · 19 контейнерів')
     expect(wrapper.find('.tiles-wrap button').exists()).toBe(false)
     expect(wrapper.find('nav').exists()).toBe(false)
     expect(wrapper.find('.home-lost').exists()).toBe(false)

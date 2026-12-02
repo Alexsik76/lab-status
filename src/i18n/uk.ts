@@ -368,10 +368,10 @@ export const uk = {
       },
     },
     tileState: { unknown: ': стан невідомий', up: ': доступна', down: ': недоступна' },
-    counts: (machines: number | null, guests: number | null, containers: number | null) =>
+    counts: (machines: number | null, guests: number | null, stopped: number | null, containers: number | null) =>
       [
         machines !== null ? n(machines, ['машина', 'машини', 'машин']) : null,
-        guests !== null ? n(guests, ['гість', 'гості', 'гостей']) : null,
+        guests !== null ? `${n(guests, ['гість', 'гості', 'гостей'])}${stopped ? ` (${stopped} зупинено)` : ''}` : null,
         containers !== null ? n(containers, ['контейнер', 'контейнери', 'контейнерів']) : null,
       ]
         .filter(Boolean)

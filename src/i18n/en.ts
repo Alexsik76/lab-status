@@ -352,10 +352,10 @@ export const en: Messages = {
       },
     },
     tileState: { unknown: ': state unknown', up: ': reachable', down: ': unreachable' },
-    counts: (machines, guests, containers) =>
+    counts: (machines, guests, stopped, containers) =>
       [
         machines !== null ? n(machines, 'machine') : null,
-        guests !== null ? n(guests, 'guest') : null,
+        guests !== null ? `${n(guests, 'guest')}${stopped ? ` (${stopped} stopped)` : ''}` : null,
         containers !== null ? n(containers, 'container') : null,
       ]
         .filter(Boolean)
