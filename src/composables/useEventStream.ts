@@ -5,6 +5,7 @@ import {
   STREAM_RETRY_INITIAL_MS,
   STREAM_RETRY_MAX_MS,
   STREAM_URL,
+  apiUrl,
 } from '../config'
 
 /**
@@ -269,7 +270,7 @@ let shared: { stream: EventStream; users: number } | null = null
  * It opens with the first user and closes when the last user's scope is disposed.
  */
 export function useEventStream(): EventStream {
-  if (!shared) shared = { stream: createEventStream({ url: STREAM_URL }), users: 0 }
+  if (!shared) shared = { stream: createEventStream({ url: apiUrl(STREAM_URL) }), users: 0 }
   const entry = shared
   entry.users += 1
   onScopeDispose(() => {

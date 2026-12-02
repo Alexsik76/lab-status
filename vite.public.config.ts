@@ -4,7 +4,8 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 // The public page: its own entry and its own output directory, deployed to Cloudflare
-// (wrangler.jsonc at the root, code in cloudflare/), so none of the full page's code reaches it.
+// (wrangler.jsonc at the root, code in cloudflare/). The lab's pages (src/App.vue) are a chunk of
+// their own, fetched only inside the home network (src/public/PublicApp.vue).
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 
 /** An https address without credentials, else '' (the feature that needs it stays off). */
@@ -21,7 +22,7 @@ function httpsUrl(value: string | undefined): string {
 /**
  * Response headers of the static files (Workers static assets read `_headers`): the content
  * security policy allows connections to this site itself (its live feed) and, for the lab
- * view, to the full page's origin (its tile list).
+ * view, to the home backend's origin (the lab pages' data).
  */
 function headersFile(fullUrl: string): Plugin {
   const connect = ["'self'", fullUrl ? new URL(fullUrl).origin : ''].filter(Boolean).join(' ')
@@ -29,7 +30,8 @@ function headersFile(fullUrl: string): Plugin {
     "default-src 'self'",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     'font-src https://fonts.gstatic.com',
-    "img-src 'self' data:",
+    // The lab view's tiles may carry an icon given as an image address.
+    "img-src 'self' data: https:",
     `connect-src ${connect}`,
     "frame-ancestors 'none'",
     "base-uri 'none'",

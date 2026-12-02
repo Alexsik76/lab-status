@@ -1,13 +1,12 @@
-import { computed, onMounted, onUnmounted, ref, shallowRef, watch, type Ref } from 'vue'
-import { lang } from '../i18n'
-import { handoffQuery } from '../presentation/route'
-import { fetchLabTiles, labSeen, rememberLab, type LabTile } from './lab'
+import { computed, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
+import { labSeen, reachHome, rememberLab } from './lab'
 
 /*
- * The view switch "public · lab". The lab view stays on this page: it reads the tile list with
- * addresses from the full page's backend (src/public/lab.ts) and shows every tile as a link,
- * with links to the full page's other pages in the header. Back to "public", the addresses are
- * dropped. Nothing is reloaded either way.
+ * The view switch "public · lab". The lab view stays on this page: once the home backend
+ * answers a read of the tile list (src/public/lab.ts), the page shows the lab's own pages
+ * (Home with every tile, Hosts, Topology, ARP; src/App.vue, loaded on demand), which read their
+ * data straight from the home backend. Back to "public", they are taken away. Nothing is
+ * reloaded either way, and the address stays this page's.
  *
  * The switch is shown while
  * - the service says this browser is at home (its public address is home's own; see
@@ -50,26 +49,19 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
   const fullUrl = (typeof __PUBLIC_SITE__ === 'undefined' ? { fullUrl: null } : __PUBLIC_SITE__).fullUrl
   const reachedDirectly = ref(false)
   const mode = ref<'public' | 'lab'>('public')
-  const labTiles = shallowRef<LabTile[] | null>(null)
+  /** Home answered the read that turned the lab view on. */
+  const reached = ref(false)
   /** Re-created after a failed switch, so its thumb returns to "public". */
   const switchKey = ref(0)
   const available = computed(() => !!fullUrl && (atHome.value || reachedDirectly.value))
-  const lab = computed(() => mode.value === 'lab' && labTiles.value !== null)
-  /** The full page's address for a page of it (`#/hosts`, ...), with this page's language handed over. */
-  const fullBase = computed(() => (fullUrl ? (fullUrl.endsWith('/') ? fullUrl : `${fullUrl}/`) : ''))
-  /** The lab view's page switch, as on the full page: Home is this page, the others open there. */
-  const labPages = computed(() => ({
-    hosts: `${fullBase.value}#/hosts${handoffQuery(lang.value)}`,
-    topology: `${fullBase.value}#/topology${handoffQuery(lang.value)}`,
-    arp: `${fullBase.value}#/arp${handoffQuery(lang.value)}`,
-  }))
+  const lab = computed(() => mode.value === 'lab' && reached.value)
 
   function leaveLab(): void {
     mode.value = 'public'
-    labTiles.value = null
+    reached.value = false
   }
 
-  /** The switch was moved, but the full page's backend did not answer: said in a notice with a direct link. */
+  /** The switch was moved, but the home backend did not answer: said in a notice. */
   const labFailed = ref(false)
 
   /** The lab view was turned off by hand while home is reachable: no automatic return to it. */
@@ -81,9 +73,9 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
     const mine = ++labRound
     labFailed.value = false
     try {
-      const tiles = await fetchLabTiles(fullUrl, fetch, LAB_MANUAL_TIMEOUT_MS)
+      await reachHome(fullUrl, fetch, LAB_MANUAL_TIMEOUT_MS)
       if (mine !== labRound) return
-      labTiles.value = tiles
+      reached.value = true
       mode.value = 'lab'
       reachedDirectly.value = true
       rememberLab()
@@ -115,10 +107,10 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
     fallbackTried = true
     const mine = ++labRound
     try {
-      const tiles = await fetchLabTiles(fullUrl)
+      await reachHome(fullUrl)
       if (mine !== labRound) return
       if (!keptPublic) {
-        labTiles.value = tiles
+        reached.value = true
         mode.value = 'lab'
       }
       reachedDirectly.value = true
@@ -150,13 +142,13 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
     const mine = ++labRound
     showToast('checking')
     try {
-      const tiles = await fetchLabTiles(fullUrl, fetch, LAB_FORCED_TIMEOUT_MS)
+      await reachHome(fullUrl, fetch, LAB_FORCED_TIMEOUT_MS)
       if (mine !== labRound) return
       rememberLab()
       keptPublic = false
       fallbackTried = true
       reachedDirectly.value = true
-      labTiles.value = tiles
+      reached.value = true
       mode.value = 'lab'
       showToast(null)
     } catch {
@@ -185,9 +177,8 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
     watching = true
     const round = labRound
     try {
-      const tiles = await fetchLabTiles(fullUrl, fetch, LAB_WATCH_TIMEOUT_MS)
-      if (round === labRound && lab.value) labTiles.value = tiles
-    } catch {
+      await reachHome(fullUrl, fetch, LAB_WATCH_TIMEOUT_MS)
+          } catch {
       if (round === labRound && lab.value) {
         reachedDirectly.value = false
         leaveLab()
@@ -225,5 +216,5 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
     if (toastTimer !== null) clearTimeout(toastTimer)
   })
 
-  return { fullUrl, available, lab, labTiles, switchKey, labFailed, fullBase, labPages, toggleView, tryFallback, forceCheck, toast }
+  return { fullUrl, available, lab, switchKey, labFailed, toggleView, tryFallback, forceCheck, toast }
 }

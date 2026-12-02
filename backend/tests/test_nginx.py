@@ -182,49 +182,66 @@ def test_live_full_port_settings_and_caching(full_port: int) -> None:
 PUBLIC = "https://public.example.org"
 
 
-def test_live_tiles_readable_by_the_public_page_only(full_port: int) -> None:
-    """GET /api/tiles carries CORS for the public page's origin only; nothing else does."""
+def test_live_lab_data_readable_by_the_public_page_only(full_port: int) -> None:
+    """The lab view's reads carry CORS for the public page's origin only; nothing else does."""
     status, body, headers = _request(full_port, "GET", "/api/tiles", {"Origin": PUBLIC})
     assert status == 200 and headers["access-control-allow-origin"] == PUBLIC
     assert headers["cache-control"] == "no-store" and "origin" in headers["vary"].lower()
-    for other in ("https://elsewhere.example", "https://public.example.org.evil.example", "null"):
-        status, _, headers = _request(full_port, "GET", "/api/tiles", {"Origin": other})
-        assert status == 200 and "access-control-allow-origin" not in headers, other
-    status, _, headers = _request(full_port, "GET", "/api/tiles")
-    assert "access-control-allow-origin" not in headers
-    for path in ("/api/stream", "/api/public", "/site.json"):
-        assert "access-control-allow-origin" not in _request(full_port, "GET", path, {"Origin": PUBLIC})[2], path
+    for path in ("/api/tiles", "/api/stream", "/site.json"):
+        status, _, headers = _request(full_port, "GET", path, {"Origin": PUBLIC})
+        assert status == 200 and headers["access-control-allow-origin"] == PUBLIC, path
+        assert "origin" in headers["vary"].lower(), path
+        for other in ("https://elsewhere.example", "https://public.example.org.evil.example", "null"):
+            status, _, headers = _request(full_port, "GET", path, {"Origin": other})
+            assert status == 200 and "access-control-allow-origin" not in headers, (path, other)
+        assert "access-control-allow-origin" not in _request(full_port, "GET", path)[2], path
+    # The settings keep their caching rule next to the CORS header.
+    assert _request(full_port, "GET", "/site.json", {"Origin": PUBLIC})[2]["cache-control"] == "no-cache"
+    assert "access-control-allow-origin" not in _request(full_port, "GET", "/api/public", {"Origin": PUBLIC})[2]
 
 
-def test_live_tiles_preflight_for_private_network(full_port: int) -> None:
-    status, _, headers = _request(
-        full_port,
-        "OPTIONS",
-        "/api/tiles",
-        {"Origin": PUBLIC, "Access-Control-Request-Method": "GET", "Access-Control-Request-Private-Network": "true"},
-    )
-    assert status == 204
-    assert headers["access-control-allow-origin"] == PUBLIC
-    assert headers["access-control-allow-methods"] == "GET"
-    assert headers["access-control-allow-private-network"] == "true"
-    status, _, headers = _request(full_port, "OPTIONS", "/api/tiles", {"Origin": "https://elsewhere.example"})
-    assert headers.get("access-control-allow-origin", "") == ""
+def test_live_preflights_for_the_public_page(full_port: int) -> None:
+    """Preflights (CORS and Chrome's private network one) are answered for the public page only."""
+    for path, methods in (
+        ("/api/tiles", "GET, PUT"),
+        ("/api/tiles/a/click", "POST"),
+        ("/api/refresh", "POST"),
+        ("/api/stream", "GET"),
+    ):
+        status, _, headers = _request(
+            full_port,
+            "OPTIONS",
+            path,
+            {"Origin": PUBLIC, "Access-Control-Request-Method": "GET", "Access-Control-Request-Private-Network": "true"},
+        )
+        assert status == 204, path
+        assert headers["access-control-allow-origin"] == PUBLIC, path
+        assert headers["access-control-allow-methods"] == methods, path
+        assert headers["access-control-allow-private-network"] == "true", path
+        status, _, headers = _request(full_port, "OPTIONS", path, {"Origin": "https://elsewhere.example"})
+        assert headers.get("access-control-allow-origin", "") == "", path
+    headers = _request(full_port, "OPTIONS", "/api/tiles", {"Origin": PUBLIC})[2]
+    assert headers["access-control-allow-headers"] == "Content-Type"
+    assert not any(method == "OPTIONS" for method, _ in _Recorder.seen)
 
 
-def test_live_writes_only_from_the_page_itself(full_port: int) -> None:
+def test_live_writes_only_from_the_page_and_the_public_page(full_port: int) -> None:
     own = {"Origin": "http://127.0.0.1", "Host": "127.0.0.1", "Content-Type": "application/json"}
-    for origin in (PUBLIC, "https://elsewhere.example"):
+    for origin in ("https://elsewhere.example", "https://public.example.org.evil.example", "null"):
         foreign = {"Origin": origin, "Content-Type": "application/json"}
         assert _request(full_port, "PUT", "/api/tiles", foreign)[0] == 403, origin
         assert _request(full_port, "POST", "/api/tiles/a/click", foreign)[0] == 403, origin
         assert _request(full_port, "POST", "/api/refresh", foreign)[0] == 403, origin
-    _Recorder.seen = []
-    assert _request(full_port, "PUT", "/api/tiles", own)[0] == 200
-    assert _request(full_port, "POST", "/api/tiles/a/click", own)[0] == 200
-    assert _request(full_port, "POST", "/api/refresh", own)[0] == 200
+    for headers in (own, {"Origin": PUBLIC, "Content-Type": "application/json"}):
+        _Recorder.seen = []
+        assert _request(full_port, "PUT", "/api/tiles", headers)[0] == 200
+        assert _request(full_port, "POST", "/api/tiles/a/click", headers)[0] == 200
+        assert _request(full_port, "POST", "/api/refresh", headers)[0] == 200
+        assert {("PUT", "/api/tiles"), ("POST", "/api/tiles/a/click"), ("POST", "/api/refresh")} <= set(_Recorder.seen)
+    status, _, headers = _request(full_port, "PUT", "/api/tiles", {"Origin": PUBLIC, "Content-Type": "application/json"})
+    assert headers["access-control-allow-origin"] == PUBLIC
     # Without an Origin (curl, the backend's own checks) as before.
     assert _request(full_port, "PUT", "/api/tiles")[0] == 200
-    assert ("PUT", "/api/tiles") in _Recorder.seen and ("POST", "/api/tiles/a/click") in _Recorder.seen
     assert _request(full_port, "DELETE", "/api/tiles")[0] == 403
     assert _request(full_port, "GET", "/api/tiles/a/click")[0] == 403
 

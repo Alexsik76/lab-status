@@ -29,15 +29,18 @@ const props = withDefaults(
     arpDisconnected: number
     /** The public page (stack settings); the view switch is shown only with it. */
     publicUrl?: string | null
+    /** Shown inside the public page (its lab view): the view switch turns the view off in place. */
+    embedded?: boolean
   }>(),
-  { statuses: () => ({}), streamState: 'idle', publicUrl: null },
+  { statuses: () => ({}), streamState: 'idle', publicUrl: null, embedded: false },
 )
-defineEmits<{ refresh: [] }>()
+const emit = defineEmits<{ refresh: []; public: [] }>()
 
 const PAGE_HREFS = { home: '#/', hosts: '#/hosts', topology: '#/topology', arp: '#/arp' }
 
 function go(href: string): void {
-  window.location.assign(href)
+  if (props.embedded) emit('public')
+  else window.location.assign(href)
 }
 
 const summary = computed(() => {
@@ -58,7 +61,7 @@ const liveText = computed(() => {
   <header class="header-bar">
     <div class="header-bar-left">
       <HeaderTitle :summary="summary">
-        <ViewSwitch v-if="publicUrl" current="lab" :href="publicUrl" @go="go" />
+        <ViewSwitch v-if="publicUrl || embedded" current="lab" :href="publicUrl ?? ''" @go="go" />
       </HeaderTitle>
     </div>
 

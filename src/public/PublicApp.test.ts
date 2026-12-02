@@ -1,8 +1,26 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
 import PublicApp from './PublicApp.vue'
 import { countsLine, parsePublic, PUBLIC_URL } from './api'
 import { lang } from '../i18n'
+
+/*
+ * The lab's pages (src/App.vue, tested on their own) are replaced by a mark with the view
+ * switch they carry: here only when they are shown matters.
+ */
+vi.mock('../App.vue', () => ({
+  default: defineComponent({
+    props: { embedded: Boolean },
+    emits: ['public'],
+    setup(props, { emit }) {
+      return () =>
+        h('main', { class: 'lab-app', 'data-embedded': String(props.embedded) }, [
+          h('button', { class: 'view-switch', role: 'switch', 'aria-checked': 'true', onKeydown: () => emit('public') }),
+        ])
+    },
+  }),
+}))
 
 // The texts checked here are the Ukrainian ones.
 beforeEach(() => {
@@ -181,7 +199,7 @@ describe('PublicApp view switch', () => {
     wrapper.unmount()
   })
 
-  it('at home, the lab view comes on by itself in place: every tile a link, the full page\'s pages in the header', async () => {
+  it('at home, the lab view comes on by itself in place: the lab\'s own pages, on this address', async () => {
     setSite(SITE)
     const fetchMock = stubFetch(DOC, true, { lab: 'up' })
     const assign = vi.fn()
@@ -191,33 +209,23 @@ describe('PublicApp view switch', () => {
     await flushPromises()
     expect(assign).not.toHaveBeenCalled()
     expect(fetchMock.calls).toEqual(['https://status.example.net/api/tiles'])
+    // The lab's pages take the public view's place; nothing of the full page's address is in the markup.
+    expect(wrapper.find('.lab-app').attributes('data-embedded')).toBe('true')
+    expect(wrapper.find('.public-app').exists()).toBe(false)
     expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('true')
-    const links = wrapper.findAll('a.tile')
-    expect(links.map((a) => a.attributes('href'))).toEqual(['https://grafana.example.org/', 'https://secret.example.org/'])
-    expect(links[0].attributes('target')).toBe('_blank')
-    expect(links[0].attributes('rel')).toContain('noopener')
-    // The public tile keeps its status in the lab view; the other has none.
-    expect(links[0].find('.tile-body').classes()).not.toContain('is-down')
-    expect(links[0].find('.tile-dot').classes()).toContain('dot-up')
-    expect(links[1].find('.tile-dot').classes()).toContain('dot-unknown')
-    expect(wrapper.find('.lab-pages .switch-item.is-active').text()).toBe('Головна')
-    expect(wrapper.findAll('.lab-pages a.switch-item').map((a) => a.attributes('href'))).toEqual([
-      'https://status.example.net/#/hosts?lang=uk',
-      'https://status.example.net/#/topology?lang=uk',
-      'https://status.example.net/#/arp?lang=uk',
-    ])
-    expect(wrapper.find('a.lab-edit').attributes('href')).toBe('https://status.example.net/#/?edit=1&lang=uk')
+    expect(wrapper.html()).not.toContain('status.example.net')
     expect(localStorage.getItem('lab-status.lab')).toBe('1')
-    // Back to public: the addresses are gone from the page.
+    // Back to public: the lab's pages are gone from the page.
     await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
     await flushPromises()
+    expect(wrapper.find('.lab-app').exists()).toBe(false)
+    expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('false')
     expect(wrapper.findAll('a.tile')).toHaveLength(0)
-    // The page switch keeps its place, hidden and without addresses.
+    // The page switch's place is kept, hidden and without addresses.
     expect(wrapper.find('.lab-pages').classes()).toContain('is-idle')
     expect(wrapper.find('.lab-pages').attributes('aria-hidden')).toBe('true')
     expect(wrapper.findAll('.lab-pages a')).toHaveLength(0)
-    expect(wrapper.find('.lab-edit').exists()).toBe(false)
-    expect(wrapper.html()).not.toContain('example.org')
+    expect(wrapper.html()).not.toContain('example.net')
     expect(wrapper.findAll('.tile')).toHaveLength(4)
     wrapper.unmount()
   })
@@ -250,7 +258,7 @@ describe('PublicApp view switch', () => {
     ws.receive({ type: 'here', home: true })
     await flushPromises()
     expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('true')
-    expect(wrapper.html()).toContain('secret.example.org')
+    expect(wrapper.find('.lab-app').exists()).toBe(true)
     wrapper.unmount()
   })
 
@@ -279,8 +287,7 @@ describe('PublicApp view switch', () => {
     await flushPromises()
     expect(calls).toHaveLength(3)
     expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('false')
-    expect(wrapper.findAll('a.tile')).toHaveLength(0)
-    expect(wrapper.html()).not.toContain('example.org')
+    expect(wrapper.find('.lab-app').exists()).toBe(false)
     expect(wrapper.find('.lab-failed').exists()).toBe(false)
     // In the public view nothing more is read.
     await vi.advanceTimersByTimeAsync(20_000)
@@ -305,7 +312,7 @@ describe('PublicApp view switch', () => {
     await vi.advanceTimersByTimeAsync(5_100)
     await flushPromises()
     expect(wrapper.find('.view-switch').exists()).toBe(false)
-    expect(wrapper.findAll('a.tile')).toHaveLength(0)
+    expect(wrapper.find('.lab-app').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -318,11 +325,11 @@ describe('PublicApp view switch', () => {
     await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
     await flushPromises()
     expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('false')
-    expect(wrapper.findAll('a.tile')).toHaveLength(0)
+    expect(wrapper.find('.lab-app').exists()).toBe(false)
     expect(localStorage.getItem('lab-status.lab')).toBeNull()
-    // The reason is said, with a direct link to the full page.
-    expect(wrapper.find('.lab-failed').text()).toContain('не відповіла')
-    expect(wrapper.find('.lab-failed a').attributes('href')).toBe('https://status.example.net/')
+    // The reason is said; no other address is offered.
+    expect(wrapper.find('.lab-failed').text()).toContain('не відповів')
+    expect(wrapper.find('.lab-failed a').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -334,9 +341,9 @@ describe('PublicApp view switch', () => {
     ws.receive({ type: 'here', home: false })
     await flushPromises()
     expect(wrapper.find('.view-switch').exists()).toBe(true)
-    // The list of that check is kept: the lab view is on.
+    // That check turns the lab view on.
     expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('true')
-    expect(wrapper.html()).toContain('secret.example.org')
+    expect(wrapper.find('.lab-app').exists()).toBe(true)
     ws.receive({ type: 'here', home: false })
     await flushPromises()
     expect(fetchMock.calls).toEqual(['https://status.example.net/api/tiles'])
@@ -376,7 +383,7 @@ describe('PublicApp view switch', () => {
     expect(localStorage.getItem('lab-status.lab')).toBe('1')
     expect(fetchMock.calls).toEqual(['https://status.example.net/api/tiles'])
     expect(wrapper.find('.view-switch').exists()).toBe(true)
-    expect(wrapper.html()).toContain('secret.example.org')
+    expect(wrapper.find('.lab-app').exists()).toBe(true)
     expect(wrapper.find('.lab-toast').exists()).toBe(false)
     wrapper.unmount()
   })
@@ -565,51 +572,6 @@ describe('PublicApp', () => {
     expect(wrapper.findAll('.tile-dot').every((d) => d.classes().includes('dot-unknown'))).toBe(true)
     expect(link.find('.tile-globe').classes()).toContain('globe-unknown')
     expect(wrapper.findAll('.tile-down')).toHaveLength(0)
-    wrapper.unmount()
-  })
-
-  it('in the lab view, every tile has home\'s own state; one that does not answer lies flat and dim', async () => {
-    setSite(SITE)
-    const labBody = {
-      ...LAB,
-      checks: {
-        grafana: { url: 'https://grafana.example.org/', up: true, code: 200, ms: 5, error: '', since: '2026-01-02T09:00:00Z' },
-        secret: { url: 'https://secret.example.org/', up: false, code: 0, ms: null, error: 'timed out', since: '2026-01-02T09:58:00Z' },
-      },
-    }
-    stubFetch(DOC, true, { lab: 'up', labBody })
-    const { wrapper, ws } = await mountLive()
-    ws.receive({ type: 'here', home: true })
-    await flushPromises()
-    const links = wrapper.findAll('a.tile')
-    expect(links.map((a) => [a.attributes('href'), a.classes().includes('tile-raised'), a.classes().includes('tile-down')])).toEqual([
-      ['https://grafana.example.org/', true, false],
-      ['https://secret.example.org/', false, true],
-    ])
-    expect(links[1].find('.tile-dot').classes()).toContain('dot-down')
-    expect(wrapper.find('.tile-globe').exists()).toBe(false)
-    wrapper.unmount()
-  })
-
-  it('in the lab view, a published service is shown only by its internet address', async () => {
-    setSite(SITE)
-    const labBody = {
-      tiles: [{ ...LAB.tiles[0], publicUrl: 'https://grafana.example.com/' }, LAB.tiles[1]],
-      checks: {
-        grafana: {
-          url: 'https://grafana.example.org/', up: true, code: 200, ms: 5, error: '', since: '',
-          public: { url: 'https://grafana.example.com/', up: false, code: 0, ms: null, error: 'timed out', since: '2026-01-02T09:58:00Z' },
-        },
-      },
-    }
-    stubFetch(DOC, true, { lab: 'up', labBody })
-    const { wrapper, ws } = await mountLive()
-    ws.receive({ type: 'here', home: true })
-    await flushPromises()
-    const link = wrapper.findAll('a.tile')[0]
-    expect(link.attributes('href')).toBe('https://grafana.example.com/')
-    expect(link.find('.tile-globe').classes()).toEqual(expect.arrayContaining(['globe-own', 'globe-down']))
-    expect(link.classes()).toContain('tile-down')
     wrapper.unmount()
   })
 

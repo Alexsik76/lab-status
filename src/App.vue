@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, provide, reactive, shallowRef, watchEffect } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, provide, reactive, ref, shallowRef, watchEffect } from 'vue'
 import AppHeader from './components/AppHeader.vue'
 import ArpPage from './components/ArpPage.vue'
 import ErrorPage from './components/ErrorPage.vue'
@@ -14,7 +14,7 @@ import { useArp } from './composables/useArp'
 import { useEventStream } from './composables/useEventStream'
 import { useHomeLive } from './composables/useHomeLive'
 import { usePageRoute } from './composables/usePageRoute'
-import { useReachability } from './composables/useReachability'
+import { useReachability, type Reach } from './composables/useReachability'
 import { useLab } from './composables/useLab'
 import { useSourceStatuses } from './composables/useSourceStatuses'
 import { useTiles } from './composables/useTiles'
@@ -34,6 +34,14 @@ const TopologyPage = defineAsyncComponent({
   delay: 150,
 })
 
+/**
+ * `embedded`: this app is the lab view of the public page (src/public/PublicApp.vue), which
+ * mounts it while home answers and takes it away when home is lost. The view switch then asks
+ * the public page to turn the view off (`public`), and the automatic exit is the public page's.
+ */
+const props = defineProps<{ embedded?: boolean }>()
+defineEmits<{ public: [] }>()
+
 const arp = useArp()
 const sources = useSourceStatuses()
 const wifi = useWifi()
@@ -49,8 +57,12 @@ provide(topologyDevicesKey, labState.topologyDevices)
 const { page, editRequested, appRoot, restoreScroll, onPageEntered } = usePageRoute()
 const arpDisconnected = computed(() => countViews(arp.rows.value.values()).disconnected)
 
+const outerTitle = typeof document === 'undefined' ? '' : document.title
 watchEffect(() => {
   if (typeof document !== 'undefined') document.title = t().app.title(t().header.pages[page.value])
+})
+onUnmounted(() => {
+  if (props.embedded) document.title = outerTitle
 })
 
 const machinesById = computed(
@@ -95,7 +107,9 @@ provide(
   hostLinksKey,
   computed(() => ({ proxmoxWebUrl: site.value.proxmoxUrl, domainUrls: site.value.hostUrls })),
 )
-const { reach, linksOff } = useReachability({ disconnectedAt: useEventStream().disconnectedAt, site })
+const { reach, linksOff } = props.embedded
+  ? { reach: ref<Reach>('ok'), linksOff: ref(false) }
+  : useReachability({ disconnectedAt: useEventStream().disconnectedAt, site })
 const reachText = computed(() =>
   reach.value === 'checking'
     ? t().app.reachChecking
@@ -130,7 +144,9 @@ function blockDeadLinks(event: MouseEvent) {
       :arp-phase="arp.phase.value"
       :arp-disconnected="arpDisconnected"
       :public-url="site.publicUrl"
+      :embedded="embedded"
       @refresh="labState.refresh"
+      @public="$emit('public')"
     />
 
     <NoticeBanner v-if="linksOff" kind="error" class="reach-banner">

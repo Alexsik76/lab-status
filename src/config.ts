@@ -1,9 +1,20 @@
-/** Same-origin endpoint that makes the backend's polling sources (inventory, Proxmox, containers, service checks) run at once. */
+/**
+ * Where the backend answers. The full page is served next to it (same origin: ''). The public
+ * page (home.vn.ua, built with SITE_FULL_URL) shows the same lab pages in its "lab" view and
+ * reads the same endpoints at the home backend's own address, which answers only inside the
+ * home network (README, Switching views).
+ */
+export function apiUrl(path: string): string {
+  const base = typeof __PUBLIC_SITE__ === 'undefined' ? null : __PUBLIC_SITE__?.fullUrl
+  return base ? `${base.replace(/\/+$/, '')}${path}` : path
+}
+
+/** Endpoint (see apiUrl) that makes the backend's polling sources (inventory, Proxmox, containers, service checks) run at once. */
 export const REFRESH_URL = '/api/refresh'
 export const REFRESH_TIMEOUT_MS = 5_000
 
 /**
- * Same-origin Server-Sent Events stream of the backend; the SSE `event:` field names the
+ * Server-Sent Events stream (see apiUrl) of the backend; the SSE `event:` field names the
  * source (`arp`, ...). The app holds one connection to it.
  */
 export const STREAM_URL = '/api/stream'
@@ -27,3 +38,5 @@ export const SITE_URL = '/site.json'
 export const REACH_TIMEOUT_MS = 3_000
 /** While the stream stays lost, the full page checks again this often. */
 export const REACH_RETRY_MS = 10_000
+/** How long the full page, opened at its own address, waits for the public page before it opens itself. */
+export const LEAVE_TIMEOUT_MS = 1_500

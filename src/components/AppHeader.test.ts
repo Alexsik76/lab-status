@@ -19,6 +19,12 @@ describe('AppHeader', () => {
     expect(view.attributes('aria-checked')).toBe('true')
   })
 
+  it('embedded in the public page, the view switch only asks to leave the lab view', async () => {
+    const wrapper = mount(AppHeader, { props: { ...props, embedded: true } })
+    await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
+    expect(wrapper.emitted('public')).toHaveLength(1)
+  })
+
   it('shows the summary and links the four pages in order', () => {
     const wrapper = mount(AppHeader, { props })
     expect(wrapper.text()).toContain('6 machines · 8 guests (1 stopped) · 28 containers')
