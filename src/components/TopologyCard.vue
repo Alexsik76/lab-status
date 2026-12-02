@@ -15,7 +15,6 @@ import {
   drawsJack,
   jackBandHeight,
   portShape,
-  titleBadge,
   styleColor,
   type PlacedNode,
 } from '../presentation/topologyLayout'
@@ -25,7 +24,7 @@ import TopologyJack from './TopologyJack.vue'
 
 /**
  * One device on the topology: an HTML card at its ELK position. A Hosts machine links to its
- * tile on the Hosts page, shows its state beside the name and a counts (and load) row; other
+ * tile on the Hosts page, shows its state as a dot beside the name (the word is the tooltip) and a counts (and load) row; other
  * devices show their ARP presence beside the name when the router knows it. Switch-like devices draw their cabled ports as jacks on the edges.
  */
 const props = defineProps<{
@@ -82,8 +81,6 @@ const containerCount = computed(() => {
 
 /** The rows and paddings are the ones `cardSize` gave ELK: every row has its fixed height. */
 const lines = computed(() => cardLines(props.node))
-/** Full badge on wide cards; elsewhere the dot, so the name keeps its room. */
-const badge = computed(() => titleBadge(props.placed.width))
 const bodyStyle = computed(() => ({
   paddingTop: `${CARD_PADDING_Y + jackBandHeight(props.node, 'NORTH')}px`,
   paddingBottom: `${CARD_PADDING_Y + jackBandHeight(props.node, 'SOUTH')}px`,
@@ -142,12 +139,12 @@ const jacks = computed(() =>
     @focusout="endTrace"
   >
     <span v-if="href" class="link-mark" aria-hidden="true">↗</span>
-    <div class="card-body" :class="`body-${badge}`" :style="bodyStyle">
+    <div class="card-body" :style="bodyStyle">
       <div
         v-for="line in lines"
         :key="line"
         class="card-line"
-        :class="[`line-${line}`, line === 'title' ? `badge-${badge}` : '']"
+        :class="`line-${line}`"
         :style="{ height: `${CARD_LINE_HEIGHT[line]}px` }"
       >
         <template v-if="line === 'title'">
@@ -163,7 +160,7 @@ const jacks = computed(() =>
           <StateBadge
             v-if="node.isMachine || state"
             :state="state ?? 'unknown'"
-            :variant="badge === 'full' ? 'machine' : 'dot'"
+            variant="dot"
             class="card-state"
           />
         </template>
@@ -313,8 +310,8 @@ const jacks = computed(() =>
 .card-body {
   box-sizing: border-box;
   height: 100%;
-  padding-left: var(--space-lg);
-  padding-right: var(--space-lg);
+  padding-left: var(--space-md);
+  padding-right: var(--space-md);
   display: flex;
   flex-direction: column;
 }
@@ -362,10 +359,13 @@ const jacks = computed(() =>
   overflow: hidden;
   text-overflow: ellipsis;
   font-family: var(--font-sans);
-  font-size: var(--text-2xl);
+  font-size: var(--text-xl);
   font-weight: 600;
   color: var(--color-text-host);
   transition: color 0.12s ease;
+}
+.line-title {
+  gap: 5px;
 }
 .line-sub {
   color: var(--color-text-muted);
@@ -376,21 +376,6 @@ const jacks = computed(() =>
 .line-summary {
   font-size: var(--text-2xs);
   color: var(--color-text-muted);
-}
-.badge-full .card-state {
-  margin-right: -6px;
-}
-/* Ordinary cards: the state is a dot; a slightly smaller name, tighter gaps and side padding
-   leave room for a 16-character name (see FULL_BADGE_MIN_WIDTH). Heights are unchanged. */
-.body-dot {
-  padding-left: var(--space-md);
-  padding-right: var(--space-md);
-}
-.badge-dot {
-  gap: 5px;
-}
-.badge-dot .card-name {
-  font-size: var(--text-xl);
 }
 .line-load {
   font-size: var(--text-2xs);

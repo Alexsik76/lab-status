@@ -234,7 +234,10 @@ starting y with `elk.layered.layering.strategy: INTERACTIVE`, cards top-aligned 
 from a member of the row above holds each wrapped member in its row (no cable has its id,
 nothing is drawn). Each cable runs from the shallower device in a BFS over the cables from the
 router (port on its SOUTH side) to the deeper one (NORTH side). ELK `layered`, direction
-`DOWN`, orthogonal edge routing, node placement `BRANDES_KOEPF`, node spacing 20. Measured on
+`DOWN`, orthogonal edge routing, node placement `NETWORK_SIMPLEX` (each card as close as it can be to
+the cards it is cabled to: a switch sits over its devices, its downlinks drop almost straight;
+`BRANDES_KOEPF` on a synthetic lab of five switches, four hypervisors and seven cameras: 1.9x
+the cable length, 56 bends instead of 50, 18 % taller), node spacing 20. Measured on
 the live lab: about 3350 x 1320 px (the earlier role tiers: about 3500 x 1800 px with a band of
 empty space under the access points; `SIMPLE` placement: twice the cable length and bends). No post-compaction: it pulls every
 card up on its own and breaks the rows into stairs. Switch-like devices keep their port order (`FIXED_ORDER`, pitch 42 px, card width
@@ -279,10 +282,8 @@ page width, never above 1 and not below 0.3 ("Whole", the default), or drawn at 
 choice is remembered in local storage.
 
 **Cards.** A stack of single-line rows of fixed height: icon and name, model (else role),
-primary IP. The state sits beside the name: as the full badge on cards wide enough for it
-next to a 16-character name (`FULL_BADGE_MIN_WIDTH`, i.e. switches with a jack row), and as a
-coloured dot elsewhere (the word in its tooltip and for screen readers), so the name of an
-ordinary 190 px card stays readable. Hosts machines show their state there and add a row with guest and
+primary IP. The state sits beside the name as a coloured dot on every card (the word in its
+tooltip and for screen readers), so the name of an ordinary 190 px card stays readable. Hosts machines show their state there and add a row with guest and
 container counts and, when Proxmox reports them, a row with current CPU / memory. Other
 devices show the router's ARP presence (online / unreachable) beside the name when the router
 knows one of their MACs. The

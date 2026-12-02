@@ -119,16 +119,15 @@ describe('TopologyCard height = the size given to ELK', () => {
     expect(state.attributes('title')).toBe('online')
     expect(state.find('.sr-only').text()).toBe('online')
     expect(state.find('.status-text').exists()).toBe(false)
-    expect(wrapper.find('.line-title').classes()).toContain('badge-dot')
     expect(wrapper.find('.card-name').attributes('title')).toBe('node-alpha')
   })
 
-  it('keeps the full badge on a wide switch card', () => {
+  it('shows the state as a dot on a wide switch card too', () => {
     const { wrapper } = renderedHeight(nodeOf('sw-core-01'), { presence: 'down' })
     const state = wrapper.find('.line-title .state')
-    expect(state.classes()).toContain('variant-machine')
-    expect(state.text()).toBe('unreachable')
-    expect(wrapper.find('.line-title').classes()).toContain('badge-full')
+    expect(state.classes()).toContain('variant-dot')
+    expect(state.attributes('title')).toBe('unreachable')
+    expect(state.find('.status-text').exists()).toBe(false)
   })
 
   it('marks only a card that links to the Hosts page with the arrow, outside the sized rows', () => {

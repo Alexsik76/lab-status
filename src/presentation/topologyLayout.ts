@@ -62,7 +62,7 @@ export const WIFI_CARD_WIDTH = 150
 export type CardLine = 'title' | 'sub' | 'ip' | 'summary' | 'load'
 
 export const CARD_LINE_HEIGHT: Readonly<Record<CardLine, number>> = {
-  /** Icon, name and the state badge. */
+  /** Icon, name and the state dot (the state word is its tooltip). */
   title: 22,
   /** Model, else role. */
   sub: 15,
@@ -88,18 +88,6 @@ export const JACK_LABEL_GAP = 3
 export const JACK_BAND_HEIGHT = JACK_MAX_HEIGHT / 2 + JACK_LABEL_GAP + JACK_LABEL_HEIGHT + 3
 /** A radio port's label takes two lines (SSID, then channel / off / down). */
 export const RADIO_LABEL_EXTRA = JACK_LABEL_HEIGHT + 1
-
-/**
- * The title row: icon, name and state. The full state badge stays only where it fits beside a
- * 16-character name (about 134 px at 16 px); narrower cards show the state as a dot, with a
- * 15 px name and tighter gaps, so such a name still fits in an ordinary card.
- * Width budget: border 2 + padding 24 + icon 18 + gap 8 + name 134 + gap 8 + badge 101.
- */
-export const FULL_BADGE_MIN_WIDTH = 2 * CARD_BORDER + 24 + 18 + 8 + 134 + 8 + 101
-
-export type TitleBadge = 'full' | 'dot'
-
-export const titleBadge = (cardWidth: number): TitleBadge => (cardWidth >= FULL_BADGE_MIN_WIDTH ? 'full' : 'dot')
 
 export interface CardSize {
   width: number
@@ -205,7 +193,9 @@ export const LAYOUT_OPTIONS: Readonly<Record<string, string>> = {
   'elk.spacing.edgeNode': '26',
   'elk.layered.spacing.edgeEdgeBetweenLayers': '14',
   'elk.layered.spacing.edgeNodeBetweenLayers': '26',
-  'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF',
+  // Each card as close as it can be to the cards it is cabled to: a switch sits over its
+  // devices and its downlinks drop almost straight (BRANDES_KOEPF: about twice the cable length).
+  'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
   // Rows come from the tiers (`layerRows`), handed over as each card's starting y.
   'elk.layered.layering.strategy': 'INTERACTIVE',
   'elk.layered.crossingMinimization.greedySwitch.type': 'TWO_SIDED',
