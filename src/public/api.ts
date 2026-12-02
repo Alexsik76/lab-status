@@ -38,7 +38,12 @@ export function parsePublic(body: unknown): PublicDocument {
     })
   }
   const c = obj(raw.counts) ?? {}
-  const counts: PublicCounts = { machines: count(c.machines), guests: count(c.guests), containers: count(c.containers) }
+  const counts: PublicCounts = {
+    machines: count(c.machines),
+    guests: count(c.guests),
+    stoppedGuests: count(c.stoppedGuests),
+    containers: count(c.containers),
+  }
   return { tiles, counts, updatedAt: str(raw.updatedAt), panels: parsePanels(raw.panels) }
 }
 
@@ -118,7 +123,7 @@ export async function fetchPublic(signal?: AbortSignal): Promise<PublicDocument>
   return parsePublic(await response.json())
 }
 
-/** The line under the title: "5 machines · 8 guests · 22 containers". */
+/** The line under the title: "5 machines · 8 guests (1 stopped) · 22 containers", as in the lab view. */
 export function countsLine(counts: PublicCounts): string {
-  return t().publicPage.counts(counts.machines, counts.guests, counts.containers)
+  return t().publicPage.counts(counts.machines, counts.guests, counts.stoppedGuests, counts.containers)
 }

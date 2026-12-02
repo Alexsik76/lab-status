@@ -708,10 +708,17 @@ URL are not shown (a letter instead); uploaded images and bundled icons are.
 ```
 { "tiles":     [{ "id", "name", "icon", "col", "row", "check", "publicUrl",
                   "status": { "up", "ms", "since" } | null }],
-  "counts":    { "machines", "guests", "containers" },
+  "counts":    { "machines", "guests", "stoppedGuests", "containers" },
   "updatedAt": ISO time of the last tile check round, or null,
   "panels":    see [Information panels](#information-panels) }
 ```
+
+`counts` follows the lab view's header (servers, the guests on them, the containers placed in
+those guests or on a server; objects in reserve left out), so the line under the title is the
+same in both views; both views show the document's line. A guest counts as stopped when Proxmox
+lists it by name as not running, when Proxmox does not list it and NetBox marks it offline, or
+when its server's Proxmox node is offline (service checks and ARP, which the Hosts page also
+weighs, are not used).
 
 `icon` is a bundled icon's slug or an uploaded image, else null. `status` is the tile's
 reachability check reduced to its result (no HTTP code, no error text);

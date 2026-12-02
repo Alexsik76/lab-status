@@ -23,9 +23,17 @@ async def public_document(inventory: InventorySource, tiles: TilesSource, hub: S
     sends to the public page's service, and what GET /api/public answers on the internal
     port. Upstream reads happen at most once per source period (cached otherwise)."""
     _, (tile_list, checks) = await asyncio.gather(inventory.ensure_fresh(), tiles.latest())
-    document = build_public(inventory.parts.inventory, tile_list, checks, iso(tiles.updated_at))
-    document["panels"] = await _panels(hub)
+    panels = await _panels(hub)
+    document = build_public(inventory.parts.inventory, tile_list, checks, iso(tiles.updated_at), _resources(hub))
+    document["panels"] = panels
     return document
+
+
+def _resources(hub: StreamHub) -> list[dict[str, object]] | None:
+    """The Proxmox cluster resources (guest and node states for the stopped-guest count)."""
+    source = next((s for s in hub.sources if s.name == "proxmox" and isinstance(s, PollingSource)), None)
+    data = source.data if source is not None and source.has_data else None
+    return data if isinstance(data, list) else None
 
 
 async def _panels(hub: StreamHub) -> dict[str, object]:

@@ -28,6 +28,8 @@ export interface PublicTile {
 export interface PublicCounts {
   machines: number | null
   guests: number | null
+  /** Guests not running (Proxmox, NetBox), counted like the lab view's header; null on an older document. */
+  stoppedGuests: number | null
   containers: number | null
 }
 

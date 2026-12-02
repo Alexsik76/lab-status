@@ -80,7 +80,11 @@ const labOn = computed(() => (showLab.value ? labState.value : null))
 /** The tiles come from home once its list has arrived; until then the public ones stay. */
 const labHome = computed(() => (labOn.value?.tiles.loaded.value ? labOn.value : null))
 
-/* The information panels: the public document's, replaced one by one by home's own. */
+/*
+ * The information panels come from the public document in both views: it is the same data, sent
+ * live (at most a second behind), so switching views changes nothing in them. Home's own panels
+ * stand in only when that document is missing or has stopped arriving.
+ */
 const publicPanels = computed<PanelViews>(() => {
   const p = doc.value?.panels
   const now = new Date(clock.value)
@@ -92,17 +96,11 @@ const publicPanels = computed<PanelViews>(() => {
   }
 })
 const panels = computed<PanelViews>(() => {
-  const pub = publicPanels.value
   const own = labOn.value?.panels.value
-  if (!own) return pub
-  return {
-    wan: own.wan ?? pub.wan,
-    proxmox: own.proxmox ?? pub.proxmox,
-    truenas: own.truenas ?? pub.truenas,
-    power: own.power ?? pub.power,
-  }
+  return own && (!doc.value || homeLost.value) ? own : publicPanels.value
 })
 
+/** The counts line, from the public document in both views (counted by the lab view's rules); home's own without it. */
 const summary = computed(() => (doc.value ? countsLine(doc.value.counts) : ''))
 
 /*
@@ -162,7 +160,7 @@ const header = computed(() => labOn.value?.header.value ?? null)
       embedded
       :page="labOn?.page.value ?? 'home'"
       :counts="header?.counts ?? null"
-      :summary-text="header ? undefined : summary || null"
+      :summary-text="summary || (header ? undefined : null)"
       :refreshing="header?.refreshing ?? false"
       :updated-at="header?.updatedAt ?? null"
       :statuses="header?.statuses"
