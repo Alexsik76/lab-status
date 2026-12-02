@@ -783,10 +783,14 @@ while it is not shown, so the counts after it do not move.
   reachable; once the switch has hidden (home lost, `offline`, the live feed closed) and
   appears again, the lab view comes on again.
 
-  While the lab view is on and the page is visible, the tile list is read again every 5 s
-  (3 s timeout; at once when the page becomes visible again): the browser's `offline` event
-  does not come everywhere when a VPN goes down. A read that fails leaves the lab view in
-  place, without a notice; in the public view nothing is read. The lab view's page switch
+  While the lab view is on, the page makes no periodic request to home: the lab's pages hold
+  the event stream, which notices a lost connection within seconds (the browser's `offline`
+  event does not come everywhere when a VPN goes down). When the stream is lost, and every
+  5 s while it stays lost, the tile list is read once (3 s timeout): an answer keeps the lab
+  view (the backend is restarting, the stream returns by itself), a failed read leaves it,
+  without a notice. A request every few seconds is deliberately not used: in Firefox each
+  such request from the public origin broke the stream's connection. In the public view
+  nothing is read. The lab view's page switch
   keeps its place in the header while the view is off (hidden, without addresses; on a
   narrow screen its row is given back), so the header and the tiles do not move.
 
