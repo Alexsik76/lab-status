@@ -16,6 +16,7 @@ import { tileView, type TileLiveContext } from '../presentation/tileLive'
 import type { TileCheck } from '../types/tiles'
 import type { PublicTile } from '../types/public'
 import { countsLine } from './api'
+import { fetchSite, type SiteLinks } from '../site'
 import { useLabView } from './useLabView'
 import { usePublicFeed } from './usePublicFeed'
 
@@ -37,8 +38,14 @@ const { doc, failed, homeLost, atHome, clock } = usePublicFeed({
 const labView = useLabView(atHome)
 const { fullUrl, available, lab, switchKey, labFailed, toggleView, forceCheck, checkHome, toast } = labView
 
-/** The lab's pages, once their chunk has arrived; the public view stays until then. */
+/**
+ * The lab's pages, once their chunk has arrived, and the stack's addresses they need, read from
+ * home each time the lab view comes on and before the pages are mounted: once they hold the
+ * event stream, no other request to home is started beside it. The public view stays until both
+ * are there.
+ */
 const LabApp = shallowRef<Component | null>(null)
+const labLinks = shallowRef<SiteLinks | null>(null)
 let labAppAsked = false
 watch(
   available,
@@ -57,7 +64,17 @@ watch(
   },
   { immediate: true },
 )
-const showLab = computed(() => lab.value && LabApp.value !== null)
+watch(
+  lab,
+  async (on) => {
+    labLinks.value = null
+    if (!on) return
+    const links = await fetchSite()
+    if (lab.value) labLinks.value = links
+  },
+  { immediate: true },
+)
+const showLab = computed(() => lab.value && LabApp.value !== null && labLinks.value !== null)
 
 /* The information panels, read-only. */
 const panels = computed(() => {
@@ -138,7 +155,7 @@ const pulse = computed(() => (homeLost.value ? null : doc.value?.updatedAt ?? nu
 </script>
 
 <template>
-  <component :is="LabApp" v-if="showLab" embedded @public="toggleView" @lost="checkHome" />
+  <component :is="LabApp" v-if="showLab && labLinks" embedded :links="labLinks" @public="toggleView" @lost="checkHome" />
   <main v-else class="page-frame public-app">
     <header class="header-bar">
       <div class="header-bar-left">

@@ -789,8 +789,9 @@ while it is not shown, so the counts after it do not move.
   5 s while it stays lost, the tile list is read once (3 s timeout): an answer keeps the lab
   view (the backend is restarting, the stream returns by itself), a failed read leaves it,
   without a notice. A request every few seconds is deliberately not used: in Firefox each
-  such request from the public origin broke the stream's connection. In the public view
-  nothing is read. The lab view's page switch
+  such request from the public origin broke the stream's connection. For the same reason the
+  stack's addresses (`/site.json`) are read by the public page before the lab's pages are
+  mounted, not by those pages beside their opening stream. In the public view nothing is read. The lab view's page switch
   keeps its place in the header while the view is off (hidden, without addresses; on a
   narrow screen its row is given back), so the header and the tiles do not move.
 
