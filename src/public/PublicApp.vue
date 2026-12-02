@@ -97,9 +97,17 @@ const cards = computed(() =>
           <ViewSwitch v-if="available" :key="switchKey" :current="lab ? 'lab' : 'public'" :href="fullUrl ?? ''" @go="toggleView" />
         </HeaderTitle>
       </div>
-      <Transition name="lab-fade">
-        <PageSwitch v-if="lab" class="header-bar-pages lab-pages" current="home" :hrefs="labPages" :aria-label="t().publicPage.lab.label" />
-      </Transition>
+      <!-- Always in place (without addresses while public), so the header does not move when the lab view comes or goes. -->
+      <PageSwitch
+        v-if="fullUrl"
+        class="header-bar-pages lab-pages"
+        :class="{ 'is-idle': !lab }"
+        current="home"
+        :hrefs="lab ? labPages : {}"
+        :aria-label="t().publicPage.lab.label"
+        :aria-hidden="lab ? undefined : 'true'"
+        :inert="!lab"
+      />
       <div class="header-bar-right">
         <LangSwitch />
       </div>
@@ -214,6 +222,20 @@ const cards = computed(() =>
 .lab-fade-enter-from,
 .lab-fade-leave-to {
   opacity: 0;
+}
+
+/* The lab view's page switch keeps its place while the view is off; on a narrow screen it has a row of its own, given back. */
+.lab-pages {
+  transition: opacity 0.2s ease, visibility 0.2s;
+}
+.lab-pages.is-idle {
+  visibility: hidden;
+  opacity: 0;
+}
+@media (max-width: 900px) {
+  .lab-pages.is-idle {
+    display: none;
+  }
 }
 
 /* The lab view: "Edit" above the grid, as on the full page's Home. */

@@ -28,11 +28,18 @@ import { fetchLabTiles, labSeen, rememberLab, type LabTile } from './lab'
  * public while home stays reachable; once home is lost and reached again, it comes on again.
  * A read that fails on its own says nothing: the switch stays on "public", and moving it by
  * hand tries again and gives the notice.
+ *
+ * While the lab view is on (and the page is visible), the tile list is read again every few
+ * seconds: the browser's `offline` event does not come everywhere when a VPN goes down. A
+ * read that fails leaves the lab view in place, so no dead links stay on the page.
  */
 /** A switch moved by hand waits longer than the silent check on load (a phone just joined Wi-Fi). */
 const LAB_MANUAL_TIMEOUT_MS = 8_000
 /** The check asked for by hand may wait on the browser's permission prompt: a long timeout. */
 const LAB_FORCED_TIMEOUT_MS = 60_000
+/** While the lab view is on: the pause between two reads of the tile list, and how long one may take. */
+export const LAB_WATCH_MS = 5_000
+const LAB_WATCH_TIMEOUT_MS = 3_000
 /** How long a message of the check by hand stays at the bottom of the page. */
 export const LAB_TOAST_MS = 4_000
 
@@ -161,6 +168,42 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
     }
   }
 
+  /** The watch of the lab view: one read after each pause while the view is on and the page is visible. */
+  let watchTimer: ReturnType<typeof setTimeout> | null = null
+  let watching = false
+  function stopWatch(): void {
+    if (watchTimer !== null) clearTimeout(watchTimer)
+    watchTimer = null
+  }
+  function scheduleWatch(ms = LAB_WATCH_MS): void {
+    stopWatch()
+    if (lab.value && !document.hidden) watchTimer = setTimeout(() => void watchOnce(), ms)
+  }
+  async function watchOnce(): Promise<void> {
+    watchTimer = null
+    if (!fullUrl || watching || !lab.value) return
+    watching = true
+    const round = labRound
+    try {
+      const tiles = await fetchLabTiles(fullUrl, fetch, LAB_WATCH_TIMEOUT_MS)
+      if (round === labRound && lab.value) labTiles.value = tiles
+    } catch {
+      if (round === labRound && lab.value) {
+        reachedDirectly.value = false
+        leaveLab()
+      }
+    } finally {
+      watching = false
+      scheduleWatch()
+    }
+  }
+  watch(lab, () => scheduleWatch())
+  /** Back to a visible page: check at once instead of showing links that may be dead. */
+  function onVisibility(): void {
+    if (document.hidden) stopWatch()
+    else scheduleWatch(0)
+  }
+
   watch(available, (yes) => {
     if (!yes) {
       keptPublic = false
@@ -171,9 +214,14 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
   function onOffline(): void {
     reachedDirectly.value = false
   }
-  onMounted(() => window.addEventListener('offline', onOffline))
+  onMounted(() => {
+    window.addEventListener('offline', onOffline)
+    document.addEventListener('visibilitychange', onVisibility)
+  })
   onUnmounted(() => {
     window.removeEventListener('offline', onOffline)
+    document.removeEventListener('visibilitychange', onVisibility)
+    stopWatch()
     if (toastTimer !== null) clearTimeout(toastTimer)
   })
 
