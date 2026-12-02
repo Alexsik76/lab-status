@@ -311,6 +311,9 @@ export function truenasView(
   now: Date,
 ): TrueNasView | null {
   if (!pools) {
+    // No data and no status: the backend does not run this source, so there is no panel
+    // (not even an "unknown" one while the stream is down).
+    if (!status) return null
     const failed = errorBadge(status, false, online)
     return failed ? { badge: failed, pools: [], scrub: '' } : null
   }

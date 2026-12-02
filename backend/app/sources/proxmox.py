@@ -3,6 +3,12 @@
 Two polling sources share one API client: `proxmox` (`cluster/resources`, the `data` array
 unchanged) and `metrics` (`nodes/<node>/rrddata?timeframe=hour&cf=AVERAGE` for every node of
 the latest cluster resources, as `{node: points}`).
+
+A third, optional one feeds the storage panel where the pools live on a Proxmox node instead
+of a TrueNAS: `truenas` (the storage pools' event, named after its first source, and in the
+same shape, see sources/truenas.py) lists the storages named in `PROXMOX_POOLS` from the
+cluster resources: `size` and `allocated` are the storage's `maxdisk` and `disk`, `healthy` is
+whether Proxmox reports it `available`; the disk count and the scrub date are unknown (null).
 """
 
 import asyncio
@@ -110,11 +116,65 @@ class ProxmoxMetricsSource(PollingSource):
             return []
 
 
-def proxmox_sources(settings: Proxmox, client: httpx.AsyncClient) -> list[PollingSource]:
-    """Both sources, or none when Proxmox is not configured."""
+def storage_pools(resources: list[Json], names: tuple[str, ...]) -> list[dict[str, Any]]:
+    """The named storages as pools, in the given order. A shared storage is listed once per
+    node: the largest entry is kept. A storage Proxmox does not list is an unhealthy pool
+    without sizes."""
+    pools = []
+    for name in names:
+        best: Json = None
+        for item in resources:
+            if not isinstance(item, dict) or item.get("type") != "storage" or item.get("storage") != name:
+                continue
+            if best is None or (_size(item.get("maxdisk")) or 0) > (_size(best.get("maxdisk")) or 0):
+                best = item
+        status = best.get("status") if best is not None and isinstance(best.get("status"), str) else None
+        pools.append(
+            {
+                "name": name,
+                "status": status,
+                "healthy": status == "available",
+                "size": _size(best.get("maxdisk")) if best is not None else None,
+                "allocated": _size(best.get("disk")) if best is not None else None,
+                "disks": None,
+                "scrubAt": None,
+            }
+        )
+    return pools
+
+
+def _size(value: Any) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return int(value)
+
+
+class ProxmoxPoolsSource(PollingSource):
+    """The storage panel's pools, taken from the cluster resources (no request of its own
+    while those are fresh)."""
+
+    def __init__(self, resources: ProxmoxResourcesSource, names: tuple[str, ...], period_s: float = 15.0) -> None:
+        super().__init__("truenas", period_s)
+        self._resources = resources
+        self._names = names
+
+    async def fetch(self) -> dict[str, Any]:
+        await self._resources.ensure_fresh()
+        if not self._resources.has_data:
+            raise ProxmoxError(self._resources.error or "Proxmox has no data yet.")
+        return {"pools": storage_pools(self._resources.data, self._names)}
+
+
+def proxmox_sources(settings: Proxmox, client: httpx.AsyncClient, pools: bool = True) -> list[PollingSource]:
+    """The resources and metrics sources, plus the pools source when `PROXMOX_POOLS` names
+    storages (and `pools` allows it: a configured TrueNAS keeps the event); none when Proxmox
+    is not configured."""
     if not settings.enabled:
         return []
     api = ProxmoxClient(settings, client)
     resources = ProxmoxResourcesSource(api, settings.period_s)
     metrics = ProxmoxMetricsSource(api, resources, settings.metrics_period_s)
-    return [resources, metrics]
+    sources: list[PollingSource] = [resources, metrics]
+    if pools and settings.pools:
+        sources.append(ProxmoxPoolsSource(resources, settings.pools, settings.period_s))
+    return sources

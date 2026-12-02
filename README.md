@@ -99,6 +99,7 @@ Error texts are short, fixed messages that name the failing system and the kind 
 |---|---|---|---|
 | `inventory` | NetBox: the page's GraphQL query and REST services, virtual machines, devices, MAC addresses, cables, interfaces, VLANs; all concurrently, each data set once | 300 s (`INVENTORY_PERIOD_S`) | the GraphQL `data` object unchanged, plus the key `topology` (below) |
 | `proxmox` | `cluster/resources` | 15 s (`PROXMOX_PERIOD_S`) | the Proxmox `data` array unchanged |
+| `truenas` (from Proxmox) | the storages named in `PROXMOX_POOLS`, taken from the `proxmox` source's cluster resources; only without a configured TrueNAS | 15 s (`PROXMOX_PERIOD_S`), no request of its own | `{pools}` as the TrueNAS source's, `disks` and `scrubAt` null |
 | `metrics` | `nodes/<node>/rrddata?timeframe=hour&cf=AVERAGE` for every node of the latest cluster resources, concurrently | 60 s (`PROXMOX_METRICS_PERIOD_S`), and at once when the node set changes | `{node: points}`; a node that fails gets `[]` |
 | `wifi` | RouterOS API: `print` of six legacy CAPsMAN menus on one short session (see [Wi-Fi source](#wi-fi-source)) | 15 s, and at once when the NetBox MAC directory or device names change | `{networks, aps, radios, clients}` |
 | `zigbee` | Home Assistant: one short WebSocket connection (see [Zigbee source](#zigbee-source)) | 60 s, and at once when the coordinator's NetBox device changes | `{coordinator, devices}` |
@@ -491,6 +492,7 @@ servers are shown as they are.
 | `PROXMOX_URL` | api | Proxmox VE base URL, e.g. `https://192.0.2.11:8006` (TLS is not verified: self-signed certificates work) |
 | `PROXMOX_TOKEN` | api | Proxmox API token, e.g. `user@realm!token=uuid`; Proxmox data is off unless both are set |
 | `PROXMOX_PERIOD_S` / `PROXMOX_METRICS_PERIOD_S` | api | optional: polling periods, default `15` / `60` |
+| `PROXMOX_POOLS` | api | optional: names of Proxmox storages, comma-separated, shown as pools on the storage panel (and on a tile with the storage widget) where the pools live on a Proxmox node: size and use are the storage's `maxdisk` and `disk`, a storage that is not `available` is shown as failed; the disk count and the scrub date are not known this way. Ignored while a TrueNAS is configured (`TRUENAS_URL` and `TRUENAS_TOKEN`) |
 | `NETBOX_PUBLIC_URL` | api | optional: NetBox UI base URL, for links on the ARP page |
 | `SERVICE_CHECK_EXCLUDE` | api | optional: comma-separated check names (`parent/service`) never checked |
 | `SERVICES_PERIOD_S` | api | optional: period of the full round of service checks, default `180` |

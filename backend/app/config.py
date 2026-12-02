@@ -85,6 +85,15 @@ class Proxmox(_Group):
     token: str = ""
     period_s: float = 15.0
     metrics_period_s: float = 60.0
+    #: Names of the Proxmox storages shown as pools on the storage panel (see sources/proxmox.py).
+    pools: Annotated[tuple[str, ...], NoDecode] = ()
+
+    @field_validator("pools", mode="before")
+    @classmethod
+    def _names(cls, value: object) -> object:
+        if isinstance(value, str):
+            return tuple(dict.fromkeys(part.strip() for part in value.split(",") if part.strip()))
+        return value
 
     @property
     def enabled(self) -> bool:

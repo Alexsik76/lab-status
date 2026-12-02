@@ -125,7 +125,7 @@ async def build(settings: Settings) -> Backend:
             zigbee,
             tiles,
             *panels,
-            *proxmox_sources(settings.proxmox, await http()),
+            *proxmox_sources(settings.proxmox, await http(), pools=not settings.truenas.enabled),
             *containers,
         ],
         grace_s=settings.stream.grace_s,
