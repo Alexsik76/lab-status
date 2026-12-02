@@ -81,9 +81,9 @@ const labOn = computed(() => (showLab.value ? labState.value : null))
 const labHome = computed(() => (labOn.value?.tiles.loaded.value ? labOn.value : null))
 
 /*
- * The information panels: the public document's, each replaced by home's own once that has its
- * data (a panel that is still waiting, or whose stream is still opening, would show empty or
- * "unknown" for a moment: that blink is avoided). Back to public, the document's again.
+ * The information panels come from the public document in both views: it is the same data, sent
+ * live (at most a second behind), so switching views changes nothing in them. Home's own panels
+ * stand in only when that document is missing or has stopped arriving.
  */
 const publicPanels = computed<PanelViews>(() => {
   const p = doc.value?.panels
@@ -96,14 +96,8 @@ const publicPanels = computed<PanelViews>(() => {
   }
 })
 const panels = computed<PanelViews>(() => {
-  const pub = publicPanels.value
-  const state = labOn.value
-  if (!state) return pub
-  const own = state.panels.value
-  const ready = state.panelsReady.value
-  // A panel the public document does not have is home's own from the start (its waiting state included).
-  const pick = <K extends keyof PanelViews>(key: K): PanelViews[K] => (ready[key] || !pub[key] ? own[key] ?? pub[key] : pub[key])
-  return { wan: pick('wan'), proxmox: pick('proxmox'), truenas: pick('truenas'), power: pick('power') }
+  const own = labOn.value?.panels.value
+  return own && (!doc.value || homeLost.value) ? own : publicPanels.value
 })
 
 const summary = computed(() => (doc.value ? countsLine(doc.value.counts) : ''))

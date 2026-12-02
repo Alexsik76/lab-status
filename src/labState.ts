@@ -28,8 +28,6 @@ export interface LabState {
   tiles: ReturnType<typeof useTiles>
   tileLive: ComputedRef<TileLiveContext>
   panels: ComputedRef<PanelViews>
-  /** The panels that already show home's own data; the others keep the public document's. */
-  panelsReady: ComputedRef<Record<keyof PanelViews, boolean>>
   editRequested: Readonly<Ref<boolean>>
   header: ComputedRef<{
     counts: TreeCounts | null

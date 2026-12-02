@@ -269,7 +269,6 @@ describe('PublicApp view switch', () => {
       },
       tileLive: computed(() => ({ online: true, containers: null, proxmox: null, zigbee: null, wifi: null, lab: null, sources: null, nas: null })),
       panels: computed(() => ({ wan: null, proxmox: { badge: { tone: 'unknown', text: 'невідомо' }, gauges: [] }, truenas: null, power: null })),
-      panelsReady: ref({ wan: false, proxmox: false, truenas: false, power: false }),
       editRequested: ref(false),
       header: computed(() => ({ counts: { machines: 9, guests: 1, stoppedGuests: 0, containers: 2 }, refreshing: false, updatedAt: null, statuses: {}, streamState: 'open', arpPhase: 'live', arpDisconnected: 0 })),
       refresh: vi.fn(),
@@ -291,13 +290,8 @@ describe('PublicApp view switch', () => {
       expect(wrapper.findAll('.tiles-toolbar .tb-btn').map((b) => b.text())).toContain('Змінити')
       expect(wrapper.find('.header-bar-pages').classes()).not.toContain('is-idle')
       expect(wrapper.text()).toContain('9 машин')
-      // Home's own Proxmox panel has no data yet: the public one stays (no empty panel for a moment).
+      // The panels stay the public document's: the same data, so nothing blinks on the switch.
       expect(wrapper.findAll('.panel-proxmox .gauge')).toHaveLength(3)
-      ;(globalThis as Record<string, any>).__LAB_STATE__.panelsReady.value = { wan: false, proxmox: true, truenas: false, power: false }
-      await flushPromises()
-      expect(wrapper.findAll('.panel-proxmox .gauge')).toHaveLength(0)
-      ;(globalThis as Record<string, any>).__LAB_STATE__.panelsReady.value = { wan: false, proxmox: false, truenas: false, power: false }
-      await flushPromises()
       // The editor works on the same grid.
       await wrapper.findAll('.tb-btn').find((b) => b.text() === 'Змінити')!.trigger('click')
       expect(wrapper.findAll('.tiles-grid .tile').every((el) => before.includes(el.element) || el.text().includes('secret'))).toBe(true)
