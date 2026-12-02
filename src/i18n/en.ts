@@ -341,7 +341,6 @@ export const en: Messages = {
   },
 
   publicPage: {
-    homeLost: (since) => `Home is offline${since ? ` since ${since}` : ''}. Showing the last data received.`,
     unavailable: 'Data is temporarily unavailable.',
     noTiles: 'No tiles.',
     services: 'Services',

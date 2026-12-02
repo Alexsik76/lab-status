@@ -26,7 +26,7 @@ import { usePublicFeed } from './usePublicFeed'
  * Totals without names in the header. The data comes live from this site's own service
  * (`/live`, a WebSocket relayed from home); GET /api/public only when the feed cannot open.
  */
-const { doc, failed, homeLost, lostSince, atHome, clock } = usePublicFeed({
+const { doc, failed, homeLost, atHome, clock } = usePublicFeed({
   away: () => void labView.tryFallback(),
 })
 const labView = useLabView(atHome)
@@ -135,9 +135,6 @@ const cards = computed(() =>
     <p v-if="labFailed" class="notice home-lost lab-failed" role="status">
       {{ t().publicPage.lab.failed }}
       <a :href="fullBase" target="_blank" rel="noopener noreferrer">{{ t().publicPage.lab.openFull }}</a>
-    </p>
-    <p v-if="homeLost" class="notice home-lost" role="status">
-      {{ t().publicPage.homeLost(lostSince || null) }}
     </p>
 
     <InfoPanels v-bind="panels" />

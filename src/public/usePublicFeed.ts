@@ -10,8 +10,6 @@ export function usePublicFeed(hooks: { away(): void }) {
 
   /* Home's state as the service reports it, and the time of home's last message. */
   const homeOnline = ref<boolean | null>(null)
-  const offlineSince = ref<Date | null>(null)
-  const lastFromHome = ref<Date | null>(null)
   const lastHeardAt = ref<number | null>(null)
   const atHome = ref(false)
   const clock = ref(Date.now())
@@ -19,19 +17,10 @@ export function usePublicFeed(hooks: { away(): void }) {
     clock.value = Date.now()
   }, 5_000)
 
-  /** "Дім не на зв'язку з HH:MM": the service says so, or home has been silent too long. */
+  /** Home is not connected: the service says so, or home has been silent too long. */
   const homeLost = computed(() => {
     if (homeOnline.value === false) return true
     return homeOnline.value === true && lastHeardAt.value !== null && clock.value - lastHeardAt.value > LIVE_STALE_MS
-  })
-  const lostSince = computed(() => {
-    const since = homeOnline.value === false ? offlineSince.value : null
-    const at = since ?? lastFromHome.value
-    if (!at) return ''
-    const pad = (n: number) => String(n).padStart(2, '0')
-    const sameDay = at.toDateString() === new Date(clock.value).toDateString()
-    const hm = `${pad(at.getHours())}:${pad(at.getMinutes())}`
-    return sameDay ? hm : `${pad(at.getDate())}.${pad(at.getMonth() + 1)} ${hm}`
   })
 
   let feed: { close(): void } | null = null
@@ -61,18 +50,16 @@ export function usePublicFeed(hooks: { away(): void }) {
           doc.value = next
           failed.value = false
         },
-        home(online, since) {
+        home(online) {
           homeOnline.value = online
-          offlineSince.value = since
           if (online) lastHeardAt.value = Date.now()
         },
         here(home) {
           atHome.value = home
           if (!home) hooks.away()
         },
-        alive(sentAt) {
+        alive() {
           lastHeardAt.value = Date.now()
-          if (sentAt) lastFromHome.value = sentAt
         },
         connected(open) {
           if (open) opened = true
@@ -95,5 +82,5 @@ export function usePublicFeed(hooks: { away(): void }) {
     window.removeEventListener('offline', onOffline)
   })
 
-  return { doc, failed, homeLost, lostSince, atHome, clock }
+  return { doc, failed, homeLost, atHome, clock }
 }
