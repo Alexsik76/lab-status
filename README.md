@@ -680,12 +680,22 @@ or the page's markup, not in the data). The one exception is a tile's internet a
 anyway, given by hand for that tile, and carried in the document with its own check result.
 
 **Raised and flat tiles** (one rule for the public page and the full page's Home,
-`src/styles/raised.css`): a raised tile is a link. In the public view, a tile with an internet
-address is raised, marked ↗, and opens that address, also while home is not connected (the
-relay keeps the last document); the other tiles lie flat. In the lab view and on the full page
-every tile is a link. A checked tile that does not answer lies flat and dim, with its red dot
-and "недоступна · N хв"; a click still opens it, since a check can be wrong. While home is not
-connected the public view shows every state as unknown (grey), as the document is not current. No editing, import or export, no other
+`src/styles/raised.css`, `src/presentation/tileTarget.ts`): a raised tile is a link.
+
+- *A published service* (a tile with an internet address) is shown only by that address, in
+  every view: it opens it, its state is that address's check, and the domain is shown under its
+  name. In the status dot's place it has a globe 1.5 times the dot: light blue when home checks
+  it (red when it does not answer, grey when unknown), and on the public page it glows once
+  after each round of checks (not with reduced motion); dim blue when it is not checked (a
+  service that is not home's). It stays a link while home is not connected (the relay keeps the
+  last document).
+- *An internal tile* has the usual dot. In the public view it lies flat; in the lab view and on
+  the full page it links to its own address.
+- A checked tile that does not answer lies flat and dim, with "недоступна · N хв"; a click
+  still opens it, since a check can be wrong. While home is not connected the public view shows
+  every state as unknown (grey), as the document is not current.
+
+No editing, import or export, no other
 pages. The header shows the totals. A tile whose logo is found only by its address (not by its
 name) shows a letter there; choose the icon in the editor to fix that. Icons given as an image
 URL are not shown (a letter instead); uploaded images and bundled icons are.

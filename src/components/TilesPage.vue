@@ -9,6 +9,7 @@ import { resolveIcon, tileWidget } from '../presentation/tileIcons'
 import { tileView, type TileLiveContext } from '../presentation/tileLive'
 import type { Tile, TileChecks } from '../types/tiles'
 import NoticeBanner from './NoticeBanner.vue'
+import { targetCheck, targetDomain, tileGlobe, tileTarget } from '../presentation/tileTarget'
 import TileCard from './TileCard.vue'
 import TileEditor from './TileEditor.vue'
 
@@ -40,12 +41,15 @@ const { gridWrap, fitColumns, placed, rows, gridStyle, cellStyle } = useTileGrid
 
 const now = useTileClock()
 
+/** A published service is shown only by its internet address (src/presentation/tileTarget.ts). */
 const cards = computed(() =>
-  (placed.value ? props.tiles : flowOrder(props.tiles)).map((tile) => ({
-    tile,
-    icon: resolveIcon(tile),
-    view: tileView(tile, props.checks[tile.id], tileWidget(tile), props.live, now.value),
-  })),
+  (placed.value ? props.tiles : flowOrder(props.tiles)).map((tile) => {
+    const href = tileTarget(tile)
+    const globe = tileGlobe(tile)
+    const view = tileView({ ...tile, url: href }, targetCheck(tile, props.checks[tile.id]), tileWidget(tile), props.live, now.value)
+    const text = globe && !view.down && !view.text ? targetDomain(href) : view.text
+    return { tile, href, globe, icon: resolveIcon(tile), view: { ...view, text } }
+  }),
 )
 
 const emptyCells = computed(() => {
@@ -223,7 +227,7 @@ const { exportTiles, importInput, importPlan, importError, onImportFile, applyIm
             'is-target': drag?.moved && drag.id !== card.tile.id && drag.target?.col === card.tile.col && drag.target?.row === card.tile.row,
           }"
           :style="[cellStyle(card.tile.col, card.tile.row), dragStyle(card.tile.id)]"
-          :href="editing ? undefined : card.tile.url"
+          :href="editing ? undefined : card.href"
           :title="editing ? undefined : card.view.title"
           :tabindex="editing ? 0 : undefined"
           :role="editing ? 'button' : undefined"
@@ -236,7 +240,7 @@ const { exportTiles, importInput, importPlan, importError, onImportFile, applyIm
           @pointerdown="onPointerDown($event, card.tile)"
           @keydown="onTileKey($event, card.tile)"
         >
-          <TileCard :name="card.tile.name" :icon="card.icon" :view="card.view" />
+          <TileCard :name="card.tile.name" :icon="card.icon" :view="card.view" :globe="card.globe" />
           <span v-if="editing && card.tile.pinned" :title="t().tiles.pinned" class="tile-pin">⌖</span>
         </component>
       </div>

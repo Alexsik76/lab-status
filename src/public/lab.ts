@@ -1,4 +1,5 @@
 import { gridCell, httpUrl, obj, safeIcon } from '../api/validate'
+import { isInternetUrl } from '../domain/tiles'
 import { readStored, STORAGE_KEYS, writeStored } from '../storage'
 import type { PublicTile, PublicTileStatus } from '../types/public'
 
@@ -19,7 +20,9 @@ export interface LabTile {
   col: number
   row: number
   check: boolean
-  /** The home backend's latest check of the tile's address (`checks` of the answer), when it has one. */
+  /** The internet address, when the tile has one (the page then uses only it). */
+  publicUrl?: string | null
+  /** The home backend's latest check of the tile's target (`checks` of the answer: the internet address's when set), when it has one. */
   status?: PublicTileStatus | null
 }
 
@@ -58,9 +61,14 @@ export function parseLabTiles(body: unknown): LabTile[] {
     const row = cell(t.row)
     if (typeof t.id !== 'string' || !t.id || typeof t.name !== 'string' || !t.name || !url || col === null || row === null) continue
     const check = t.check === true
+    const publicUrl = typeof t.publicUrl === 'string' && isInternetUrl(t.publicUrl) ? t.publicUrl.trim() : null
     const tile: LabTile = { id: t.id, name: t.name, url, icon: safeIcon(t.icon), col, row, check }
+    if (publicUrl) tile.publicUrl = publicUrl
     // Older backends send no `checks`: then the public document's status is used (labCards).
-    if (checks) tile.status = check ? labStatus(checks[t.id], url) : null
+    if (checks) {
+      const result = obj(checks[t.id])
+      tile.status = !check ? null : publicUrl ? labStatus(result?.public, publicUrl) : labStatus(result, url)
+    }
     out.push(tile)
   }
   return out
@@ -93,8 +101,8 @@ export function labCards(lab: readonly LabTile[], publicTiles: readonly PublicTi
   const byId = new Map(publicTiles.map((t) => [t.id, t]))
   return lab.map((t) => {
     const pub = byId.get(t.id)
-    const status = t.status !== undefined ? t.status : pub && !pub.publicUrl ? pub.status : null
-    return { ...t, publicUrl: pub?.publicUrl ?? null, status }
+    const status = t.status !== undefined ? t.status : pub?.status ?? null
+    return { ...t, publicUrl: t.publicUrl ?? pub?.publicUrl ?? null, status }
   })
 }
 

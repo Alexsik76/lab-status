@@ -2,11 +2,19 @@
 import { computed, ref, watch } from 'vue'
 import { letterIcon, type ResolvedIcon } from '../presentation/tileIcons'
 import type { TileView } from '../presentation/tileLive'
+import type { TileGlobe } from '../presentation/tileTarget'
 
 const props = defineProps<{
   name: string
   icon: ResolvedIcon
   view: TileView
+  /**
+   * A published service: a globe, 1.5 times the dot, in the dot's place. `own` (checked by
+   * home): light blue, red when it does not answer, grey when unknown; `foreign`: dim blue.
+   */
+  globe?: TileGlobe
+  /** Changes with every round of checks: an `own` globe that answers glows once. */
+  pulse?: string | null
 }>()
 
 /** The letter shown without a usable image. */
@@ -24,7 +32,24 @@ watch(
 
 <template>
   <span class="tile-body" :class="{ 'is-down': view.down }">
-    <span v-if="view.dot" class="tile-dot state-dot" :class="`dot-${view.dot}`" aria-hidden="true"></span>
+    <svg
+      v-if="globe"
+      :key="globe === 'own' && view.dot === 'up' ? pulse ?? '' : ''"
+      class="tile-globe"
+      :class="[`globe-${globe}`, view.dot ? `globe-${view.dot}` : null, { 'is-pulse': globe === 'own' && view.dot === 'up' && !!pulse }]"
+      width="11"
+      height="11"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.4"
+      aria-hidden="true"
+    >
+      <circle cx="8" cy="8" r="6.3" />
+      <ellipse cx="8" cy="8" rx="2.8" ry="6.3" />
+      <path d="M1.7 8h12.6M2.6 4.8h10.8M2.6 11.2h10.8" />
+    </svg>
+    <span v-else-if="view.dot" class="tile-dot state-dot" :class="`dot-${view.dot}`" aria-hidden="true"></span>
     <img
       v-if="icon.kind === 'image' && !broken"
       class="tile-logo"
@@ -78,6 +103,41 @@ watch(
   position: absolute;
   top: 9px;
   right: 9px;
+}
+.tile-globe {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  color: oklch(0.8 0.1 235);
+}
+.tile-globe.globe-foreign {
+  opacity: 0.45;
+}
+.tile-globe.globe-down {
+  color: var(--color-state-down);
+}
+.tile-globe.globe-unknown {
+  color: var(--color-text-dim);
+}
+/* One soft glow when a round of checks has just confirmed the address. */
+.tile-globe.is-pulse {
+  animation: globe-pulse 1.2s ease-out 1;
+}
+@keyframes globe-pulse {
+  0% {
+    filter: drop-shadow(0 0 0 oklch(0.8 0.1 235 / 0));
+  }
+  35% {
+    filter: drop-shadow(0 0 3px oklch(0.8 0.1 235)) drop-shadow(0 0 6px oklch(0.8 0.1 235 / 0.7));
+  }
+  100% {
+    filter: drop-shadow(0 0 0 oklch(0.8 0.1 235 / 0));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile-globe.is-pulse {
+    animation: none;
+  }
 }
 .dot-up {
   box-shadow: 0 0 0 3px oklch(0.78 0.14 155 / 0.15);

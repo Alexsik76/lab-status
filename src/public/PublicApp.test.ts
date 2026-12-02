@@ -515,8 +515,10 @@ describe('PublicApp', () => {
     const links = wrapper.findAll('a.tile')
     expect(links.map((a) => a.attributes('href'))).toEqual(['https://grafana.example.com/'])
     expect(links[0].classes()).toContain('tile-raised')
-    expect(links[0].find('.tile-internet').exists()).toBe(true)
-    expect(links[0].find('.tile-dot').classes()).toContain('dot-up')
+    // Marked by a small globe in the dot's place and the domain under the name.
+    expect(links[0].find('.tile-globe').classes()).toContain('globe-up')
+    expect(links[0].find('.tile-dot').exists()).toBe(false)
+    expect(links[0].find('.tile-sub').text()).toBe('grafana.example.com')
     expect(wrapper.findAll('div.tile')).toHaveLength(3)
     expect(wrapper.findAll('div.tile.tile-raised')).toHaveLength(0)
     // A public service that does not answer lies flat and dim, still a link.
@@ -526,6 +528,28 @@ describe('PublicApp', () => {
     await flushPromises()
     expect(wrapper.find('a.tile').classes()).toEqual(expect.arrayContaining(['tile-down']))
     expect(wrapper.find('a.tile').classes()).not.toContain('tile-raised')
+    wrapper.unmount()
+  })
+
+  it('marks a published service that is not checked by a dim globe; a checked one glows with each round', async () => {
+    stubFetch(DOC)
+    const doc = {
+      ...DOC,
+      tiles: [
+        tile('grafana', 0, 0, { publicUrl: 'https://grafana.example.com/' }),
+        tile('docs', 1, 0, { check: false, status: null, publicUrl: 'https://docs.example.com/' }),
+      ],
+    }
+    const { wrapper, ws } = await mountLive(doc)
+    const [own, foreign] = wrapper.findAll('a.tile').map((a) => a.find('.tile-globe'))
+    expect(own.classes()).toEqual(expect.arrayContaining(['globe-own', 'globe-up', 'is-pulse']))
+    expect(foreign.classes()).toContain('globe-foreign')
+    expect(foreign.classes()).not.toContain('is-pulse')
+    const first = wrapper.find('.tile-globe').element
+    ws.receive({ type: 'doc', sentAt: '2026-01-02T10:16:01Z', doc: { ...doc, updatedAt: '2026-01-02T10:16:00Z' } })
+    await flushPromises()
+    // A new round re-creates the glowing globe, so its glow runs again.
+    expect(wrapper.find('.tile-globe').element).not.toBe(first)
     wrapper.unmount()
   })
 
@@ -539,6 +563,7 @@ describe('PublicApp', () => {
     expect(link.attributes('href')).toBe('https://grafana.example.com/')
     expect(link.classes()).toContain('tile-raised')
     expect(wrapper.findAll('.tile-dot').every((d) => d.classes().includes('dot-unknown'))).toBe(true)
+    expect(link.find('.tile-globe').classes()).toContain('globe-unknown')
     expect(wrapper.findAll('.tile-down')).toHaveLength(0)
     wrapper.unmount()
   })
@@ -562,7 +587,29 @@ describe('PublicApp', () => {
       ['https://secret.example.org/', false, true],
     ])
     expect(links[1].find('.tile-dot').classes()).toContain('dot-down')
-    expect(wrapper.find('.tile-internet').exists()).toBe(false)
+    expect(wrapper.find('.tile-globe').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('in the lab view, a published service is shown only by its internet address', async () => {
+    setSite(SITE)
+    const labBody = {
+      tiles: [{ ...LAB.tiles[0], publicUrl: 'https://grafana.example.com/' }, LAB.tiles[1]],
+      checks: {
+        grafana: {
+          url: 'https://grafana.example.org/', up: true, code: 200, ms: 5, error: '', since: '',
+          public: { url: 'https://grafana.example.com/', up: false, code: 0, ms: null, error: 'timed out', since: '2026-01-02T09:58:00Z' },
+        },
+      },
+    }
+    stubFetch(DOC, true, { lab: 'up', labBody })
+    const { wrapper, ws } = await mountLive()
+    ws.receive({ type: 'here', home: true })
+    await flushPromises()
+    const link = wrapper.findAll('a.tile')[0]
+    expect(link.attributes('href')).toBe('https://grafana.example.com/')
+    expect(link.find('.tile-globe').classes()).toEqual(expect.arrayContaining(['globe-own', 'globe-down']))
+    expect(link.classes()).toContain('tile-down')
     wrapper.unmount()
   })
 
