@@ -42,11 +42,10 @@
   /* Surfaces & Backgrounds */
   --color-bg-page: oklch(0.15 0.008 250);
   --color-bg-tile: oklch(0.19 0.009 250);
-  /* The Home page: a lighter ground, so a tile's light and dark shadow both show, and tiles of dark stone. */
+  /* The Home page: a lighter ground, so a raised tile's light and dark shadow both show. */
   --color-bg-ground: oklch(0.22 0.01 250);
-  --color-stone: oklch(0.095 0.006 255);
-  --color-stone-edge: oklch(0.05 0.004 250);
-  --color-relief-light: oklch(0.36 0.014 250);
+  --color-tile-cut: oklch(0.11 0.006 250);
+  --color-relief-light: oklch(0.38 0.014 250);
   --color-relief-dark: oklch(0.05 0.004 250);
   --color-bg-spine: oklch(0.215 0.01 250);
   --color-bg-spine-hover: oklch(0.245 0.01 250);

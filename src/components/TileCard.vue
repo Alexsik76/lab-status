@@ -88,11 +88,10 @@ watch(
   width: 100%;
   height: 100%;
   padding: 0 var(--space-lg) 0 var(--space-xl);
-  /* Dark stone with a fine grain, in a dark cut line with a glint (styles/raised.css). */
-  background: var(--stone-grain) var(--color-stone);
-  border: 1px solid var(--color-stone-edge);
+  /* The info panels' plain surface, in a dark cut line; a link is raised (styles/raised.css). */
+  background: var(--color-bg-tile);
+  border: 1px solid var(--color-tile-cut);
   border-radius: var(--radius-tile);
-  box-shadow: 1px 1px 0 color-mix(in oklch, var(--color-relief-light), transparent 55%);
   overflow: hidden;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
