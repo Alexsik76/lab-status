@@ -70,7 +70,7 @@ export const en: Messages = {
       arp: 'ARP',
       wifi: 'Wi-Fi',
       zigbee: 'Zigbee',
-      truenas: 'TrueNAS',
+      truenas: 'Storage',
     },
     ageUnknown: 'Refresh, data age unknown',
     age: (seconds, time) => (time ? `Refresh, data ${seconds} s old, updated ${time}` : `Refresh, data ${seconds} s old`),

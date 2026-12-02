@@ -1,5 +1,5 @@
 import { effectScope } from 'vue'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { proxmoxResources, proxmoxRrdPoints } from '../__fixtures__'
 import { FakeEventSource } from '../__fixtures__/fakeEventSource'
 import { createEventStream, type EventStream } from './useEventStream'
@@ -17,7 +17,7 @@ let stream: EventStream
 
 beforeEach(() => {
   FakeEventSource.instances = []
-  stream = createEventStream({ url: '/api/stream', eventSource: FakeEventSource as unknown as typeof EventSource })
+  stream = createEventStream({ url: '/api/stream', eventSource: FakeEventSource as unknown as typeof EventSource, lostGraceMs: 0 })
 })
 
 afterEach(() => {
@@ -70,6 +70,7 @@ describe('useProxmox on the shared stream', () => {
   })
 
   it('keeps the data while the stream is down, and says so', () => {
+    vi.useFakeTimers()
     const proxmox = mountProxmox()
     const es = FakeEventSource.latest()
     es.open()
@@ -78,8 +79,10 @@ describe('useProxmox on the shared stream', () => {
     expect(proxmox.phase.value).toBe('failed')
     expect(proxmox.errorMessage.value).toBe('The status backend stream is unreachable.')
     expect(proxmox.data.value?.resources).toEqual(proxmoxResources)
-    es.open()
+    vi.advanceTimersByTime(2_000) // the failed connection is closed and reopened
+    FakeEventSource.latest().open()
     expect(proxmox.phase.value).toBe('ready')
+    vi.useRealTimers()
   })
 
   it('stops listening with its scope', () => {

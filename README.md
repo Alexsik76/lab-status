@@ -76,7 +76,13 @@ While it has nothing else to send, the stream sends `event: ping` (`data: {}`) e
 named event, because an `EventSource` never sees SSE comments. The page counts a connection
 (or a connection attempt) without any event for 5 s, two missed beats, as lost and reopens it;
 the browser's `offline` event counts as a loss at once, and `online`, a Network Information
-`change` and the tab coming back from the background check at once. A stream lives at most
+`change` and the tab coming back from the background check at once. The page closes a failed
+connection itself rather than wait for the browser's own retry (5 s, the backend's `retry:`): one
+that had been open for at least 2 s is reopened at once, anything else after 2 s, doubling to
+30 s. A loss is reported (the "no connection" banner, unknown states, and the one page's
+automatic exit) only when no connection has opened again for 10 s, at the time the connection
+was lost; a short drop, such as Firefox breaking the stream when the page sends another
+request to home (the clock's refresh), goes unnoticed. A stream lives at most
 two minutes: then the backend sends `event: reconnect` and ends it, and the page opens a new one
 at once without showing anything (the new connection re-sends each source's state), so a
 connection nobody watches cannot hold the sources running.
@@ -801,7 +807,7 @@ while it is not shown, so the counts after it do not move.
   appears again, the lab view comes on again.
 
   While the lab view is on, the page makes no periodic request to home: the lab's pages hold
-  the event stream, which notices a lost connection within seconds (the browser's `offline`
+  the event stream, which reports a connection lost for 10 s (the browser's `offline`
   event does not come everywhere when a VPN goes down). When the stream is lost, and every
   5 s while it stays lost, the tile list is read once (3 s timeout): an answer keeps the lab
   view (the backend is restarting, the stream returns by itself), a failed read leaves it,

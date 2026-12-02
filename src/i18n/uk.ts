@@ -73,7 +73,7 @@ export const uk = {
       arp: 'ARP',
       wifi: 'Wi-Fi',
       zigbee: 'Zigbee',
-      truenas: 'TrueNAS',
+      truenas: 'Сховище',
     },
     ageUnknown: 'Оновити; вік даних невідомий',
     age: (seconds: number, time: string | null) =>

@@ -14,13 +14,14 @@ function setVisibility(value: DocumentVisibilityState) {
 }
 
 const streams: EventStream[] = []
-function stream(options: { livenessMs?: number; win?: Window } = {}) {
+function stream(options: { livenessMs?: number; lostGraceMs?: number; win?: Window } = {}) {
   const s = createEventStream({
     url: '/api/stream',
     hiddenCloseMs: 10_000,
     eventSource: FakeEventSource as unknown as typeof EventSource,
     // The liveness check has its own tests below.
     livenessMs: options.livenessMs ?? 0,
+    lostGraceMs: options.lostGraceMs ?? 0,
     win: options.win,
   })
   streams.push(s)
@@ -167,7 +168,7 @@ describe('createEventStream liveness', () => {
 })
 
 describe('createEventStream', () => {
-  it('reopens a connection the browser gave up on, after 2 s', () => {
+  it('retries a connection that failed right after it opened, after 2 s', () => {
     const s = stream()
     const received: unknown[] = []
     s.on('arp', (data) => received.push(data))
@@ -178,7 +179,7 @@ describe('createEventStream', () => {
     expect(FakeEventSource.instances).toHaveLength(1)
     vi.advanceTimersByTime(1)
     expect(FakeEventSource.instances).toHaveLength(2)
-    expect(s.state.value).toBe('connecting')
+    expect(s.state.value).toBe('error') // the loss stays reported until a connection opens
     latest().emit('arp', { type: 'remove', id: '*1' })
     expect(received).toEqual([{ type: 'remove', id: '*1' }])
   })
@@ -191,7 +192,7 @@ describe('createEventStream', () => {
     const lost = s.disconnectedAt.value
     expect(lost).toBeInstanceOf(Date)
     vi.advanceTimersByTime(2_000) // the retry opens a new connection...
-    expect(s.state.value).toBe('connecting')
+    expect(FakeEventSource.instances).toHaveLength(2)
     vi.advanceTimersByTime(5_000)
     latest().fail(true) // ...which fails as well: the time stays the first loss
     expect(s.disconnectedAt.value).toBe(lost)
@@ -200,13 +201,58 @@ describe('createEventStream', () => {
     expect(s.disconnectedAt.value).toBeNull()
   })
 
-  it('leaves a network drop to the browser', () => {
+  it('closes a dropped connection itself and reopens it at once, without the browser\'s 5 s', () => {
     const s = stream()
     latest().open()
+    vi.advanceTimersByTime(30_000)
+    const dropped = latest()
+    dropped.fail(false) // a network drop: the browser would retry after the backend's `retry:`
+    expect(dropped.closed).toBe(true)
+    expect(FakeEventSource.instances).toHaveLength(2)
+    latest().open()
+    expect(s.state.value).toBe('open')
+    expect(s.disconnectedAt.value).toBeNull()
+  })
+
+  it('reports a dropped connection only when it stays lost for the grace window', () => {
+    const s = stream({ lostGraceMs: 10_000 })
+    latest().open()
+    vi.advanceTimersByTime(30_000)
+    const lostAt = Date.now()
     latest().fail(false)
+    expect(s.state.value).toBe('open') // reopening at once, unnoticed
+    expect(s.disconnectedAt.value).toBeNull()
+    latest().fail(true) // the new attempt fails too: retried after 2, 4 s
+    vi.advanceTimersByTime(9_999)
+    expect(s.state.value).toBe('open')
+    expect(s.disconnectedAt.value).toBeNull()
+    vi.advanceTimersByTime(1)
     expect(s.state.value).toBe('error')
+    expect(s.disconnectedAt.value?.getTime()).toBe(lostAt) // the time of the drop itself
+    latest().open()
+    expect(s.state.value).toBe('open')
+    expect(s.disconnectedAt.value).toBeNull()
+  })
+
+  it('reports nothing when a dropped connection opens again within the grace window', () => {
+    const s = stream({ lostGraceMs: 10_000 })
+    latest().open()
+    vi.advanceTimersByTime(30_000)
+    latest().fail(false)
+    vi.advanceTimersByTime(3_000)
+    latest().open()
     vi.advanceTimersByTime(60_000)
-    expect(FakeEventSource.instances).toHaveLength(1)
+    expect(s.state.value).toBe('open')
+    expect(s.disconnectedAt.value).toBeNull()
+  })
+
+  it('reports a first connection that does not open after the grace window, never as open', () => {
+    const s = stream({ lostGraceMs: 10_000 })
+    latest().fail(true)
+    expect(s.state.value).toBe('error')
+    expect(s.disconnectedAt.value).toBeNull()
+    vi.advanceTimersByTime(10_000)
+    expect(s.disconnectedAt.value).toBeInstanceOf(Date)
   })
 
   it('backs off 2, 4, 8, 16, 30, 30 s and resets after a successful open', () => {
@@ -224,11 +270,11 @@ describe('createEventStream', () => {
     }
     for (let i = 0; i < 6; i++) failUntilNext()
     expect(delays).toEqual([2_000, 4_000, 8_000, 16_000, 30_000, 30_000])
-    expect(s.state.value).toBe('connecting')
+    expect(s.state.value).toBe('error')
 
     latest().open()
     delays.length = 0
-    failUntilNext()
+    failUntilNext() // failed right after it opened: the backoff starts again
     expect(delays).toEqual([2_000])
   })
 
@@ -249,7 +295,7 @@ describe('createEventStream', () => {
 
     setVisibility('visible')
     expect(FakeEventSource.instances).toHaveLength(4)
-    expect(s.state.value).toBe('connecting')
+    expect(s.state.value).toBe('error')
   })
 
   it('does not reconnect after close()', () => {
@@ -268,7 +314,7 @@ describe('createEventStream', () => {
     vi.advanceTimersByTime(2_000)
     old.onerror?.()
     old.onopen?.()
-    expect(s.state.value).toBe('connecting')
+    expect(s.state.value).toBe('error')
     vi.advanceTimersByTime(120_000)
     expect(FakeEventSource.instances).toHaveLength(2)
   })
@@ -392,7 +438,8 @@ describe('useArp on the shared stream', () => {
     latest().onerror?.()
     expect(arp.phase.value).toBe('failed')
     expect(arp.errorMessage.value).toBe('The ARP stream of the status backend is unreachable.')
-    latest().onopen?.()
+    vi.advanceTimersByTime(2_000)
+    latest().open()
     expect(arp.phase.value).toBe('loading')
     scope.stop()
   })
