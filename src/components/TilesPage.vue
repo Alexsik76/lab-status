@@ -23,14 +23,33 @@ const props = defineProps<{
   saveError: string | null
   /** Open in edit mode (the public page's "Edit" link). */
   startEditing?: boolean
+  /**
+   * The public view of the one page: nothing can be changed or exported (the toolbar keeps its
+   * place, empty), and a tile without an address lies flat and is not a link.
+   */
+  readonly?: boolean
+  /** Changes with every round of checks: the published services' globes glow once. */
+  pulse?: string | null
+  /** Said instead of the lab's own texts while there is no list, or an empty one. */
+  loadingText?: string
+  emptyText?: string
 }>()
 const emit = defineEmits<{ save: [tiles: Tile[]]; open: [id: string]; dismissError: [] }>()
 
-const editing = ref(props.startEditing === true)
+const editing = ref(props.startEditing === true && !props.readonly)
 watch(
   () => props.startEditing,
   (on) => {
-    if (on) editing.value = true
+    if (on && !props.readonly) editing.value = true
+  },
+)
+// Back in the public view, an edit in progress is closed: nothing can be saved from there.
+watch(
+  () => props.readonly,
+  (on) => {
+    if (!on) return
+    editing.value = false
+    editorTile.value = null
   },
 )
 const canArrange = computed(() => editing.value && placed.value && props.writable)
@@ -48,7 +67,17 @@ const cards = computed(() =>
     const globe = tileGlobe(tile)
     const view = tileView({ ...tile, url: href }, targetCheck(tile, props.checks[tile.id]), tileWidget(tile), props.live, now.value)
     const text = globe && !view.down && !view.text ? targetDomain(href) : view.text
-    return { tile, href, globe, icon: resolveIcon(tile), view: { ...view, text } }
+    // A tile without an address (the public view of an internal service) is not a link: its state is said in words.
+    const states = t().publicPage.tileState
+    const state = view.dot === null ? '' : view.dot === 'up' ? states.up : view.dot === 'down' ? states.down : states.unknown
+    return {
+      tile,
+      href: href || null,
+      globe,
+      icon: resolveIcon({ ...tile, url: tile.url || href }),
+      view: { ...view, text, title: href ? view.title : '' },
+      label: `${tile.name}${state}`,
+    }
   }),
 )
 
@@ -142,11 +171,11 @@ function onOpen(event: MouseEvent, tile: Tile) {
     event.preventDefault()
     return
   }
-  emit('open', tile.id)
+  if (!props.readonly) emit('open', tile.id)
 }
 
 function onAuxOpen(event: MouseEvent, tile: Tile) {
-  if (!editing.value && event.button === 1) emit('open', tile.id)
+  if (!editing.value && !props.readonly && event.button === 1) emit('open', tile.id)
 }
 
 // ---- import / export ----
@@ -167,18 +196,20 @@ const { exportTiles, importInput, importPlan, importError, onImportFile, applyIm
         <template v-else-if="!placed">{{ t().tiles.hintTooNarrow }}</template>
       </span>
       <span class="spacer"></span>
-      <template v-if="writable">
-        <button v-if="editing" type="button" class="tb-btn" @click="addAt()">{{ t().tiles.add }}</button>
-        <button type="button" class="tb-btn" :class="{ 'is-active': editing }" @click="editing = !editing">
-          {{ editing ? t().tiles.done : t().tiles.edit }}
-        </button>
+      <template v-if="!readonly">
+        <template v-if="writable">
+          <button v-if="editing" type="button" class="tb-btn" @click="addAt()">{{ t().tiles.add }}</button>
+          <button type="button" class="tb-btn" :class="{ 'is-active': editing }" @click="editing = !editing">
+            {{ editing ? t().tiles.done : t().tiles.edit }}
+          </button>
+        </template>
+        <button type="button" class="tb-btn" :disabled="!tiles.length" @click="exportTiles">{{ t().tiles.export }}</button>
+        <button v-if="writable" type="button" class="tb-btn" @click="importInput?.click()">{{ t().tiles.import }}</button>
+        <input ref="importInput" type="file" accept="application/json,.json" class="sr-only" @change="onImportFile" />
       </template>
-      <button type="button" class="tb-btn" :disabled="!tiles.length" @click="exportTiles">{{ t().tiles.export }}</button>
-      <button v-if="writable" type="button" class="tb-btn" @click="importInput?.click()">{{ t().tiles.import }}</button>
-      <input ref="importInput" type="file" accept="application/json,.json" class="sr-only" @change="onImportFile" />
     </div>
 
-    <NoticeBanner v-if="storageMessage && loaded">{{ storageMessage }}</NoticeBanner>
+    <NoticeBanner v-if="storageMessage && loaded && !readonly">{{ storageMessage }}</NoticeBanner>
     <NoticeBanner v-if="saveError" kind="error">
       {{ saveError }}
       <button type="button" class="link-btn" @click="emit('dismissError')">{{ t().common.close }}</button>
@@ -195,10 +226,10 @@ const { exportTiles, importInput, importPlan, importError, onImportFile, applyIm
     </NoticeBanner>
 
     <div ref="gridWrap" class="tiles-wrap">
-      <p v-if="!loaded" class="tiles-empty">{{ t().tiles.loading }}</p>
+      <p v-if="!loaded" class="tiles-empty">{{ loadingText ?? t().tiles.loading }}</p>
       <div v-else-if="!tiles.length && !editing" class="tiles-empty">
-        {{ t().tiles.empty }}
-        <template v-if="writable">
+        {{ emptyText ?? t().tiles.empty }}
+        <template v-if="writable && !readonly">
           <button type="button" class="link-btn" @click="editing = true; addAt()">{{ t().tiles.addFirst }}</button>
           {{ t().tiles.orImport }}
         </template>
@@ -215,34 +246,34 @@ const { exportTiles, importInput, importPlan, importError, onImportFile, applyIm
           @click="addAt(cell)"
         >+</button>
 
-        <component
-          :is="editing ? 'div' : 'a'"
+        <!-- Always the same element, link or not, so a tile and its icon stay in place when the view or the edit mode changes. -->
+        <a
           v-for="card in cards"
           :key="card.tile.id"
           class="tile"
           :class="{
-            'tile-raised': !editing && !card.view.down,
+            'tile-raised': !editing && !!card.href && !card.view.down,
             'tile-down': !editing && card.view.down,
             'is-dragging': drag?.moved && drag.id === card.tile.id,
             'is-target': drag?.moved && drag.id !== card.tile.id && drag.target?.col === card.tile.col && drag.target?.row === card.tile.row,
           }"
           :style="[cellStyle(card.tile.col, card.tile.row), dragStyle(card.tile.id)]"
-          :href="editing ? undefined : card.href"
-          :title="editing ? undefined : card.view.title"
+          :href="editing ? undefined : card.href ?? undefined"
+          :title="editing ? undefined : card.view.title || undefined"
           :tabindex="editing ? 0 : undefined"
-          :role="editing ? 'button' : undefined"
-          :aria-label="editing ? t().tiles.editTile(card.tile.name) : undefined"
-          :target="editing ? undefined : '_blank'"
-          rel="noopener"
+          :role="editing ? 'button' : card.href ? undefined : 'group'"
+          :aria-label="editing ? t().tiles.editTile(card.tile.name) : card.href ? undefined : card.label"
+          :target="editing || !card.href ? undefined : '_blank'"
+          :rel="readonly ? 'noopener noreferrer' : 'noopener'"
           draggable="false"
           @click="onOpen($event, card.tile)"
           @auxclick="onAuxOpen($event, card.tile)"
           @pointerdown="onPointerDown($event, card.tile)"
           @keydown="onTileKey($event, card.tile)"
         >
-          <TileCard :name="card.tile.name" :icon="card.icon" :view="card.view" :globe="card.globe" />
+          <TileCard :name="card.tile.name" :icon="card.icon" :view="card.view" :globe="card.globe" :pulse="pulse" />
           <span v-if="editing && card.tile.pinned" :title="t().tiles.pinned" class="tile-pin">⌖</span>
-        </component>
+        </a>
       </div>
     </div>
 
