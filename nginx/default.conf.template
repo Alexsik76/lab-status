@@ -6,8 +6,10 @@ map $uri $lab_cache_control {
     default     "";
 }
 
-# The public page (SITE_PUBLIC_URL) may read the tile list from here in its "lab" view: the
-# visitor's browser at home asks this page for it. Only that origin, only GET /api/tiles.
+# The public page (SITE_PUBLIC_URL) is also the lab's page: in its "lab" view the visitor's
+# browser, inside the home network, reads the event stream, the tile list and the site settings
+# from here and sends the same writes as this page itself (README, Switching views). Only that
+# origin is answered with CORS; any other foreign origin gets no CORS and its writes are refused.
 # Written with and without a trailing slash, so either form of the setting matches.
 map $http_origin $public_origin_a {
     default "";
@@ -17,7 +19,7 @@ map "$http_origin/" $public_origin_b {
     default "";
     "${SITE_PUBLIC_URL}" $http_origin;
 }
-map "$public_origin_a$public_origin_b" $tiles_cors_origin {
+map "$public_origin_a$public_origin_b" $lab_cors_origin {
     default $public_origin_a$public_origin_b;
     # Both matched (cannot happen for a valid address) or neither: nothing.
     "~^(https://[^/]+)\1$" "";
@@ -40,7 +42,15 @@ server {
 
     # Run the backend's polling sources at once (Refresh button): POST only.
     location = /api/refresh {
-        limit_except POST {
+        if ($request_method = OPTIONS) {
+            add_header Access-Control-Allow-Origin $lab_cors_origin always;
+            add_header Access-Control-Allow-Methods "POST" always;
+            add_header Access-Control-Allow-Private-Network "true" always;
+            add_header Access-Control-Max-Age 600 always;
+            add_header Vary Origin always;
+            return 204;
+        }
+        limit_except POST OPTIONS {
             deny all;
         }
         set $foreign "";
@@ -50,15 +60,28 @@ server {
         if ($origin_host = $host) {
             set $foreign "";
         }
+        if ($lab_cors_origin != "") {
+            set $foreign "";
+        }
         if ($foreign) {
             return 403;
         }
+        add_header Access-Control-Allow-Origin $lab_cors_origin always;
+        add_header Vary Origin always;
         proxy_pass http://api:8000/api/refresh;
     }
 
     # The page's event stream (Server-Sent Events), answered by the backend: GET only, never buffered.
     location = /api/stream {
-        limit_except GET {
+        if ($request_method = OPTIONS) {
+            add_header Access-Control-Allow-Origin $lab_cors_origin always;
+            add_header Access-Control-Allow-Methods "GET" always;
+            add_header Access-Control-Allow-Private-Network "true" always;
+            add_header Access-Control-Max-Age 600 always;
+            add_header Vary Origin always;
+            return 204;
+        }
+        limit_except GET OPTIONS {
             deny all;
         }
         proxy_pass http://api:8000/api/stream;
@@ -69,14 +92,17 @@ server {
         proxy_read_timeout 1h;
         # nginx consumes the backend's X-Accel-Buffering; re-send it so the outer reverse proxy does not buffer either.
         add_header X-Accel-Buffering no;
+        add_header Access-Control-Allow-Origin $lab_cors_origin always;
+        add_header Vary Origin always;
     }
 
-    # The tile list, also for the public page's "lab" view (CORS for its origin only, GET only;
-    # Chrome's private network preflight is answered too). Writes stay below, same origin only.
+    # The tile list: read and replaced by this page and by the public page's "lab" view (CORS
+    # for its origin only; Chrome's private network preflight is answered too).
     location = /api/tiles {
         if ($request_method = OPTIONS) {
-            add_header Access-Control-Allow-Origin $tiles_cors_origin always;
-            add_header Access-Control-Allow-Methods "GET" always;
+            add_header Access-Control-Allow-Origin $lab_cors_origin always;
+            add_header Access-Control-Allow-Methods "GET, PUT" always;
+            add_header Access-Control-Allow-Headers "Content-Type" always;
             add_header Access-Control-Allow-Private-Network "true" always;
             add_header Access-Control-Max-Age 600 always;
             add_header Vary Origin always;
@@ -92,20 +118,31 @@ server {
         if ($origin_host = $host) {
             set $foreign "";
         }
+        if ($lab_cors_origin != "") {
+            set $foreign "";
+        }
         set $foreign_write "$foreign$request_method";
         if ($foreign_write = 1PUT) {
             return 403;
         }
-        add_header Access-Control-Allow-Origin $tiles_cors_origin always;
+        add_header Access-Control-Allow-Origin $lab_cors_origin always;
         add_header Vary Origin always;
         add_header Cache-Control "no-store" always;
         client_max_body_size 8m;
         proxy_pass http://api:8000;
     }
 
-    # Home page tiles: click counts (POST .../click), same origin only.
+    # Home page tiles: click counts (POST .../click), from this page and the public page's "lab" view.
     location ^~ /api/tiles/ {
-        limit_except POST {
+        if ($request_method = OPTIONS) {
+            add_header Access-Control-Allow-Origin $lab_cors_origin always;
+            add_header Access-Control-Allow-Methods "POST" always;
+            add_header Access-Control-Allow-Private-Network "true" always;
+            add_header Access-Control-Max-Age 600 always;
+            add_header Vary Origin always;
+            return 204;
+        }
+        limit_except POST OPTIONS {
             deny all;
         }
         set $foreign "";
@@ -115,9 +152,14 @@ server {
         if ($origin_host = $host) {
             set $foreign "";
         }
+        if ($lab_cors_origin != "") {
+            set $foreign "";
+        }
         if ($foreign) {
             return 403;
         }
+        add_header Access-Control-Allow-Origin $lab_cors_origin always;
+        add_header Vary Origin always;
         proxy_pass http://api:8000;
     }
 
@@ -135,6 +177,9 @@ server {
     # also fetches it to tell whether its own origin still answers.
     location = /site.json {
         default_type application/json;
+        add_header Cache-Control $lab_cache_control always;
+        add_header Access-Control-Allow-Origin $lab_cors_origin always;
+        add_header Vary Origin always;
         return 200 '{"publicUrl":"${SITE_PUBLIC_URL}","proxmoxUrl":"${SITE_PROXMOX_URL}","hostUrls":"${SITE_HOST_URLS}"}';
     }
 

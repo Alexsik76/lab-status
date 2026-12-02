@@ -1,5 +1,5 @@
 import { httpsUrl, obj } from './api/validate'
-import { SITE_URL } from './config'
+import { apiUrl, LEAVE_TIMEOUT_MS, SITE_URL } from './config'
 
 /**
  * Where the other view lives, from the stack's settings (nginx serves them as /site.json; see
@@ -46,7 +46,7 @@ export function parseSite(body: unknown): SiteLinks {
 
 export async function fetchSite(fetcher: typeof fetch = fetch): Promise<SiteLinks> {
   try {
-    const response = await fetcher(SITE_URL, { cache: 'no-store' })
+    const response = await fetcher(apiUrl(SITE_URL), { cache: 'no-store' })
     if (!response.ok) return NO_SITE
     return parseSite(await response.json())
   } catch {
@@ -80,4 +80,27 @@ export async function answers(url: string, timeoutMs: number, fetcher: typeof fe
 /** The public entrance's data address, to tell whether the public entrance answers. */
 export function publicDataUrl(publicUrl: string): string {
   return new URL('api/public', publicUrl.endsWith('/') ? publicUrl : `${publicUrl}/`).href
+}
+
+/** `?local` in the address keeps this page open (the fallback's manual entrance). */
+export const STAY_PARAM = 'local'
+
+/**
+ * The full page opened at its own address: the lab has one address, the public page, whose lab
+ * view shows these same pages. So when the stack names a public page and it answers (its
+ * /api/public, within `timeoutMs`), the browser goes there, keeping the page asked for (the
+ * hash). When it does not answer (no internet at home, the service is down) this page opens as
+ * before: the fallback that needs nothing outside the home network. `?local` skips the check.
+ * Resolves true when the browser is leaving.
+ */
+export async function leaveForPublic(
+  options: { fetcher?: typeof fetch; loc?: Pick<Location, 'search' | 'hash' | 'replace'>; timeoutMs?: number } = {},
+): Promise<boolean> {
+  const loc = options.loc ?? window.location
+  if (new URLSearchParams(loc.search).has(STAY_PARAM)) return false
+  const { publicUrl } = await fetchSite(options.fetcher)
+  if (!publicUrl) return false
+  if (!(await answers(publicDataUrl(publicUrl), options.timeoutMs ?? LEAVE_TIMEOUT_MS, options.fetcher))) return false
+  loc.replace(`${publicUrl}${loc.hash}`)
+  return true
 }

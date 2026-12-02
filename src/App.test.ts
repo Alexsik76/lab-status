@@ -624,6 +624,46 @@ describe('App', () => {
     await vi.waitFor(() => expect(wrapper.find('main').classes()).not.toContain('links-off'))
   })
 
+  it('embedded in the public page: reads from the home backend\'s address, hands the view switch back, never leaves by itself', async () => {
+    ;(globalThis as Record<string, unknown>).__PUBLIC_SITE__ = { fullUrl: 'https://lab.example.net/' }
+    try {
+      stubBackend({ netbox: ok(netboxResponse), status: ok(statusEntries) })
+      const backendFetch = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>
+      const base = 'https://lab.example.net'
+      const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+        if (!url.startsWith(base)) throw new Error(`a request outside the home backend: ${url}`)
+        return backendFetch(url.slice(base.length), init)
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      document.title = 'outer'
+      const wrapper = mount(App, { props: { embedded: true } })
+      await vi.waitFor(() => expect(wrapper.findAll('.machine-node')).toHaveLength(5))
+      expect(FakeEventSource.latest().url).toBe('https://lab.example.net/api/stream')
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['https://lab.example.net/site.json'])
+      expect(document.title).not.toBe('outer')
+
+      // The view switch is there without a configured public address, and only asks the public page.
+      const assign = vi.fn()
+      vi.stubGlobal('location', { ...window.location, assign })
+      await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
+      expect(wrapper.emitted('public')).toHaveLength(1)
+      expect(assign).not.toHaveBeenCalled()
+
+      // The stream is lost: no links-off state and no check of its own (the public page watches home).
+      FakeEventSource.latest().fail(false)
+      await vi.waitFor(() => expect(wrapper.find('main').classes()).toContain('is-offline'))
+      expect(wrapper.find('main').classes()).not.toContain('links-off')
+      expect(wrapper.find('.reach-banner').exists()).toBe(false)
+      expect(fetchMock.mock.calls).toHaveLength(1)
+
+      wrapper.unmount()
+      expect(document.title).toBe('outer')
+      expect(FakeEventSource.latest().closed).toBe(true)
+    } finally {
+      delete (globalThis as Record<string, unknown>).__PUBLIC_SITE__
+    }
+  })
+
   describe('Stored inventory & NetBox offline resilience', () => {
     it('uses stored inventory on NetBox failure and shows notice with timestamp', async () => {
       const normalized = normalizeInventory(netboxResponse.data!)

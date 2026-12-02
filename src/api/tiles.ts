@@ -1,3 +1,4 @@
+import { apiUrl } from '../config'
 import type { Tile, TilesDocument, TilesStorageReason } from '../types/tiles'
 
 export const TILES_URL = '/api/tiles'
@@ -20,7 +21,7 @@ export class TilesSaveError extends Error {
 export async function saveTiles(revision: number, tiles: Tile[], fetchImpl: typeof fetch = fetch): Promise<TilesDocument> {
   let response: Response
   try {
-    response = await fetchImpl(TILES_URL, {
+    response = await fetchImpl(apiUrl(TILES_URL), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ revision, tiles }),
@@ -38,7 +39,7 @@ export async function saveTiles(revision: number, tiles: Tile[], fetchImpl: type
 
 /** Counts one opening of a tile; survives the navigation that follows. */
 export function sendTileClick(id: string): void {
-  const url = `${TILES_URL}/${encodeURIComponent(id)}/click`
+  const url = `${apiUrl(TILES_URL)}/${encodeURIComponent(id)}/click`
   try {
     if (typeof navigator !== 'undefined' && navigator.sendBeacon?.(url)) return
     void fetch(url, { method: 'POST', keepalive: true }).catch(() => undefined)

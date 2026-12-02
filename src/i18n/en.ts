@@ -344,9 +344,8 @@ export const en: Messages = {
     unavailable: 'Data is temporarily unavailable.',
     noTiles: 'No tiles.',
     services: 'Services',
-    lab: { label: 'Lab pages', edit: 'Edit tiles',
-      failed: 'The full page did not answer from this device, so the lab view is not on.',
-      openFull: 'Open it directly',
+    lab: { label: 'Lab pages',
+      failed: 'The home server did not answer from this device, so the lab view is not on.',
       toast: {
         checking: 'Checking the connection to the home network…',
         unreachable: 'The home network is not reachable',

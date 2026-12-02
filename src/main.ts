@@ -4,7 +4,11 @@ import './styles/raised.css'
 import './styles/base.css'
 import './styles/patterns.css'
 import App from './App.vue'
+import { leaveForPublic } from './site'
 import { migrateStorage } from './storage'
 
 migrateStorage()
-createApp(App).mount('#app')
+// The lab's one address is the public page; this one stays as its fallback (see leaveForPublic).
+void leaveForPublic().then((left) => {
+  if (!left) createApp(App).mount('#app')
+})

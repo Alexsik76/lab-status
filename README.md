@@ -732,7 +732,7 @@ invalid one turns off what needs it:
 | Setting | Where | Meaning |
 | --- | --- | --- |
 | `SITE_PUBLIC_URL` | stack, `web` container (nginx serves it as `/site.json`, `no-cache`) | the public page |
-| `SITE_FULL_URL` | Cloudflare build variable of the public page | the full page (its internal name) |
+| `SITE_FULL_URL` | Cloudflare build variable of the public page | the home backend's address (the full page's internal name): the lab view's data |
 
 **The view switch.** Both pages have the same switch right after the "homelab" title,
 "public · lab" (`src/components/ViewSwitch.vue`), with the thumb on the current view. The
@@ -741,19 +741,25 @@ middle with a mouse, pen or finger (let go before the middle, it springs back). 
 address is used only when the switch is moved; it is not in the markup. Its place in the header is kept
 while it is not shown, so the counts after it do not move.
 
-- **Public page: the lab view, in place.** On the public page the switch does not leave: in
-  "lab" the page reads the full tile list with addresses from the full page's backend
-  (`GET SITE_FULL_URL/api/tiles`, `src/public/lab.ts`; no cookies, no referrer, 4 s timeout)
-  and shows every tile, the non-public ones too, as a link (new tab), with links to Hosts,
-  Topology, ARP and tile editing on the full page after the counts. Tiles show reachability
-  only (no live widgets): each tile's own check from the same answer (`checks`); from a backend
-  that sends none, the public tiles' status from the live document. Back to "public", the addresses are dropped from memory; they are never stored. A
-  failed read keeps the public view. The home nginx allows that one read to the public page's
-  origin (CORS on `GET /api/tiles` for `SITE_PUBLIC_URL` only, with Chrome's private network
-  preflight); writes (`PUT /api/tiles`, `POST /api/tiles/<id>/click`, `POST /api/refresh`)
-  carrying any other origin than the full page's own are refused, and the event stream has
-  no CORS. The public page's content security policy allows connections to itself and to
-  `SITE_FULL_URL`'s origin.
+- **Public page: the lab view, in place. One address for everything.** On the public page the
+  switch does not leave. In "lab" the page shows the lab's own pages, the same code as the
+  full page (`src/App.vue`, a chunk of its own, fetched when the switch first appears, so a
+  visitor from outside never downloads it): Home with every tile, its live widgets and the
+  tile editor, Hosts, Topology and ARP, at `#/`, `#/hosts`, `#/topology`, `#/arp` of the
+  public page's own address. Their data does not pass through Cloudflare: the browser reads it
+  straight from the home backend at `SITE_FULL_URL` (`apiUrl` in `src/config.ts`): the event
+  stream, `/site.json`, and the writes (`PUT /api/tiles`, `POST /api/tiles/<id>/click`,
+  `POST /api/refresh`). That address answers only inside the home network, which stays the
+  security boundary; the relay still carries only the public document. Back to "public", the
+  lab's pages are taken away and the stream is closed. The home nginx answers those requests
+  with CORS for the public page's origin only (`SITE_PUBLIC_URL`; Chrome's private network
+  preflight too); a write carrying any other foreign origin is refused. The public page's
+  content security policy allows connections to itself and to `SITE_FULL_URL`'s origin, and
+  images from `https:` addresses (a tile's icon given as an image address).
+
+  Whether home answers is decided by a read of the tile list (`GET SITE_FULL_URL/api/tiles`,
+  `src/public/lab.ts`; no cookies, no referrer, 4 s timeout); its answer is not kept. A failed
+  read keeps the public view.
 
   The switch is there while the Cloudflare service says this browser is at home, or while
   the tile list was read directly in this page; otherwise it is not in the markup at all. The
@@ -787,6 +793,13 @@ while it is not shown, so the counts after it do not move.
   Limits: behind a carrier-grade NAT a neighbour sharing the provider's address sees the
   switch, but the read fails for them; if home's connection uses IPv4 and the browser IPv6
   (or the other way round), they do not match (the fallback above then applies).
+- **The full page's own address is a fallback.** Opened at its own address, the full page
+  first asks whether the public page answers (`SITE_PUBLIC_URL/api/public`, 1.5 s): if it
+  does, the browser goes there with `location.replace`, keeping the page asked for (the
+  hash), so old bookmarks land on the one address. If it does not (no internet at home, the
+  service is down), the full page opens as before and needs nothing outside the home network.
+  `?local` in the address skips the check and keeps the full page open
+  (`leaveForPublic` in `src/site.ts`). Without `SITE_PUBLIC_URL` nothing of this applies.
 - **Full page → public page.** Moving the switch opens `SITE_PUBLIC_URL`; without that
   setting the switch is not shown.
   The page also leaves by itself when it loses the home network: when the event stream is

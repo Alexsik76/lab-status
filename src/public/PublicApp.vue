@@ -3,9 +3,8 @@ import HeaderTitle from '../components/HeaderTitle.vue'
 import LangSwitch from '../components/LangSwitch.vue'
 import PageSwitch from '../components/PageSwitch.vue'
 import ViewSwitch from '../components/ViewSwitch.vue'
-import { lang, t } from '../i18n'
-import { handoffQuery } from '../presentation/route'
-import { computed } from 'vue'
+import { t } from '../i18n'
+import { computed, shallowRef, watch, type Component } from 'vue'
 import TileCard from '../components/TileCard.vue'
 import { useTileClock, useTileGrid } from '../composables/useTileGrid'
 import { flowOrder } from '../domain/tiles'
@@ -17,21 +16,48 @@ import { tileView, type TileLiveContext } from '../presentation/tileLive'
 import type { TileCheck } from '../types/tiles'
 import type { PublicTile } from '../types/public'
 import { countsLine } from './api'
-import { labCards, type LabCard } from './lab'
 import { useLabView } from './useLabView'
 import { usePublicFeed } from './usePublicFeed'
 
 /**
- * The public page: the Home page's tiles marked public, for viewing only: not links, and no
- * address anywhere (the data carries none); no editing, import or export, no other pages.
- * Totals without names in the header. The data comes live from this site's own service
- * (`/live`, a WebSocket relayed from home); GET /api/public only when the feed cannot open.
+ * The one page. Its public view: the Home page's tiles marked public, for viewing only: not
+ * links, and no address anywhere (the data carries none); no editing, import or export, no
+ * other pages. Totals without names in the header. The data comes live from this site's own
+ * service (`/live`, a WebSocket relayed from home); GET /api/public only when the feed cannot
+ * open.
+ *
+ * Its lab view, inside the home network only: the lab's own pages (src/App.vue: Home with
+ * every tile and its editor, Hosts, Topology, ARP), which read their data straight from the
+ * home backend (see useLabView and `apiUrl`). Their code is a chunk of its own, fetched when
+ * the view switch first becomes available, so a visitor from outside never downloads it.
  */
 const { doc, failed, homeLost, atHome, clock } = usePublicFeed({
   away: () => void labView.tryFallback(),
 })
 const labView = useLabView(atHome)
-const { fullUrl, available, lab, labTiles, switchKey, labFailed, fullBase, labPages, toggleView, forceCheck, toast } = labView
+const { fullUrl, available, lab, switchKey, labFailed, toggleView, forceCheck, toast } = labView
+
+/** The lab's pages, once their chunk has arrived; the public view stays until then. */
+const LabApp = shallowRef<Component | null>(null)
+let labAppAsked = false
+watch(
+  available,
+  (yes) => {
+    if (!yes || labAppAsked) return
+    labAppAsked = true
+    import('../App.vue').then(
+      (module) => {
+        LabApp.value = module.default
+      },
+      () => {
+        // Not fetched (the network changed meanwhile): asked again when the switch next appears.
+        labAppAsked = false
+      },
+    )
+  },
+  { immediate: true },
+)
+const showLab = computed(() => lab.value && LabApp.value !== null)
 
 /* The information panels, read-only. */
 const panels = computed(() => {
@@ -47,15 +73,13 @@ const panels = computed(() => {
 
 const summary = computed(() => (doc.value ? countsLine(doc.value.counts) : ''))
 
-const tiles = computed<(PublicTile | LabCard)[]>(() =>
-  lab.value ? labCards(labTiles.value!, doc.value?.tiles ?? []) : doc.value?.tiles ?? [],
-)
+const tiles = computed<PublicTile[]>(() => doc.value?.tiles ?? [])
 /** The Home page's grid: the same cell and gap, the saved layout when it fits, else reading order. */
 const { gridWrap, placed, gridStyle, cellStyle } = useTileGrid(tiles)
 
 const now = useTileClock()
 
-/** No live widgets on the public page: only the reachability of each address. */
+/** No live widgets in the public view: only the reachability of each address. */
 const LIVE: TileLiveContext = {
   online: true,
   containers: null,
@@ -68,14 +92,14 @@ const LIVE: TileLiveContext = {
 }
 
 /**
- * The status shown: none while home is not connected and the view is public (the document is
- * the last one home sent, so its states are not current; the tiles stay as they are).
+ * The status shown: none while home is not connected (the document is the last one home sent,
+ * so its states are not current; the tiles stay as they are).
  */
-function statusOf(tile: PublicTile | LabCard) {
-  return !lab.value && homeLost.value ? null : tile.status
+function statusOf(tile: PublicTile) {
+  return homeLost.value ? null : tile.status
 }
 
-function check(tile: PublicTile | LabCard, url: string): TileCheck | undefined {
+function check(tile: PublicTile, url: string): TileCheck | undefined {
   const status = statusOf(tile)
   if (!status) return undefined
   return { url, up: status.up, code: 0, ms: status.ms, error: '', since: status.since ?? '' }
@@ -83,15 +107,14 @@ function check(tile: PublicTile | LabCard, url: string): TileCheck | undefined {
 
 /*
  * A raised tile is a link. A published service (a tile with an internet address) is shown only
- * by that address, in both views: it links there, its state is that address's, and it is marked
- * by a globe in the dot's place and the domain under its name; it stays a link while home is not
- * connected. In the lab view the other tiles link to their own addresses; in the public view
- * they lie flat. A checked tile that does not answer lies flat and dim, link or not.
+ * by that address: it links there, its state is that address's, and it is marked by a globe in
+ * the dot's place and the domain under its name; it stays a link while home is not connected.
+ * The other tiles lie flat here (in the lab view they link to their own addresses). A checked
+ * tile that does not answer lies flat and dim, link or not.
  */
 const cards = computed(() =>
   (placed.value ? tiles.value : flowOrder(tiles.value)).map((tile) => {
-    const own = (tile as Partial<LabCard>).url ?? ''
-    const url = tile.publicUrl || (lab.value ? own : '')
+    const url = tile.publicUrl || ''
     const view = tileView({ url, check: tile.check }, check(tile, url), null, LIVE, now.value)
     const status = statusOf(tile)
     const states = t().publicPage.tileState
@@ -103,7 +126,7 @@ const cards = computed(() =>
       tile,
       url: url || null,
       globe,
-      icon: resolveIcon({ name: tile.name, url: own || url, icon: tile.icon }),
+      icon: resolveIcon({ name: tile.name, url, icon: tile.icon }),
       view: { ...view, text, title: url },
       label: `${tile.name}${state}`,
     }
@@ -115,41 +138,36 @@ const pulse = computed(() => (homeLost.value ? null : doc.value?.updatedAt ?? nu
 </script>
 
 <template>
-  <main class="page-frame public-app">
+  <component :is="LabApp" v-if="showLab" embedded @public="toggleView" />
+  <main v-else class="page-frame public-app">
     <header class="header-bar">
       <div class="header-bar-left">
         <HeaderTitle :summary="summary || null" :holdable="!!fullUrl" @hold="forceCheck">
           <ViewSwitch v-if="available" :key="switchKey" :current="lab ? 'lab' : 'public'" :href="fullUrl ?? ''" @go="toggleView" />
         </HeaderTitle>
       </div>
-      <!-- Always in place (without addresses while public), so the header does not move when the lab view comes or goes. -->
+      <!-- The place of the lab view's page switch, kept (hidden, without addresses), so the header does not move when the lab view comes or goes. -->
       <PageSwitch
         v-if="fullUrl"
-        class="header-bar-pages lab-pages"
-        :class="{ 'is-idle': !lab }"
+        class="header-bar-pages lab-pages is-idle"
         current="home"
-        :hrefs="lab ? labPages : {}"
+        :hrefs="{}"
         :aria-label="t().publicPage.lab.label"
-        :aria-hidden="lab ? undefined : 'true'"
-        :inert="!lab"
+        aria-hidden="true"
+        inert
       />
       <div class="header-bar-right">
         <LangSwitch />
       </div>
     </header>
 
-    <p v-if="labFailed" class="notice home-lost lab-failed" role="status">
-      {{ t().publicPage.lab.failed }}
-      <a :href="fullBase" target="_blank" rel="noopener noreferrer">{{ t().publicPage.lab.openFull }}</a>
-    </p>
+    <p v-if="labFailed" class="notice home-lost lab-failed" role="status">{{ t().publicPage.lab.failed }}</p>
 
     <InfoPanels v-bind="panels" />
 
     <div ref="gridWrap" class="tiles-wrap">
-      <!-- Always in place, so the grid does not move when the lab view comes or goes. -->
-      <div class="lab-toolbar">
-        <a v-if="lab" class="tb-btn lab-edit" :href="`${fullBase}#/${handoffQuery(lang, true)}`" :title="t().publicPage.lab.edit">{{ t().tiles.edit }}</a>
-      </div>
+      <!-- The place of the lab view's toolbar, kept, so the grid does not move when the lab view comes or goes. -->
+      <div class="lab-toolbar"></div>
       <p v-if="failed && !doc" class="notice">{{ t().publicPage.unavailable }}</p>
       <p v-else-if="doc && cards.length === 0" class="notice">{{ t().publicPage.noTiles }}</p>
       <ul v-if="cards.length" class="tiles-grid" :style="gridStyle" :aria-label="t().publicPage.services">
@@ -226,11 +244,6 @@ const pulse = computed(() => (homeLost.value ? null : doc.value?.updatedAt ?? nu
   color: var(--color-notice-warn-text);
 }
 
-.lab-failed a {
-  color: inherit;
-  text-decoration: underline;
-}
-
 .tiles-grid {
   display: grid;
   gap: var(--space-lg);
@@ -256,13 +269,9 @@ const pulse = computed(() => (homeLost.value ? null : doc.value?.updatedAt ?? nu
   opacity: 0;
 }
 
-/* The lab view's page switch keeps its place while the view is off; on a narrow screen it has a row of its own, given back. */
-.lab-pages {
-  transition: opacity 0.2s ease, visibility 0.2s;
-}
+/* The place of the lab view's page switch; on a narrow screen it has a row of its own, given back. */
 .lab-pages.is-idle {
   visibility: hidden;
-  opacity: 0;
 }
 @media (max-width: 900px) {
   .lab-pages.is-idle {
@@ -270,7 +279,7 @@ const pulse = computed(() => (homeLost.value ? null : doc.value?.updatedAt ?? nu
   }
 }
 
-/* The lab view: "Edit" above the grid, as on the full page's Home. */
+/* The place of the lab view's toolbar ("Edit") above the grid. */
 .lab-toolbar {
   display: flex;
   justify-content: flex-end;
