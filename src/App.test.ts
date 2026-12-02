@@ -651,7 +651,10 @@ describe('App', () => {
 
       // The stream is lost: no links-off state and no check of its own (the public page watches home).
       FakeEventSource.latest().fail(false)
+      expect(wrapper.emitted('lost')).toBeUndefined()
       await vi.waitFor(() => expect(wrapper.find('main').classes()).toContain('is-offline'))
+      // The public page is told at once (and again while the stream stays lost).
+      expect(wrapper.emitted('lost')).toHaveLength(1)
       expect(wrapper.find('main').classes()).not.toContain('links-off')
       expect(wrapper.find('.reach-banner').exists()).toBe(false)
       expect(fetchMock.mock.calls).toHaveLength(1)

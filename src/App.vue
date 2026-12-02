@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, onUnmounted, provide, reactive, ref, shallowRef, watchEffect } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, provide, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
 import AppHeader from './components/AppHeader.vue'
 import ArpPage from './components/ArpPage.vue'
 import ErrorPage from './components/ErrorPage.vue'
@@ -12,6 +12,7 @@ import InfoPanels from './components/InfoPanels.vue'
 import TilesPage from './components/TilesPage.vue'
 import { useArp } from './composables/useArp'
 import { useEventStream } from './composables/useEventStream'
+import { STREAM_LOST_REPEAT_MS } from './config'
 import { useHomeLive } from './composables/useHomeLive'
 import { usePageRoute } from './composables/usePageRoute'
 import { useReachability, type Reach } from './composables/useReachability'
@@ -37,10 +38,36 @@ const TopologyPage = defineAsyncComponent({
 /**
  * `embedded`: this app is the lab view of the public page (src/public/PublicApp.vue), which
  * mounts it while home answers and takes it away when home is lost. The view switch then asks
- * the public page to turn the view off (`public`), and the automatic exit is the public page's.
+ * the public page to turn the view off (`public`), and the automatic exit is the public page's
+ * (it is told when the stream is lost, `lost`).
  */
 const props = defineProps<{ embedded?: boolean }>()
-defineEmits<{ public: [] }>()
+const emit = defineEmits<{ public: []; lost: [] }>()
+
+/*
+ * Embedded, the event stream is also the sensor of the home network: when it is lost, and every
+ * few seconds while it stays lost, the public page is told (`lost`) and decides whether to
+ * take the lab view away.
+ */
+if (props.embedded) {
+  const { disconnectedAt } = useEventStream()
+  let lostTimer: ReturnType<typeof setInterval> | null = null
+  const stopLost = () => {
+    if (lostTimer !== null) clearInterval(lostTimer)
+    lostTimer = null
+  }
+  watch(
+    disconnectedAt,
+    (since) => {
+      stopLost()
+      if (!since) return
+      emit('lost')
+      lostTimer = setInterval(() => emit('lost'), STREAM_LOST_REPEAT_MS)
+    },
+    { immediate: true },
+  )
+  onUnmounted(stopLost)
+}
 
 const arp = useArp()
 const sources = useSourceStatuses()

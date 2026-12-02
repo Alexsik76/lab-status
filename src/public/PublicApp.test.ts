@@ -12,11 +12,12 @@ import { lang } from '../i18n'
 vi.mock('../App.vue', () => ({
   default: defineComponent({
     props: { embedded: Boolean },
-    emits: ['public'],
+    emits: ['public', 'lost'],
     setup(props, { emit }) {
       return () =>
         h('main', { class: 'lab-app', 'data-embedded': String(props.embedded) }, [
           h('button', { class: 'view-switch', role: 'switch', 'aria-checked': 'true', onKeydown: () => emit('public') }),
+          h('button', { class: 'stream-lost', onClick: () => emit('lost') }),
         ])
     },
   }),
@@ -262,7 +263,7 @@ describe('PublicApp view switch', () => {
     wrapper.unmount()
   })
 
-  it('while the lab view is on, reads the tile list again every few seconds and leaves the view when home stops answering', async () => {
+  it('while the lab view is on, reads nothing by itself; when the lab\'s pages lose their stream, one read decides', async () => {
     vi.useFakeTimers()
     setSite(SITE)
     let up = true
@@ -275,28 +276,30 @@ describe('PublicApp view switch', () => {
     const { wrapper, ws } = await mountLive()
     ws.receive({ type: 'here', home: true })
     await flushPromises()
-    expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('true')
+    expect(wrapper.find('.lab-app').exists()).toBe(true)
     expect(calls).toHaveLength(1)
-    await vi.advanceTimersByTimeAsync(5_100)
+    // No request of its own, however long the view stays on.
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(calls).toHaveLength(1)
+    // The stream is lost while home still answers (the backend restarts): the view stays.
+    await wrapper.find('.stream-lost').trigger('click')
     await flushPromises()
     expect(calls).toHaveLength(2)
-    expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('true')
-    // Home stops answering: the next read fails, the view is public in place, with no notice.
+    expect(wrapper.find('.lab-app').exists()).toBe(true)
+    // Lost, and home does not answer: the view is public in place, with no notice.
     up = false
-    await vi.advanceTimersByTimeAsync(5_100)
+    await wrapper.find('.stream-lost').trigger('click')
     await flushPromises()
     expect(calls).toHaveLength(3)
-    expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('false')
     expect(wrapper.find('.lab-app').exists()).toBe(false)
+    expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('false')
     expect(wrapper.find('.lab-failed').exists()).toBe(false)
-    // In the public view nothing more is read.
     await vi.advanceTimersByTimeAsync(20_000)
     expect(calls).toHaveLength(3)
     wrapper.unmount()
   })
 
-  it('through a VPN, a failed repeated read hides the switch too', async () => {
-    vi.useFakeTimers()
+  it('through a VPN, a lost stream with home not answering hides the switch too', async () => {
     setSite(SITE)
     localStorage.setItem('lab-status.lab', '1')
     let up = true
@@ -309,7 +312,7 @@ describe('PublicApp view switch', () => {
     await flushPromises()
     expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('true')
     up = false
-    await vi.advanceTimersByTimeAsync(5_100)
+    await wrapper.find('.stream-lost').trigger('click')
     await flushPromises()
     expect(wrapper.find('.view-switch').exists()).toBe(false)
     expect(wrapper.find('.lab-app').exists()).toBe(false)
