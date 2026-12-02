@@ -155,7 +155,7 @@ const header = computed(() => labOn.value?.header.value ?? null)
 </script>
 
 <template>
-  <main class="page-frame home-app" :class="{ 'is-lab': !!labOn, 'is-offline': !!labOn?.offline.value }">
+  <main class="page-frame home-app" :class="{ 'is-lab': !!labOn, 'is-home': !labOn || labOn.homeShown.value, 'is-offline': !!labOn?.offline.value }">
     <AppHeader
       embedded
       :page="labOn?.page.value ?? 'home'"

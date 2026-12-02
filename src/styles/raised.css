@@ -1,52 +1,63 @@
 /*
- * A tile that is a link looks pressable: it rises 4 px and casts a soft dark shadow (the rise
- * comes in smoothly when the tile becomes a link), a little more under the pointer, and sinks
- * while pressed. The tile itself (colours, border), the layout and the pointer stay as they are.
- * Shared by the public page's lab view and the full page's Home, so the two look the same.
+ * The Home page's tiles are cut from dark, fine-grained stone and lie on a lighter ground
+ * (`.is-home` on the page frame). A tile that is not a link lies flush: a dark cut line around
+ * it, with a faint glint along the cut's lower right edge. A tile that is a link is raised in
+ * relief: a light shadow to the upper left and a dark one to the lower right (they come in
+ * smoothly when the tile becomes a link), both a little longer under the pointer, none while
+ * pressed. The tile does not move, so raised and flush tiles stay on one grid.
+ * Shared by the public page and the full page's Home, so the two look the same.
  *
- * A checked tile that does not answer lies flat and dim (`.tile-down`), link or not: the red
+ * A checked tile that does not answer lies flush and dim (`.tile-down`), link or not: the red
  * dot and "недоступна · N хв" say why; a click still opens it (a check can be wrong).
  */
-.tile-raised {
-  transform: translateY(-4px);
-  transition: transform 0.18s ease-out;
-  animation: tile-rise 0.4s ease-out both;
+:root {
+  /* The grain: light specks over dark ones, two noise layers of one 240 px square. */
+  --stone-grain:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.385 0 0 0 -0.14'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url%28%23n%29'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.3 0 0 0 -0.56'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url%28%23n%29'/%3E%3C/svg%3E");
 }
+
+.page-frame {
+  transition: background-color 0.25s ease;
+}
+.page-frame.is-home {
+  --color-bg-page: var(--color-bg-ground);
+}
+
+/* The same square of grain on every tile would show as a pattern: shift it from tile to tile. */
+.tile:nth-child(2n) .tile-body {
+  background-position: 70px 40px;
+}
+.tile:nth-child(3n) .tile-body {
+  background-position: 150px 110px;
+}
+.tile:nth-child(5n) .tile-body {
+  background-position: 30px 170px;
+}
+
 .tile-raised .tile-body {
   box-shadow:
-    0 2px 4px oklch(0 0 0 / 0.6),
-    0 10px 20px 2px oklch(0 0 0 / 0.85);
+    -4px -4px 9px var(--color-relief-light),
+    4px 4px 9px var(--color-relief-dark);
   transition: box-shadow 0.18s ease-out;
-  animation: tile-shadow 0.4s ease-out both;
-}
-.tile-raised:hover,
-.tile-raised:focus-visible {
-  transform: translateY(-6px);
+  animation: tile-relief 0.4s ease-out both;
 }
 .tile-raised:hover .tile-body,
 .tile-raised:focus-visible .tile-body {
   box-shadow:
-    0 3px 6px oklch(0 0 0 / 0.6),
-    0 16px 28px 4px oklch(0 0 0 / 0.9);
-}
-.tile-raised:active {
-  transform: translateY(-1px);
+    -5px -5px 11px color-mix(in oklch, var(--color-relief-light), white 8%),
+    5px 5px 12px var(--color-relief-dark);
 }
 .tile-raised:active .tile-body {
   box-shadow:
-    0 1px 2px oklch(0 0 0 / 0.6),
-    0 3px 8px oklch(0 0 0 / 0.8);
+    -1px -1px 2px var(--color-relief-light),
+    1px 1px 2px var(--color-relief-dark);
 }
-@keyframes tile-rise {
-  from {
-    transform: none;
-  }
-}
-@keyframes tile-shadow {
+@keyframes tile-relief {
   from {
     box-shadow:
       0 0 0 oklch(0 0 0 / 0),
-      0 0 0 0 oklch(0 0 0 / 0);
+      0 0 0 oklch(0 0 0 / 0);
   }
 }
 
