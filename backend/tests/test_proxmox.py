@@ -11,7 +11,9 @@ from app.sources.proxmox import (
     ProxmoxMetricsSource,
     ProxmoxPoolsSource,
     ProxmoxResourcesSource,
+    leaf_disks,
     proxmox_sources,
+    scrub_finished_at,
     storage_pools,
 )
 
@@ -72,25 +74,96 @@ def test_storage_pools_from_the_cluster_resources() -> None:
     ]
 
 
-async def test_pools_source_reads_the_resources_once_and_reports_their_failure() -> None:
+async def test_pools_source_falls_back_to_the_storage_and_reports_the_resources_failure() -> None:
     upstream = Upstream()
     api = ProxmoxClient(SETTINGS, upstream.client())
     resources = ProxmoxResourcesSource(api)
-    pools = ProxmoxPoolsSource(resources, ("local-lvm",))
+    pools = ProxmoxPoolsSource(api, resources, ("local-lvm",))
     events: list[dict] = []
     pools.attach(events.append)
     # Nobody listens: the pools source brings the resources up to date itself, once per period.
     await pools.cycle()
     await pools.cycle()
-    assert len(upstream.requests) == 1
+    assert sum(r.url.path == "/api2/json/cluster/resources" for r in upstream.requests) == 1
     data = next(e for e in events if e["type"] == "data")["data"]
-    assert [(p["name"], p["healthy"], p["size"] > 0) for p in data["pools"]] == [("local-lvm", True, True)]
+    # No node has a ZFS pool of that name (the fixture's nodes answer an empty list): the storage.
+    assert [(p["name"], p["healthy"], p["size"] > 0, p["disks"]) for p in data["pools"]] == [("local-lvm", True, True, None)]
 
     upstream.resources_status = 502
     failing = ProxmoxResourcesSource(api)
-    broken = ProxmoxPoolsSource(failing, ("local-lvm",))
+    broken = ProxmoxPoolsSource(api, failing, ("local-lvm",))
     await broken.cycle()
     assert broken.state == "error" and broken.error == "Proxmox responded with HTTP 502 Bad Gateway."
+
+
+ZFS_DETAIL = {
+    "name": "tank",
+    "state": "ONLINE",
+    "scan": "scrub repaired 0B in 01:02:03 with 0 errors on Sun Nov  9 01:47:46 2025",
+    "children": [
+        {
+            "name": "tank",
+            "state": "ONLINE",
+            "children": [
+                {"name": "mirror-0", "state": "ONLINE", "children": [
+                    {"name": "disk-a", "state": "ONLINE", "leaf": 1},
+                    {"name": "disk-b", "state": "ONLINE", "leaf": 1},
+                ]},
+                {"name": "disk-c", "state": "ONLINE", "leaf": 1},
+            ],
+        }
+    ],
+}
+
+
+async def test_pools_source_reads_the_whole_zfs_pool_of_an_online_node() -> None:
+    resources_data = [
+        {"type": "node", "node": "node-alpha", "status": "online"},
+        {"type": "node", "node": "node-beta", "status": "online"},
+        {"type": "node", "node": "node-off", "status": "offline"},
+        # The directory storage on a dataset: its own use plus the pool's free space (not the pool).
+        {"type": "storage", "storage": "tank", "node": "node-beta", "status": "available", "disk": 30, "maxdisk": 440},
+    ]
+    requested: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        requested.append(path)
+        if path == "/api2/json/cluster/resources":
+            return httpx.Response(200, json={"data": resources_data})
+        if path == "/api2/json/nodes/node-alpha/disks/zfs":
+            return httpx.Response(403)
+        if path == "/api2/json/nodes/node-beta/disks/zfs":
+            return httpx.Response(200, json={"data": [
+                {"name": "rpool", "size": 100, "alloc": 10, "free": 90, "health": "ONLINE"},
+                {"name": "tank", "size": 2000, "alloc": 1528, "free": 472, "health": "ONLINE"},
+            ]})
+        if path == "/api2/json/nodes/node-beta/disks/zfs/tank":
+            return httpx.Response(200, json={"data": ZFS_DETAIL})
+        return httpx.Response(404)
+
+    api = ProxmoxClient(SETTINGS, httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    pools = ProxmoxPoolsSource(api, ProxmoxResourcesSource(api), ("tank",))
+    events: list[dict] = []
+    pools.attach(events.append)
+    await pools.cycle()
+    data = next(e for e in events if e["type"] == "data")["data"]
+    assert data == {"pools": [{
+        "name": "tank", "status": "ONLINE", "healthy": True, "size": 2000, "allocated": 1528,
+        "disks": 3, "scrubAt": "2025-11-09T01:47:46Z",
+    }]}
+    # The offline node is not asked; a node that refuses (no Sys.Audit) does not fail the cycle.
+    assert "/api2/json/nodes/node-off/disks/zfs" not in requested
+    assert pools.state == "live"
+
+
+def test_scrub_date_and_leaf_disks() -> None:
+    assert scrub_finished_at("scrub repaired 0B in 00:10:00 with 0 errors on Mon Dec  1 03:04:05 2025") == "2025-12-01T03:04:05Z"
+    assert scrub_finished_at("scrub in progress since Mon Dec  1 03:04:05 2025") is None
+    assert scrub_finished_at(None) is None
+    assert sum(leaf_disks(c) for c in ZFS_DETAIL["children"]) == 3
+    # Without `leaf` marks: a device without children is a leaf.
+    assert leaf_disks({"name": "p", "children": [{"name": "d1"}, {"name": "d2", "children": []}]}) == 2
 
 
 async def test_resources_are_the_data_array_unchanged_with_the_token_header() -> None:

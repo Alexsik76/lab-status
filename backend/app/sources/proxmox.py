@@ -6,13 +6,19 @@ the latest cluster resources, as `{node: points}`).
 
 A third, optional one feeds the storage panel where the pools live on a Proxmox node instead
 of a TrueNAS: `truenas` (the storage pools' event, named after its first source, and in the
-same shape, see sources/truenas.py) lists the storages named in `PROXMOX_POOLS` from the
-cluster resources: `size` and `allocated` are the storage's `maxdisk` and `disk`, `healthy` is
-whether Proxmox reports it `available`; the disk count and the scrub date are unknown (null).
+same shape, see sources/truenas.py) lists the pools named in `PROXMOX_POOLS`. A name is first
+looked up as a ZFS pool of an online node (`nodes/<node>/disks/zfs`: size, allocation and
+health of the whole pool; `nodes/<node>/disks/zfs/<pool>`: its leaf disks and the end of its
+last scrub). A name no node has as a ZFS pool falls back to the Proxmox storage of that name
+from the cluster resources (`maxdisk` / `disk`; a directory storage on a dataset counts only
+that dataset's use plus the pool's free space, hence the ZFS lookup first); `healthy` is then
+whether it is `available`, and the disk count and the scrub date are unknown (null).
 """
 
 import asyncio
 import logging
+import re
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote
 
@@ -59,6 +65,26 @@ class ProxmoxClient:
 
     async def cluster_resources(self) -> list[Json]:
         return await self.get_data("cluster/resources")
+
+    async def node_zfs(self, node: str) -> list[Json]:
+        return await self.get_data(f"nodes/{quote(node, safe='')}/disks/zfs")
+
+    async def node_zfs_detail(self, node: str, pool: str) -> Json:
+        """`nodes/<node>/disks/zfs/<pool>`: its `data` is one object, not an array."""
+        try:
+            response = await self._client.get(
+                f"{self._base}/api2/json/nodes/{quote(node, safe='')}/disks/zfs/{quote(pool, safe='')}",
+                headers=self._headers,
+                timeout=TIMEOUT_S,
+            )
+            response.raise_for_status()
+            body = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ProxmoxError(f"Proxmox ZFS pool details failed ({type(exc).__name__}).") from exc
+        data = body.get("data") if isinstance(body, dict) else None
+        if not isinstance(data, dict):
+            raise ProxmoxError("Proxmox returned an unexpected ZFS pool details response.")
+        return data
 
     async def node_rrddata(self, node: str) -> list[Json]:
         return await self.get_data(
@@ -116,6 +142,54 @@ class ProxmoxMetricsSource(PollingSource):
             return []
 
 
+MONTHS = {m: i for i, m in enumerate(("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), 1)}
+SCRUB_DATE = re.compile(r"^scrub repaired .* on \w{3} (\w{3}) +(\d{1,2}) (\d{2}):(\d{2}):(\d{2}) (\d{4})\s*$")
+
+
+def scrub_finished_at(scan: Any) -> str | None:
+    """The end of the last finished scrub from `zpool status`'s scan line ("scrub repaired 0B in
+    01:02:03 with 0 errors on Sun Nov  9 01:47:46 2025"), as ISO 8601. The line carries the
+    node's local time without a zone: it is taken as UTC (the page shows whole days)."""
+    if not isinstance(scan, str):
+        return None
+    match = SCRUB_DATE.match(scan.strip())
+    if not match or match.group(1) not in MONTHS:
+        return None
+    month, day, hh, mm, ss, year = MONTHS[match.group(1)], *map(int, match.groups()[1:])
+    try:
+        moment = datetime(year, month, day, hh, mm, ss, tzinfo=UTC)
+    except ValueError:
+        return None
+    return moment.isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def leaf_disks(node: Any) -> int:
+    """Leaf devices of a `disks/zfs/<pool>` tree (`children`, nested by vdev; a leaf has none,
+    or `leaf: 1`). The top node is the pool itself."""
+    if not isinstance(node, dict):
+        return 0
+    children = node.get("children")
+    if isinstance(children, list) and children:
+        return sum(leaf_disks(child) for child in children)
+    return 1 if node.get("leaf") or "children" not in node or children == [] else 0
+
+
+def zfs_pool(summary: Json, detail: Json | None) -> dict[str, Any]:
+    health = summary.get("health") if isinstance(summary.get("health"), str) else None
+    disks = None
+    if isinstance(detail, dict) and isinstance(detail.get("children"), list):
+        disks = sum(leaf_disks(child) for child in detail["children"]) or None
+    return {
+        "name": summary.get("name"),
+        "status": health,
+        "healthy": health == "ONLINE" if health else None,
+        "size": _size(summary.get("size")),
+        "allocated": _size(summary.get("alloc")),
+        "disks": disks,
+        "scrubAt": scrub_finished_at(detail.get("scan")) if isinstance(detail, dict) else None,
+    }
+
+
 def storage_pools(resources: list[Json], names: tuple[str, ...]) -> list[dict[str, Any]]:
     """The named storages as pools, in the given order. A shared storage is listed once per
     node: the largest entry is kept. A storage Proxmox does not list is an unhealthy pool
@@ -150,11 +224,18 @@ def _size(value: Any) -> int | None:
 
 
 class ProxmoxPoolsSource(PollingSource):
-    """The storage panel's pools, taken from the cluster resources (no request of its own
-    while those are fresh)."""
+    """The storage panel's pools: the ZFS pools of the online nodes, else the storages of the
+    same names from the cluster resources (see the module's docstring)."""
 
-    def __init__(self, resources: ProxmoxResourcesSource, names: tuple[str, ...], period_s: float = 15.0) -> None:
+    def __init__(
+        self,
+        client: ProxmoxClient,
+        resources: ProxmoxResourcesSource,
+        names: tuple[str, ...],
+        period_s: float = 60.0,
+    ) -> None:
         super().__init__("truenas", period_s)
+        self._client = client
         self._resources = resources
         self._names = names
 
@@ -162,7 +243,41 @@ class ProxmoxPoolsSource(PollingSource):
         await self._resources.ensure_fresh()
         if not self._resources.has_data:
             raise ProxmoxError(self._resources.error or "Proxmox has no data yet.")
-        return {"pools": storage_pools(self._resources.data, self._names)}
+        resources = self._resources.data
+        online = [
+            r["node"]
+            for r in resources
+            if isinstance(r, dict) and r.get("type") == "node" and r.get("status") == "online" and isinstance(r.get("node"), str)
+        ]
+        found: dict[str, tuple[str, Json]] = {}
+        for node, listing in zip(online, await asyncio.gather(*(self._zfs(n) for n in online)), strict=True):
+            for item in listing:
+                name = item.get("name") if isinstance(item, dict) else None
+                if name in self._names and name not in found:
+                    found[name] = (node, item)
+        details = await asyncio.gather(*(self._detail(node, name) for name, (node, _) in found.items()))
+        detail_of = dict(zip(found, details, strict=True))
+        fallback = {p["name"]: p for p in storage_pools(resources, self._names)}
+        return {
+            "pools": [
+                zfs_pool(found[name][1], detail_of[name]) if name in found else fallback[name] for name in self._names
+            ]
+        }
+
+    async def _zfs(self, node: str) -> list[Json]:
+        try:
+            return await self._client.node_zfs(node)
+        except ProxmoxError as exc:
+            # A node without ZFS, or a token without Sys.Audit there: the storage fallback.
+            log.info("Proxmox ZFS pools of node %s not read: %s", node, exc)
+            return []
+
+    async def _detail(self, node: str, pool: str) -> Json | None:
+        try:
+            return await self._client.node_zfs_detail(node, pool)
+        except ProxmoxError as exc:
+            log.info("Proxmox ZFS pool %s details not read: %s", pool, exc)
+            return None
 
 
 def proxmox_sources(settings: Proxmox, client: httpx.AsyncClient, pools: bool = True) -> list[PollingSource]:
@@ -176,5 +291,5 @@ def proxmox_sources(settings: Proxmox, client: httpx.AsyncClient, pools: bool = 
     metrics = ProxmoxMetricsSource(api, resources, settings.metrics_period_s)
     sources: list[PollingSource] = [resources, metrics]
     if pools and settings.pools:
-        sources.append(ProxmoxPoolsSource(resources, settings.pools, settings.period_s))
+        sources.append(ProxmoxPoolsSource(api, resources, settings.pools, settings.pools_period_s))
     return sources
