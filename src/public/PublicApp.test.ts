@@ -86,12 +86,18 @@ const LAB = {
   ],
 }
 
-/** GET /api/public answers `body`; the full page's tile list answers as `lab` says. */
+const SITE_JSON = 'https://status.example.net/site.json'
+
+/**
+ * GET /api/public answers `body`; the full page's tile list answers as `lab` says. The read of
+ * the stack's addresses that precedes the lab's pages is counted apart (`site`).
+ */
 function stubFetch(body: unknown, ok = true, options: { lab?: 'up' | 'down'; labBody?: unknown } = {}) {
   const calls: string[] = []
+  const site: string[] = []
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
-    calls.push(url)
+    ;(url === SITE_JSON ? site : calls).push(url)
     if (url.startsWith('https://status.example.net/')) {
       if (options.lab === 'up') return { ok: true, status: 200, json: async () => options.labBody ?? LAB }
       throw new TypeError('Failed to fetch')
@@ -99,7 +105,7 @@ function stubFetch(body: unknown, ok = true, options: { lab?: 'up' | 'down'; lab
     return { ok, status: ok ? 200 : 503, json: async () => body }
   })
   vi.stubGlobal('fetch', fetchMock)
-  return Object.assign(fetchMock, { calls })
+  return Object.assign(fetchMock, { calls, site })
 }
 
 function setSite(site: { fullUrl: string | null } | undefined) {
@@ -210,6 +216,8 @@ describe('PublicApp view switch', () => {
     await flushPromises()
     expect(assign).not.toHaveBeenCalled()
     expect(fetchMock.calls).toEqual(['https://status.example.net/api/tiles'])
+    // The stack's addresses are read once, before the lab's pages (and their stream) are there.
+    expect(fetchMock.site).toHaveLength(1)
     // The lab's pages take the public view's place; nothing of the full page's address is in the markup.
     expect(wrapper.find('.lab-app').attributes('data-embedded')).toBe('true')
     expect(wrapper.find('.public-app').exists()).toBe(false)
@@ -269,7 +277,7 @@ describe('PublicApp view switch', () => {
     let up = true
     const calls: string[] = []
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      calls.push(String(input))
+      if (String(input) !== SITE_JSON) calls.push(String(input))
       if (!up) throw new TypeError('Failed to fetch')
       return { ok: true, status: 200, json: async () => LAB }
     }))

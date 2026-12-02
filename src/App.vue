@@ -39,9 +39,11 @@ const TopologyPage = defineAsyncComponent({
  * `embedded`: this app is the lab view of the public page (src/public/PublicApp.vue), which
  * mounts it while home answers and takes it away when home is lost. The view switch then asks
  * the public page to turn the view off (`public`), and the automatic exit is the public page's
- * (it is told when the stream is lost, `lost`).
+ * (it is told when the stream is lost, `lost`). `links`: the stack's addresses (site.json), read
+ * by the public page before it mounts this app, so that no request to the home backend starts
+ * beside the opening event stream (in Firefox such a request broke the stream's connection).
  */
-const props = defineProps<{ embedded?: boolean }>()
+const props = defineProps<{ embedded?: boolean; links?: SiteLinks }>()
 const emit = defineEmits<{ public: []; lost: [] }>()
 
 /*
@@ -126,9 +128,9 @@ const sourceWarnings = computed(() =>
  * links to lab services lead nowhere: they are drawn inactive and do not open (by pointer or
  * keyboard). The page's own pages (#/...) and the view switch stay usable.
  */
-const site = shallowRef<SiteLinks>(NO_SITE)
+const site = shallowRef<SiteLinks>(props.links ?? NO_SITE)
 onMounted(async () => {
-  site.value = await fetchSite()
+  if (!props.links) site.value = await fetchSite()
 })
 provide(
   hostLinksKey,

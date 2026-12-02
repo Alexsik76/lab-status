@@ -636,10 +636,12 @@ describe('App', () => {
       })
       vi.stubGlobal('fetch', fetchMock)
       document.title = 'outer'
-      const wrapper = mount(App, { props: { embedded: true } })
+      // The public page read the stack's addresses before mounting: nothing is requested beside the stream.
+      const links = { publicUrl: null, fullUrl: null, probeUrl: null, proxmoxUrl: null, hostUrls: {} }
+      const wrapper = mount(App, { props: { embedded: true, links } })
       await vi.waitFor(() => expect(wrapper.findAll('.machine-node')).toHaveLength(5))
       expect(FakeEventSource.latest().url).toBe('https://lab.example.net/api/stream')
-      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['https://lab.example.net/site.json'])
+      expect(fetchMock.mock.calls).toHaveLength(0)
       expect(document.title).not.toBe('outer')
 
       // The view switch is there without a configured public address, and only asks the public page.
@@ -657,7 +659,7 @@ describe('App', () => {
       expect(wrapper.emitted('lost')).toHaveLength(1)
       expect(wrapper.find('main').classes()).not.toContain('links-off')
       expect(wrapper.find('.reach-banner').exists()).toBe(false)
-      expect(fetchMock.mock.calls).toHaveLength(1)
+      expect(fetchMock.mock.calls).toHaveLength(0)
 
       wrapper.unmount()
       expect(document.title).toBe('outer')
