@@ -2,6 +2,7 @@ import type { DatacenterSummary } from '../presentation/panels'
 import type { PowerData, WanData } from '../types/panels'
 import type { PublicCounts, PublicDocument, PublicPanels, PublicPool, PublicTile } from '../types/public'
 import { t } from '../i18n'
+import { isInternetUrl } from '../domain/tiles'
 import { bool, count, gridCell, num, nums, obj, safeIcon, str, type Obj } from '../api/validate'
 
 export const PUBLIC_URL = '/api/public'
@@ -30,6 +31,7 @@ export function parsePublic(body: unknown): PublicDocument {
       col,
       row,
       check: e.check === true,
+      publicUrl: typeof e.publicUrl === 'string' && isInternetUrl(e.publicUrl) ? e.publicUrl.trim() : null,
       status: s
         ? { up: s.up === true, ms: count(s.ms), since: str(s.since) }
         : null,

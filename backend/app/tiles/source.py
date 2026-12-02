@@ -63,7 +63,8 @@ class TilesSource(Source):
         self._semaphore = asyncio.Semaphore(CONCURRENCY)
         self._wake = asyncio.Event()
         self._running = False
-        #: id -> {"url", "up", "code", "ms", "error", "since"}; `since` is when `up` last changed.
+        #: id -> {"url", "up", "code", "ms", "error", "since"[, "public": the same for the
+        #: internet address]}; `since` is when `up` last changed.
         self.checks: dict[str, dict[str, Any]] = {}
         self.state = IDLE
         self.updated_at: datetime | None = None
@@ -80,8 +81,16 @@ class TilesSource(Source):
     def _public(self, document: dict[str, Any]) -> dict[str, Any]:
         return {**document, "storage": self.store.storage()}
 
-    def _targets(self) -> dict[str, str]:
-        return {t["id"]: t["url"] for t in self.store.document["tiles"] if t["check"]}
+    def _targets(self) -> dict[tuple[str, str], str]:
+        """(tile id, `url` | `public`) -> address: every checked tile's address, and its
+        internet address when it has one."""
+        targets: dict[tuple[str, str], str] = {}
+        for t in self.store.document["tiles"]:
+            if t["check"]:
+                targets[(t["id"], "url")] = t["url"]
+                if t.get("publicUrl"):
+                    targets[(t["id"], "public")] = t["publicUrl"]
+        return targets
 
     async def run(self) -> None:
         self._running = True
@@ -118,21 +127,28 @@ class TilesSource(Source):
         return self.store.document["tiles"], self.checks
 
     async def check_round(self, full: bool = True) -> None:
-        """Checks every target (`full`), or only those without a result for their address."""
+        """Checks every target (`full`), or only those without a result for their address.
+        A tile's result is that of its address, with the result of its internet address under
+        `public` when it has one."""
         targets = self._targets()
+        previous = self._flat(self.checks)
         pending = {
-            tile_id: url
-            for tile_id, url in targets.items()
-            if full or self.checks.get(tile_id, {}).get("url") != url
+            key: url for key, url in targets.items() if full or previous.get(key, {}).get("url") != url
         }
         results = await asyncio.gather(*(self._one(url) for url in pending.values()))
         now = iso(self._clock())
-        checks = {tile_id: result for tile_id, result in self.checks.items() if tile_id in targets}
-        for tile_id, result in zip(pending, results):
-            previous = checks.get(tile_id)
-            same = previous is not None and previous["url"] == pending[tile_id] and previous["up"] == result["up"]
-            since = previous["since"] if same else now
-            checks[tile_id] = {"url": pending[tile_id], **result, "since": since}
+        flat = {key: result for key, result in previous.items() if key in targets}
+        for key, result in zip(pending, results):
+            before = flat.get(key)
+            same = before is not None and before["url"] == pending[key] and before["up"] == result["up"]
+            flat[key] = {"url": pending[key], **result, "since": before["since"] if same else now}
+        checks: dict[str, dict[str, Any]] = {}
+        for (tile_id, kind), result in flat.items():
+            if kind == "url":
+                checks[tile_id] = dict(result)
+        for (tile_id, kind), result in flat.items():
+            if kind == "public" and tile_id in checks:
+                checks[tile_id]["public"] = result
         self.rounds += 1
         self.updated_at = self._clock()
         self._round_at = time.monotonic()
@@ -140,6 +156,15 @@ class TilesSource(Source):
             self.checks = checks
             self.publish(self._checks_event())
         self._set_state(LIVE, force=True)
+
+    @staticmethod
+    def _flat(checks: dict[str, dict[str, Any]]) -> dict[tuple[str, str], dict[str, Any]]:
+        flat: dict[tuple[str, str], dict[str, Any]] = {}
+        for tile_id, result in checks.items():
+            flat[(tile_id, "url")] = {k: v for k, v in result.items() if k != "public"}
+            if "public" in result:
+                flat[(tile_id, "public")] = result["public"]
+        return flat
 
     async def _one(self, url: str) -> dict[str, Any]:
         async with self._semaphore:

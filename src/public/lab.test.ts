@@ -32,7 +32,7 @@ describe('lab view data', () => {
         { id: 'a', name: 'A', url: 'https://a.example.org/', icon: null, col: 0, row: 0, check: true },
         { id: 'b', name: 'B', url: 'https://b.example.org/', icon: null, col: 1, row: 0, check: true },
       ],
-      [{ id: 'a', name: 'A', icon: null, col: 0, row: 0, check: true, status: { up: true, ms: 9, since: null } }],
+      [{ id: 'a', name: 'A', icon: null, col: 0, row: 0, check: true, publicUrl: null, status: { up: true, ms: 9, since: null } }],
     )
     expect(cards.map((c) => [c.id, c.status?.up ?? null])).toEqual([['a', true], ['b', null]])
   })

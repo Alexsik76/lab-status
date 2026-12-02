@@ -674,8 +674,10 @@ Wrangler finds them from the root and from `cloudflare/`. Local run: `npm run bu
 
 **What is public.** The Home page's tiles whose "Публічна" flag is set in the tile editor
 (the tile field `public`; tiles saved before the flag existed count as public), for viewing
-only: icon, name and state. They are not links, and no address appears anywhere (not in the
-text, a tooltip or the page's markup, not in the data). No editing, import or export, no other
+only: icon, name and state. The tile's own address never appears (not in the text, a tooltip
+or the page's markup, not in the data). The one exception is a tile's internet address
+(`publicUrl`, "Адреса в інтернеті" in the editor): an address that is open from the internet
+anyway, given by hand for that tile, and carried in the document with its own check result. No editing, import or export, no other
 pages. The header shows the totals. A tile whose logo is found only by its address (not by its
 name) shows a letter there; choose the icon in the editor to fix that. Icons given as an image
 URL are not shown (a letter instead); uploaded images and bundled icons are.
@@ -683,7 +685,7 @@ URL are not shown (a letter instead); uploaded images and bundled icons are.
 **The document** (`GET /api/public`) is built from an allow-list (`backend/app/public/document.py`):
 
 ```
-{ "tiles":     [{ "id", "name", "icon", "col", "row", "check",
+{ "tiles":     [{ "id", "name", "icon", "col", "row", "check", "publicUrl",
                   "status": { "up", "ms", "since" } | null }],
   "counts":    { "machines", "guests", "containers" },
   "updatedAt": ISO time of the last tile check round, or null,
@@ -692,7 +694,9 @@ URL are not shown (a letter instead); uploaded images and bundled icons are.
 
 `icon` is a bundled icon's slug or an uploaded image, else null. `status` is the tile's
 reachability check reduced to its result (no HTTP code, no error text);
-null when the tile is not checked or has no result for its current address yet. Live widget
+null when the tile is not checked or has no result for its current address yet. For a tile with
+an internet address, `publicUrl` is that address and `status` describes it (not the tile's own
+address); otherwise `publicUrl` is null. Live widget
 data (Proxmox load, containers, Zigbee, Wi-Fi, NAS fill), click counters, pin flags and the
 storage state are not included. Counts leave out objects with status `inventory`; guests are
 KVM and LXC virtual machines, containers Docker ones. The endpoint reads the same cached
@@ -813,7 +817,7 @@ file can be edited by hand; the backend reloads it when its modification time ch
 
 ```
 { "version": 1, "revision": 7, "updatedAt": "...",
-  "tiles": [{ "id", "name", "url", "icon", "col", "row", "clicks", "pinned", "check", "public", "widget" }] }
+  "tiles": [{ "id", "name", "url", "icon", "col", "row", "clicks", "pinned", "check", "public", "widget", "publicUrl" }] }
 ```
 
 - `icon`: null (picked by name or host from the bundled set in `public/tile-icons/`, else a
@@ -825,8 +829,16 @@ file can be edited by hand; the backend reloads it when its modification time ch
 - `check`: the backend checks the address. `public`: shown on the public page (see
   [Public view](#public-view); true when missing). `widget`: the special live line (`portainer`,
   `proxmox`, `homeassistant`, `netbox`, `labstatus`, `truenas`, or `none`; null: chosen from the icon).
+- `publicUrl`: the service's address on the internet, or null (missing in older lists). The only
+  address that reaches the public page (see [Public view](#public-view)). It must be an
+  `https` address without a user name or password whose host is a public name or a global IP
+  address: private, loopback and link-local addresses, one-word names (`nas`) and local name
+  endings (`.lan`, `.local`, `.home.arpa`, `.internal`...) are refused, by the editor and by the
+  backend (422). A name that resolves to a private address only inside the home network cannot
+  be told apart, so the editor says the address is visible to everyone.
 
-**API.** `GET /api/tiles`; `PUT /api/tiles` with `{revision, tiles}` replaces the whole list
+**API.** `GET /api/tiles` (the list, the storage state and `checks`: the latest check results
+as in the stream, for the public page's lab view); `PUT /api/tiles` with `{revision, tiles}` replaces the whole list
 (409 with the current list when `revision` is stale; 422 for an invalid list; 503 with the
 storage reason `not_configured` / `not_network` / `unreadable` / `write_failed` /
 `unreachable` / `auth_failed`). Click
@@ -834,11 +846,13 @@ counters of existing tiles are the store's; new tiles keep theirs (an imported e
 
 **Stream.** The `tiles` source publishes the list (`{"type": "data", "data": document}` with
 `storage: {writable, reason}`) when its revision changes, the check results
-(`{"type": "checks", "checks": {id: {url, up, code, ms, error, since}}}`) when they change, and
+(`{"type": "checks", "checks": {id: {url, up, code, ms, error, since, public?}}}`) when they change, and
 a status event. Every tile with `check` set is fetched every `TILES_PERIOD_S` (60 s) and on
 Refresh (3 s timeout, one retry, at most 8 at a time; any answer below HTTP 500 is up; `ms` is
 the time to the response headers; `since` is when `up` last changed); a new or changed address
-is checked as soon as the list is saved.
+is checked as soon as the list is saved. A checked tile with an internet address has that
+address checked too, the same way, and its result under `public` (`{url, up, code, ms, error,
+since}`).
 
 **Live line.** A tile shows its name and status dot only. A checked tile that does not answer
 turns red with `недоступна · 14 хв` (the reason in the tooltip; the response time of a

@@ -48,14 +48,29 @@ def test_tiles_are_read_only_and_reduced() -> None:
     doc = build_public(INVENTORY, TILES, CHECKS, "2026-01-02T10:00:00Z")
     # Grafana has no icon of its own: its host names the bundled logo.
     assert doc["tiles"] == [
-        {"id": "a1", "name": "Grafana", "icon": "grafana", "col": 0, "row": 0,
-         "check": True, "status": {"up": True, "ms": 26, "since": "2026-01-02T09:00:00Z"}},
-        {"id": "b2", "name": "Recipes", "icon": "data:image/png;base64,AAAA",
-         "col": 1, "row": 0, "check": True, "status": {"up": False, "ms": None, "since": "2026-01-02T09:58:00Z"}},
-        {"id": "c3", "name": "Moved", "icon": "grafana", "col": 0, "row": 2, "check": True, "status": None},
-        {"id": "d4", "name": "Docs", "icon": None, "col": 3, "row": 2, "check": False, "status": None},
+        {"id": "a1", "name": "Grafana", "icon": "grafana", "col": 0, "row": 0, "check": True,
+         "publicUrl": None, "status": {"up": True, "ms": 26, "since": "2026-01-02T09:00:00Z"}},
+        {"id": "b2", "name": "Recipes", "icon": "data:image/png;base64,AAAA", "col": 1, "row": 0, "check": True,
+         "publicUrl": None, "status": {"up": False, "ms": None, "since": "2026-01-02T09:58:00Z"}},
+        {"id": "c3", "name": "Moved", "icon": "grafana", "col": 0, "row": 2, "check": True, "publicUrl": None, "status": None},
+        {"id": "d4", "name": "Docs", "icon": None, "col": 3, "row": 2, "check": False, "publicUrl": None, "status": None},
     ]
     assert doc["updatedAt"] == "2026-01-02T10:00:00Z"
+
+
+def test_a_public_service_carries_its_internet_address_and_its_state() -> None:
+    service = {**TILES[0], "publicUrl": "https://grafana.example.net"}
+    checks = {"a1": {**CHECKS["a1"], "public": {"url": "https://grafana.example.net", "up": False, "code": 0,
+                                                  "ms": None, "error": "timed out", "since": "2026-01-02T09:30:00Z"}}}
+    entry = build_public(None, [service], checks, None)["tiles"][0]
+    assert entry["publicUrl"] == "https://grafana.example.net"
+    assert entry["status"] == {"up": False, "ms": None, "since": "2026-01-02T09:30:00Z"}
+    text = json.dumps(entry)
+    assert "grafana.example.org" not in text and "timed out" not in text
+    # No result for the internet address yet (or for an earlier one): unknown, not the inner address's.
+    assert build_public(None, [service], CHECKS, None)["tiles"][0]["status"] is None
+    moved = {"a1": {**checks["a1"], "public": {**checks["a1"]["public"], "url": "https://old.example.net"}}}
+    assert build_public(None, [service], moved, None)["tiles"][0]["status"] is None
 
 
 def test_icon_urls_are_left_out() -> None:
@@ -93,7 +108,7 @@ def test_only_allowed_keys() -> None:
     doc = build_public(INVENTORY, TILES, CHECKS, None)
     assert set(doc) == {"tiles", "counts", "updatedAt"}
     for tile in doc["tiles"]:
-        assert set(tile) == {"id", "name", "icon", "col", "row", "check", "status"}
+        assert set(tile) == {"id", "name", "icon", "col", "row", "check", "publicUrl", "status"}
         assert tile["status"] is None or set(tile["status"]) == {"up", "ms", "since"}
 
 

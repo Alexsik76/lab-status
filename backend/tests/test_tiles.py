@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from app.tiles import models as tiles_models
 from app.tiles import source as tiles_source
 from app.tiles import storage as tiles_storage
-from app.tiles import FileStorage, RevisionConflict, StoreUnavailable, TileList, TilesSource, TileStore, UnknownTile
+from app.tiles import FileStorage, RevisionConflict, StoreUnavailable, Tile, TileList, TilesSource, TileStore, UnknownTile
 from app.tiles.storage import NOT_CONFIGURED, NOT_NETWORK, filesystem_type, is_network_fs
 
 
@@ -243,6 +243,57 @@ async def test_a_list_change_publishes_it_and_checks_only_new_addresses(tmp_path
     assert calls == ["http://a.example.test/", "http://b.example.test/"]
 
 
+async def test_an_internet_address_is_checked_too_and_kept_under_public(tmp_path: Path) -> None:
+    store = await store_in(tmp_path)
+    await store.replace(
+        TileList(revision=0, tiles=[
+            tile("a", 0, publicUrl="https://a.example.org/"),
+            tile("b", 1),
+            tile("c", 2, check=False, publicUrl="https://c.example.org/"),
+        ])
+    )
+    answers: dict[str, object] = {
+        "http://a.example.test/": 200, "https://a.example.org/": 502, "http://b.example.test/": 200,
+    }
+    async with httpx.AsyncClient(transport=transport(answers)) as client:
+        source = TilesSource(store, client, clock=Clock())
+        await source.check_round()
+        checks = source.checks
+        assert set(checks) == {"a", "b"}
+        assert checks["a"]["url"] == "http://a.example.test/" and checks["a"]["up"] is True
+        assert checks["a"]["public"]["url"] == "https://a.example.org/" and checks["a"]["public"]["up"] is False
+        assert "public" not in checks["b"]
+        since = checks["a"]["public"]["since"]
+        await source.check_round()
+        assert source.checks["a"]["public"]["since"] == since
+        answers["https://a.example.org/"] = 200
+        await source.check_round(full=False)  # same address: not checked again
+        assert source.checks["a"]["public"]["up"] is False
+        await source.check_round()
+        assert source.checks["a"]["public"]["up"] is True and source.checks["a"]["public"]["since"] != since
+        await store.replace(TileList(revision=1, tiles=[tile("a", 0), tile("b", 1)]))
+        await source.check_round(full=False)
+        assert "public" not in source.checks["a"]
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["http://app.example.org", "https://nas", "https://localhost/", "https://nas.lan/", "https://box.home.arpa",
+     "https://192.168.1.10/", "https://10.0.0.1", "https://[fd00::1]/", "https://127.0.0.1", "https://user:pw@app.example.org",
+     "ftp://app.example.org"],
+)
+def test_internet_address_refuses_local_ones(value: str) -> None:
+    with pytest.raises(ValueError):
+        Tile(**tile("a"), publicUrl=value)
+
+
+def test_internet_address_is_optional_and_kept() -> None:
+    assert Tile(**tile("a")).publicUrl is None
+    assert Tile(**tile("a"), publicUrl="  ").publicUrl is None
+    assert Tile(**tile("a"), publicUrl=" https://app.example.org/x ").publicUrl == "https://app.example.org/x"
+    assert Tile(**tile("a"), publicUrl="https://8.8.8.8/").publicUrl == "https://8.8.8.8/"
+
+
 async def test_initial_events_bring_a_subscriber_up_to_date(tmp_path: Path) -> None:
     store = await store_in(tmp_path)
     async with httpx.AsyncClient(transport=transport({})) as client:
@@ -269,6 +320,7 @@ def test_http_api_round_trip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         assert client.post("/api/tiles/a/click").status_code == 204
         assert client.post("/api/tiles/nope/click").status_code == 404
         assert client.get("/api/tiles").json()["tiles"][0]["clicks"] == 1
+        assert isinstance(client.get("/api/tiles").json()["checks"], dict)
 
 
 def test_http_api_refuses_writes_without_storage(monkeypatch: pytest.MonkeyPatch) -> None:

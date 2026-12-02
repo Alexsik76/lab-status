@@ -10,7 +10,7 @@ beforeEach(() => {
 })
 
 const tile = (id: string, col: number, row: number, extra: Record<string, unknown> = {}) => ({
-  id, name: id, icon: null, col, row, check: true,
+  id, name: id, icon: null, col, row, check: true, publicUrl: null,
   status: { up: true, ms: 20, since: '2026-01-02T09:00:00Z' }, ...extra,
 })
 
@@ -130,6 +130,18 @@ describe('parsePublic', () => {
     expect(doc.tiles.map((t) => [t.id, t.icon])).toEqual([['c', null], ['e', 'data:image/png;base64,AAAA']])
     expect(JSON.stringify(doc)).not.toContain('example.org')
     expect(doc.counts).toEqual({ machines: null, guests: null, containers: null })
+  })
+
+  it('keeps an internet address that passes the check, and drops a local one', () => {
+    const doc = parsePublic({
+      tiles: [
+        tile('a', 0, 0, { publicUrl: 'https://a.example.org/' }),
+        tile('b', 1, 0, { publicUrl: 'https://192.168.1.5/' }),
+        tile('c', 2, 0, { publicUrl: 'http://c.example.org/' }),
+        tile('d', 3, 0, { publicUrl: 42 }),
+      ],
+    })
+    expect(doc.tiles.map((t) => [t.id, t.publicUrl])).toEqual([['a', 'https://a.example.org/'], ['b', null], ['c', null], ['d', null]])
   })
 
   it('writes the counts line', () => {

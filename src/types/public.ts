@@ -19,7 +19,9 @@ export interface PublicTile {
   col: number
   row: number
   check: boolean
-  /** null: not checked, or no result for the current address yet. */
+  /** The service's internet address set in the tile editor, or null; the only address here. */
+  publicUrl: string | null
+  /** null: not checked, or no result for the current address yet (the internet address's when set). */
   status: PublicTileStatus | null
 }
 
