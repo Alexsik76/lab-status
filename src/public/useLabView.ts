@@ -22,6 +22,12 @@ import { fetchLabTiles, labSeen, rememberLab, type LabTile } from './lab'
  *   says so and nothing is stored. The browser may first ask for access to the local network (Chrome's Local Network Access);
  *   the read waits for that answer.
  * A failed read hides the switch (and leaves the lab view); so do `offline` and losing both.
+ *
+ * Whenever the switch becomes available, the lab view comes on by itself (one read of the
+ * tile list; the fallback check on load keeps the list it read). Turned off by hand, it stays
+ * public while home stays reachable; once home is lost and reached again, it comes on again.
+ * A read that fails on its own says nothing: the switch stays on "public", and moving it by
+ * hand tries again and gives the notice.
  */
 /** A switch moved by hand waits longer than the silent check on load (a phone just joined Wi-Fi). */
 const LAB_MANUAL_TIMEOUT_MS = 8_000
@@ -59,8 +65,11 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
   /** The switch was moved, but the full page's backend did not answer: said in a notice with a direct link. */
   const labFailed = ref(false)
 
+  /** The lab view was turned off by hand while home is reachable: no automatic return to it. */
+  let keptPublic = false
+
   let labRound = 0
-  async function enterLab(): Promise<void> {
+  async function enterLab(quiet = false): Promise<void> {
     if (!fullUrl) return
     const mine = ++labRound
     labFailed.value = false
@@ -74,6 +83,7 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
     } catch {
       if (mine !== labRound) return
       reachedDirectly.value = false
+      if (quiet) return
       labFailed.value = true
       switchKey.value++
     }
@@ -83,17 +93,27 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
     labFailed.value = false
     if (mode.value === 'lab') {
       labRound++
+      keptPublic = true
       leaveLab()
-    } else void enterLab()
+    } else {
+      keptPublic = false
+      void enterLab()
+    }
   }
 
-  /** The fallback for a browser that once opened the lab view: one read on load, data dropped. */
+  /** The fallback for a browser that once opened the lab view: one read on load, which turns the lab view on. */
   let fallbackTried = false
   async function tryFallback(): Promise<void> {
     if (fallbackTried || !fullUrl || !labSeen()) return
     fallbackTried = true
+    const mine = ++labRound
     try {
-      await fetchLabTiles(fullUrl)
+      const tiles = await fetchLabTiles(fullUrl)
+      if (mine !== labRound) return
+      if (!keptPublic) {
+        labTiles.value = tiles
+        mode.value = 'lab'
+      }
       reachedDirectly.value = true
     } catch {
       // Not reachable from here: no switch.
@@ -126,6 +146,7 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
       const tiles = await fetchLabTiles(fullUrl, fetch, LAB_FORCED_TIMEOUT_MS)
       if (mine !== labRound) return
       rememberLab()
+      keptPublic = false
       fallbackTried = true
       reachedDirectly.value = true
       labTiles.value = tiles
@@ -141,7 +162,10 @@ export function useLabView(atHome: Readonly<Ref<boolean>>) {
   }
 
   watch(available, (yes) => {
-    if (!yes) leaveLab()
+    if (!yes) {
+      keptPublic = false
+      leaveLab()
+    } else if (!keptPublic && mode.value !== 'lab') void enterLab(true)
   })
 
   function onOffline(): void {

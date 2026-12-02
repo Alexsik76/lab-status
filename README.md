@@ -748,6 +748,13 @@ while it is not shown, so the counts after it do not move.
   mark, that one attempt may be logged by the browser). The switch hides on `offline` and
   when neither holds; the page never redirects by itself.
 
+  Whenever the switch appears, the lab view comes on by itself: at home the page reads the
+  tile list once for it, and the fallback read on load keeps the list it read. A read that
+  fails on its own says nothing and leaves the switch on "public" (moving it by hand tries
+  again and shows the notice). Turned off by hand, the view stays public while home stays
+  reachable; once the switch has hidden (home lost, `offline`, the live feed closed) and
+  appears again, the lab view comes on again.
+
   Limits: behind a carrier-grade NAT a neighbour sharing the provider's address sees the
   switch, but the read fails for them; if home's connection uses IPv4 and the browser IPv6
   (or the other way round), they do not match (the fallback above then applies).
