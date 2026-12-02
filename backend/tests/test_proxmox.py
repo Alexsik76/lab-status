@@ -9,8 +9,10 @@ from app.stream.hub import StreamHub
 from app.sources.proxmox import (
     ProxmoxClient,
     ProxmoxMetricsSource,
+    ProxmoxPoolsSource,
     ProxmoxResourcesSource,
     proxmox_sources,
+    storage_pools,
 )
 
 FIXTURES = Path(__file__).resolve().parents[2] / "src" / "__fixtures__"
@@ -46,6 +48,49 @@ def test_sources_are_absent_when_proxmox_is_not_configured() -> None:
     assert proxmox_sources(Proxmox(), httpx.AsyncClient()) == []
     assert proxmox_sources(Proxmox(url="https://pve.example:8006"), httpx.AsyncClient()) == []
     assert [s.name for s in proxmox_sources(SETTINGS, httpx.AsyncClient())] == ["proxmox", "metrics"]
+    with_pools = Proxmox(url="https://pve.example:8006", token="claude@pve!dash=secret", pools=("tank",))
+    assert [s.name for s in proxmox_sources(with_pools, httpx.AsyncClient())] == ["proxmox", "metrics", "truenas"]
+    # A configured TrueNAS keeps the pools' event.
+    assert [s.name for s in proxmox_sources(with_pools, httpx.AsyncClient(), pools=False)] == ["proxmox", "metrics"]
+
+
+def test_storage_pools_from_the_cluster_resources() -> None:
+    resources = [
+        {"type": "node", "node": "node-alpha"},
+        {"type": "storage", "storage": "tank", "node": "node-alpha", "status": "available", "disk": 40, "maxdisk": 100},
+        {"type": "storage", "storage": "shared", "node": "node-alpha", "status": "available", "disk": 1, "maxdisk": 10, "shared": 1},
+        {"type": "storage", "storage": "shared", "node": "node-beta", "status": "available", "disk": 2, "maxdisk": 20, "shared": 1},
+        {"type": "storage", "storage": "cold", "node": "node-beta", "status": "unknown", "disk": 0, "maxdisk": 0},
+        {"type": "qemu", "storage": "tank", "maxdisk": 999},
+    ]
+    pools = storage_pools(resources, ("shared", "tank", "cold", "gone"))
+    assert pools == [
+        {"name": "shared", "status": "available", "healthy": True, "size": 20, "allocated": 2, "disks": None, "scrubAt": None},
+        {"name": "tank", "status": "available", "healthy": True, "size": 100, "allocated": 40, "disks": None, "scrubAt": None},
+        {"name": "cold", "status": "unknown", "healthy": False, "size": 0, "allocated": 0, "disks": None, "scrubAt": None},
+        {"name": "gone", "status": None, "healthy": False, "size": None, "allocated": None, "disks": None, "scrubAt": None},
+    ]
+
+
+async def test_pools_source_reads_the_resources_once_and_reports_their_failure() -> None:
+    upstream = Upstream()
+    api = ProxmoxClient(SETTINGS, upstream.client())
+    resources = ProxmoxResourcesSource(api)
+    pools = ProxmoxPoolsSource(resources, ("local-lvm",))
+    events: list[dict] = []
+    pools.attach(events.append)
+    # Nobody listens: the pools source brings the resources up to date itself, once per period.
+    await pools.cycle()
+    await pools.cycle()
+    assert len(upstream.requests) == 1
+    data = next(e for e in events if e["type"] == "data")["data"]
+    assert [(p["name"], p["healthy"], p["size"] > 0) for p in data["pools"]] == [("local-lvm", True, True)]
+
+    upstream.resources_status = 502
+    failing = ProxmoxResourcesSource(api)
+    broken = ProxmoxPoolsSource(failing, ("local-lvm",))
+    await broken.cycle()
+    assert broken.state == "error" and broken.error == "Proxmox responded with HTTP 502 Bad Gateway."
 
 
 async def test_resources_are_the_data_array_unchanged_with_the_token_header() -> None:

@@ -24,7 +24,7 @@ describe('InfoPanels', () => {
       null, true, NOW,
     )
     const wrapper = mount(InfoPanels, { props: { wan: null, proxmox: null, truenas, power } })
-    expect(wrapper.findAll('section').map((s) => s.attributes('aria-label'))).toEqual(['Сховище TrueNAS', 'Живлення'])
+    expect(wrapper.findAll('section').map((s) => s.attributes('aria-label'))).toEqual(['Сховище', 'Живлення'])
     expect(wrapper.find('.bar i').classes()).toContain('fill-warn')
     expect(wrapper.find('.c-grid').classes()).toContain('run-in')
     expect(wrapper.find('.c-bat').classes()).toContain('run-out')

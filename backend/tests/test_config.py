@@ -18,6 +18,7 @@ ENV = {
     "PROXMOX_URL": "https://pve.example:8006/",
     "PROXMOX_TOKEN": "user@pve!id=secret",
     "PROXMOX_METRICS_PERIOD_S": "30",
+    "PROXMOX_POOLS": " tank, cold ,tank",
     "PORTAINER_URL": "https://portainer.example:9443",
     "PORTAINER_TOKEN": "ptr",
     "CONTAINERS_PERIOD_S": "600",
@@ -60,6 +61,7 @@ def test_reads_every_variable(monkeypatch: pytest.MonkeyPatch) -> None:
     assert s.services.exclude == frozenset({"host-a/web", "host-b/api"})
     assert s.services.period_s == 90.0
     assert (s.proxmox.url, s.proxmox.period_s, s.proxmox.metrics_period_s) == ("https://pve.example:8006", 15.0, 30.0)
+    assert s.proxmox.pools == ("tank", "cold")
     assert s.proxmox.enabled and s.portainer.enabled and s.ha.enabled and s.truenas.enabled and s.relay.enabled
     assert s.portainer.period_s == 600.0
     assert s.ha.url == "http://ha.example:8123"
