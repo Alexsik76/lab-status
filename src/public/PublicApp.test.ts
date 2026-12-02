@@ -494,6 +494,23 @@ describe('PublicApp view switch', () => {
     wrapper.unmount()
   })
 
+  it('a long press keeps a switch set to "public" by hand', async () => {
+    setSite(SITE)
+    const fetchMock = stubFetch(DOC, true, { lab: 'up' })
+    const { wrapper, ws } = await mountLive()
+    ws.receive({ type: 'here', home: true })
+    await flushPromises()
+    await wrapper.find('.view-switch').trigger('keydown', { key: ' ' })
+    await flushPromises()
+    expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('false')
+    await longPress(wrapper)
+    expect(fetchMock.calls).toHaveLength(2)
+    expect(wrapper.find('.view-switch').attributes('aria-checked')).toBe('false')
+    expect(wrapper.find('.lab-app').exists()).toBe(false)
+    expect(wrapper.find('.lab-toast').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('before the service has said where this browser is, nothing is read; at home, one read for the lab view', async () => {
     setSite(SITE)
     localStorage.setItem('lab-status.lab', '1')
