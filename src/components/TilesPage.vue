@@ -336,12 +336,12 @@ const { exportTiles, importInput, importPlan, importError, onImportFile, applyIm
   position: relative;
   display: block;
   min-width: 0;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-tile);
   touch-action: auto;
   -webkit-user-drag: none;
   transition: transform 0.12s ease;
 }
-/* A tile that is a link is raised (styles/raised.css); in edit mode it lies flat and lights up under the pointer. */
+/* A tile that is a link is raised (styles/raised.css); in edit mode it lies flush and lights up under the pointer. */
 .is-editing .tile:hover :deep(.tile-body) {
   border-color: var(--color-border-btn-hover);
   background: var(--color-bg-control-hover);
@@ -380,7 +380,7 @@ const { exportTiles, importInput, importPlan, importError, onImportFile, applyIm
 
 .tile-slot {
   border: 1px dashed var(--color-border-slot-line);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-tile);
   background: transparent;
   color: var(--color-text-empty);
   font: inherit;

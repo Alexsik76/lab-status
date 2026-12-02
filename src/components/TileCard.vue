@@ -88,14 +88,16 @@ watch(
   width: 100%;
   height: 100%;
   padding: 0 var(--space-lg) 0 var(--space-xl);
-  background: var(--color-bg-tile);
-  border: 1px solid var(--color-border-tile);
-  border-radius: var(--radius-lg);
+  /* Dark stone with a fine grain, in a dark cut line with a glint (styles/raised.css). */
+  background: var(--stone-grain) var(--color-stone);
+  border: 1px solid var(--color-stone-edge);
+  border-radius: var(--radius-tile);
+  box-shadow: 1px 1px 0 color-mix(in oklch, var(--color-relief-light), transparent 55%);
   overflow: hidden;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 .tile-body.is-down {
-  background: var(--color-bg-guest-down);
+  background-color: var(--color-bg-guest-down);
   border-color: oklch(0.4 0.1 27);
 }
 

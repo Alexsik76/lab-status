@@ -196,7 +196,7 @@ function blockDeadLinks(event: MouseEvent) {
     :is="embedded ? 'div' : 'main'"
     ref="appRoot"
     class="homelab-app"
-    :class="[embedded ? 'lab-parts' : 'page-frame', { 'is-offline': !!lab.offlineSince, 'links-off': linksOff }]"
+    :class="[embedded ? 'lab-parts' : 'page-frame', { 'is-home': !embedded && page === 'home', 'is-offline': !!lab.offlineSince, 'links-off': linksOff }]"
     @click.capture="blockDeadLinks"
     @auxclick.capture="blockDeadLinks"
   >
