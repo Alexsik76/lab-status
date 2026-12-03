@@ -2,7 +2,7 @@
 
 Status page of the home lab. Vue 3 + Vite + TypeScript single-page app, served by
 nginx, plus a small FastAPI backend (`backend/`). The backend alone talks to NetBox, Proxmox,
-Portainer, Home Assistant, TrueNAS and the router, so no credential reaches the browser; nginx
+Portainer, Home Assistant and the router, so no credential reaches the browser; nginx
 serves the page and proxies the backend. A second nginx port serves a reduced public page
 (see [Public view](#public-view)).
 
@@ -110,7 +110,7 @@ Error texts are short, fixed messages that name the failing system and the kind 
 |---|---|---|---|
 | `inventory` | NetBox: the page's GraphQL query and REST services, virtual machines, devices, MAC addresses, cables, interfaces, VLANs; all concurrently, each data set once | 300 s (`INVENTORY_PERIOD_S`) | the GraphQL `data` object unchanged, plus the key `topology` (below) |
 | `proxmox` | `cluster/resources` | 15 s (`PROXMOX_PERIOD_S`) | the Proxmox `data` array unchanged |
-| `truenas` (from Proxmox) | for each name in `PROXMOX_POOLS`: the ZFS pool of that name on an online node (`nodes/<node>/disks/zfs` and `nodes/<node>/disks/zfs/<pool>`), else the Proxmox storage of that name from the `proxmox` source's cluster resources; only without a configured TrueNAS | 60 s (`PROXMOX_POOLS_PERIOD_S`) | `{pools}` as the TrueNAS source's; from a storage, `disks` and `scrubAt` null |
+| `truenas` (from Proxmox) | for each name in `PROXMOX_POOLS`: the ZFS pool of that name on an online node (`nodes/<node>/disks/zfs` and `nodes/<node>/disks/zfs/<pool>`), else the Proxmox storage of that name from the `proxmox` source's cluster resources (the event keeps the name of the former TrueNAS source) | 60 s (`PROXMOX_POOLS_PERIOD_S`) | `{pools}`: `name`, `status`, `healthy`, `size`, `allocated`, `disks`, `scrubAt`; from a storage, `disks` and `scrubAt` null |
 | `metrics` | `nodes/<node>/rrddata?timeframe=hour&cf=AVERAGE` for every node of the latest cluster resources, concurrently | 60 s (`PROXMOX_METRICS_PERIOD_S`), and at once when the node set changes | `{node: points}`; a node that fails gets `[]` |
 | `wifi` | RouterOS API: `print` of six legacy CAPsMAN menus on one short session (see [Wi-Fi source](#wi-fi-source)) | 15 s, and at once when the NetBox MAC directory or device names change | `{networks, aps, radios, clients}` |
 | `zigbee` | Home Assistant: one short WebSocket connection (see [Zigbee source](#zigbee-source)) | 60 s, and at once when the coordinator's NetBox device changes | `{coordinator, devices}` |
@@ -512,10 +512,6 @@ servers are shown as they are.
 | `PORTAINER_URL` | api | Portainer base URL, direct, e.g. `https://192.0.2.20:9443` (TLS is not verified: self-signed certificates work) |
 | `PORTAINER_TOKEN` | api | API key (`X-API-Key`) of a Portainer user with read-only access to the Docker environments; container states are off unless both are set |
 | `CONTAINERS_PERIOD_S` | api | optional: period of the full container re-list, default `300` |
-| `TRUENAS_URL` | api | optional: TrueNAS base URL over https, e.g. `https://nas.example.lan` (TLS is not verified; plain http is refused, because TrueNAS revokes an API key sent over it) |
-| `TRUENAS_TOKEN` | api | optional: API key of a read-only TrueNAS user (role `READONLY_ADMIN`); the backend logs in over the JSON-RPC WebSocket `/api/current` and calls `pool.query` (TrueNAS 25.x refuses the deprecated REST API for such keys); the `truenas` source is off unless URL and key are set |
-| `TRUENAS_USER` | api | optional: that user's name, for `auth.login_ex`; without it the older `auth.login_with_api_key` is used |
-| `TRUENAS_PERIOD_S` | api | optional: pool polling period, default `300` |
 | `HA_URL` | api | optional: Home Assistant base URL, e.g. `http://192.0.2.30:8123` |
 | `HA_TOKEN` | api | optional: Home Assistant long-lived access token (a non-admin user is enough), used for read-only WebSocket registry reads; the `zigbee` source is off unless both are set |
 | `STREAM_GRACE_S` | api | optional: seconds the stream sources keep running after the last page disconnected, default `10` |
@@ -550,7 +546,7 @@ its source runs. The public page shows the same panels, read-only (see [Public v
 |---|---|---|
 | External link | `wan` (backend/app/sources/wan.py): RouterOS API, every 10 s, all the time | state, current receive / send rate, the last hour per minute, time since the link came up |
 | Proxmox datacenter | `proxmox` + `metrics` (no new reads) | CPU (weighted by cores), memory and storage arcs as Proxmox's datacenter summary counts them (a shared storage once), the hour's CPU and memory lines, nodes and running guests |
-| TrueNAS storage | `truenas` (`pool.query`) | every pool's fill (warning colour from 80 %, alarm from 90 %), disks, state, the oldest pool's last scrub |
+| Storage | `truenas` (Proxmox pools, `PROXMOX_POOLS`) | every pool's fill (warning colour from 80 %, alarm from 90 %), disks, state, the oldest pool's last scrub |
 | Power | `power` (backend/app/sources/power.py): Home Assistant `get_states`, every 30 s | flows sun / grid / battery / house; during an outage its length and how long the battery lasts at the present discharge |
 
 The `wan` source samples even with no page open, on one RouterOS API session kept between
@@ -559,7 +555,7 @@ over the local network only; nothing is sent over the external link. Its data:
 `{"running", "rxBps", "txBps", "upSince", "history": [[epoch_s, rx, tx]]}`.
 The `power` source's: `{"pv", "grid", "load", "battery", "soc", "batteryTemp", "gridUp",
 "gridChangedAt", "runtimeS"}` (W, %, °C; grid positive on import, battery positive on
-discharge). The TrueNAS pools also carry `disks` and `scrubAt`.
+discharge). The storage pools also carry `disks` and `scrubAt`.
 
 `GET /api/public` carries the panels under `panels`, built from an allow-list
 (backend/app/public/panels.py): numbers, states and pool names only; Proxmox as a summary without

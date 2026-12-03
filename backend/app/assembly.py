@@ -19,7 +19,6 @@ from .sources.inventory import InventorySource
 from .sources.power import PowerSource
 from .sources.proxmox import proxmox_sources
 from .sources.services import ServicesSource
-from .sources.truenas import TrueNasSource
 from .sources.wan import WanSource
 from .sources.wifi import WifiSource
 from .sources.zigbee import ZigbeeSource
@@ -104,9 +103,6 @@ async def build(settings: Settings) -> Backend:
     tiles = TilesSource(tile_store, await http(), settings.tiles.period_s)
 
     panels: list[Source] = []
-    if settings.truenas.enabled:
-        nas = settings.truenas
-        panels.append(TrueNasSource(nas.url, nas.token, nas.user, period_s=nas.period_s))
     power = settings.power.entities
     if settings.ha.enabled and power.any:
         panels.append(PowerSource(settings.ha.url, settings.ha.token, power, period_s=settings.power.period_s))
@@ -125,7 +121,7 @@ async def build(settings: Settings) -> Backend:
             zigbee,
             tiles,
             *panels,
-            *proxmox_sources(settings.proxmox, await http(), pools=not settings.truenas.enabled),
+            *proxmox_sources(settings.proxmox, await http()),
             *containers,
         ],
         grace_s=settings.stream.grace_s,

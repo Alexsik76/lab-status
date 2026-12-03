@@ -24,9 +24,6 @@ ENV = {
     "CONTAINERS_PERIOD_S": "600",
     "HA_URL": "http://ha.example:8123/",
     "HA_TOKEN": "ha",
-    "TRUENAS_URL": "https://nas.example",
-    "TRUENAS_TOKEN": "tn",
-    "TRUENAS_USER": "viewer",
     "TILES_DIR": "/mnt/tiles",
     "TILES_REQUIRE_NETWORK_FS": "0",
     "POWER_PV_ENTITY": " sensor.pv ",
@@ -44,7 +41,7 @@ ENV = {
 def clear(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ENV:
         monkeypatch.delenv(name, raising=False)
-    for name in ("PROXMOX_PERIOD_S", "TRUENAS_PERIOD_S", "TILES_PERIOD_S", "POWER_PERIOD_S"):
+    for name in ("PROXMOX_PERIOD_S", "TILES_PERIOD_S", "POWER_PERIOD_S"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -62,10 +59,9 @@ def test_reads_every_variable(monkeypatch: pytest.MonkeyPatch) -> None:
     assert s.services.period_s == 90.0
     assert (s.proxmox.url, s.proxmox.period_s, s.proxmox.metrics_period_s) == ("https://pve.example:8006", 15.0, 30.0)
     assert s.proxmox.pools == ("tank", "cold")
-    assert s.proxmox.enabled and s.portainer.enabled and s.ha.enabled and s.truenas.enabled and s.relay.enabled
+    assert s.proxmox.enabled and s.portainer.enabled and s.ha.enabled and s.relay.enabled
     assert s.portainer.period_s == 600.0
     assert s.ha.url == "http://ha.example:8123"
-    assert (s.truenas.user, s.truenas.period_s) == ("viewer", 300.0)
     assert (s.tiles.dir, s.tiles.require_network_fs, s.tiles.period_s) == ("/mnt/tiles", False, 60.0)
     entities = s.power.entities
     assert (entities.pv, entities.soc, entities.grid, entities.grid_invert, entities.battery_invert) == (
@@ -87,5 +83,5 @@ def test_defaults_and_empty_values(monkeypatch: pytest.MonkeyPatch) -> None:
     assert s.tiles.require_network_fs is True and s.tiles.dir == ""
     assert s.services.exclude == frozenset()
     assert s.relay.period_s == 1.0 and not s.relay.enabled
-    assert not s.portainer.enabled and not s.ha.enabled and not s.truenas.enabled
+    assert not s.portainer.enabled and not s.ha.enabled
     assert not s.power.entities.any

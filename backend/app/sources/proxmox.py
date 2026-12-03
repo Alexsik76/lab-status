@@ -4,9 +4,9 @@ Two polling sources share one API client: `proxmox` (`cluster/resources`, the `d
 unchanged) and `metrics` (`nodes/<node>/rrddata?timeframe=hour&cf=AVERAGE` for every node of
 the latest cluster resources, as `{node: points}`).
 
-A third, optional one feeds the storage panel where the pools live on a Proxmox node instead
-of a TrueNAS: `truenas` (the storage pools' event, named after its first source, and in the
-same shape, see sources/truenas.py) lists the pools named in `PROXMOX_POOLS`. A name is first
+A third, optional one feeds the storage panel: `truenas` (the storage pools' event, named
+after its former TrueNAS source; the page and the public API still read it under that name)
+lists the pools named in `PROXMOX_POOLS`. A name is first
 looked up as a ZFS pool of an online node (`nodes/<node>/disks/zfs`: size, allocation and
 health of the whole pool; `nodes/<node>/disks/zfs/<pool>`: its leaf disks and the end of its
 last scrub). A name no node has as a ZFS pool falls back to the Proxmox storage of that name
@@ -280,16 +280,15 @@ class ProxmoxPoolsSource(PollingSource):
             return None
 
 
-def proxmox_sources(settings: Proxmox, client: httpx.AsyncClient, pools: bool = True) -> list[PollingSource]:
+def proxmox_sources(settings: Proxmox, client: httpx.AsyncClient) -> list[PollingSource]:
     """The resources and metrics sources, plus the pools source when `PROXMOX_POOLS` names
-    storages (and `pools` allows it: a configured TrueNAS keeps the event); none when Proxmox
-    is not configured."""
+    storages; none when Proxmox is not configured."""
     if not settings.enabled:
         return []
     api = ProxmoxClient(settings, client)
     resources = ProxmoxResourcesSource(api, settings.period_s)
     metrics = ProxmoxMetricsSource(api, resources, settings.metrics_period_s)
     sources: list[PollingSource] = [resources, metrics]
-    if pools and settings.pools:
+    if settings.pools:
         sources.append(ProxmoxPoolsSource(api, resources, settings.pools, settings.pools_period_s))
     return sources

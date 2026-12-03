@@ -52,8 +52,6 @@ def test_sources_are_absent_when_proxmox_is_not_configured() -> None:
     assert [s.name for s in proxmox_sources(SETTINGS, httpx.AsyncClient())] == ["proxmox", "metrics"]
     with_pools = Proxmox(url="https://pve.example:8006", token="claude@pve!dash=secret", pools=("tank",))
     assert [s.name for s in proxmox_sources(with_pools, httpx.AsyncClient())] == ["proxmox", "metrics", "truenas"]
-    # A configured TrueNAS keeps the pools' event.
-    assert [s.name for s in proxmox_sources(with_pools, httpx.AsyncClient(), pools=False)] == ["proxmox", "metrics"]
 
 
 def test_storage_pools_from_the_cluster_resources() -> None:
