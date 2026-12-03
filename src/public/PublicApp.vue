@@ -183,28 +183,31 @@ const header = computed(() => labOn.value?.header.value ?? null)
     <!-- The lab's part: the home backend's data for what is above and below, and the lab's other pages. -->
     <component :is="LabApp" v-if="showLab && labLinks" embedded :links="labLinks" @lost="checkHome" @state="labState = $event" />
 
-    <TilesPage
-      v-show="!labOn || labOn.homeShown.value"
-      :tiles="labHome ? labHome.tiles.tiles.value : publicTiles"
-      :checks="labHome ? labHome.tiles.checks.value : publicChecks"
-      :live="labHome ? labHome.tileLive.value : LIVE"
-      :loaded="!!labHome || !!doc"
-      :writable="!!labHome && labHome.tiles.writable.value"
-      :storage-message="labHome ? labHome.tiles.storageMessage.value : null"
-      :save-error="labHome ? labHome.tiles.saveError.value : null"
-      :start-editing="!!labHome && labHome.editRequested.value"
-      :readonly="!labHome"
-      :pulse="labHome ? null : pulse"
-      :loading-text="failed ? t().publicPage.unavailable : undefined"
-      :empty-text="labHome ? undefined : t().publicPage.noTiles"
-      @save="labHome?.tiles.save($event)"
-      @open="labHome?.tiles.countClick($event)"
-      @dismiss-error="labHome?.tiles.dismissError()"
-    >
-      <template #panels>
-        <InfoPanels v-bind="panels" />
-      </template>
-    </TilesPage>
+    <!-- The lab view's Home page fades in and out as the lab's other pages do (see App.vue). -->
+    <Transition name="page">
+      <TilesPage
+        v-show="!labOn || labOn.homeShown.value"
+        :tiles="labHome ? labHome.tiles.tiles.value : publicTiles"
+        :checks="labHome ? labHome.tiles.checks.value : publicChecks"
+        :live="labHome ? labHome.tileLive.value : LIVE"
+        :loaded="!!labHome || !!doc"
+        :writable="!!labHome && labHome.tiles.writable.value"
+        :storage-message="labHome ? labHome.tiles.storageMessage.value : null"
+        :save-error="labHome ? labHome.tiles.saveError.value : null"
+        :start-editing="!!labHome && labHome.editRequested.value"
+        :readonly="!labHome"
+        :pulse="labHome ? null : pulse"
+        :loading-text="failed ? t().publicPage.unavailable : undefined"
+        :empty-text="labHome ? undefined : t().publicPage.noTiles"
+        @save="labHome?.tiles.save($event)"
+        @open="labHome?.tiles.countClick($event)"
+        @dismiss-error="labHome?.tiles.dismissError()"
+      >
+        <template #panels>
+          <InfoPanels v-bind="panels" />
+        </template>
+      </TilesPage>
+    </Transition>
     <Transition name="lab-fade">
       <p v-if="toast" class="lab-toast" :class="{ 'is-warn': toast === 'unreachable' }" role="status">{{ t().publicPage.lab.toast[toast] }}</p>
     </Transition>

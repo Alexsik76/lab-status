@@ -60,6 +60,24 @@
   animation: blink 1s ease-in-out infinite;
 }
 
+/*
+ * Page change (the `page` transition, out-in): the page that leaves fades out, the next one
+ * fades in rising by 8px. The Home page of the one page (src/public/PublicApp.vue) uses it too.
+ */
+.page-leave-active {
+  transition: opacity 0.2s ease-in;
+}
+.page-leave-to {
+  opacity: 0;
+}
+.page-enter-active {
+  transition: opacity 0.3s ease-out, transform 0.3s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

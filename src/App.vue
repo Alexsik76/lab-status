@@ -219,8 +219,9 @@ function blockDeadLinks(event: MouseEvent) {
     </NoticeBanner>
 
     <Transition name="page" mode="out-in" @enter="restoreScroll" @after-enter="onPageEntered" @after-leave="onPageLeft">
-      <!-- Embedded, the Home page is the one page's own grid: only its place in the transition is kept. -->
-      <span v-if="page === 'home' && embedded" key="home-place" hidden></span>
+      <!-- Embedded, the Home page is the one page's own grid: only its place in the transition is kept.
+           It leaves a little after the one page's grid has faded out (0.2s), so the next page never stands beside it. -->
+      <span v-if="page === 'home' && embedded" key="home-place" hidden style="transition: opacity 0.24s"></span>
       <TilesPage
         v-else-if="page === 'home'"
         key="home"
@@ -328,19 +329,6 @@ function blockDeadLinks(event: MouseEvent) {
   display: flex;
   flex-direction: column;
   gap: var(--space-lg);
-}
-
-/* Page change: a short, barely visible fade with a 4px drift. */
-.page-enter-active,
-.page-leave-active {
-  transition: opacity 0.14s ease, transform 0.14s ease;
-}
-.page-enter-from {
-  opacity: 0;
-  transform: translateY(4px);
-}
-.page-leave-to {
-  opacity: 0;
 }
 
 /* The target of a `?focus=` jump: a short accent pulse (a static outline with reduced motion). */
