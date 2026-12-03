@@ -120,22 +120,24 @@ const liveText = computed(() => {
     </PageSwitch>
 
     <div class="header-bar-right">
-      <template v-if="idle"></template>
-      <template v-else-if="page !== 'arp'">
+      <!-- Comes and goes with the lab view (and changes with the ARP page) by a short fade. -->
+      <Transition name="head-fade" mode="out-in">
         <RefreshClock
+          v-if="!idle && page !== 'arp'"
+          key="clock"
           :statuses="statuses"
           :stream-state="streamState"
           :refreshing="refreshing"
           :updated-at="updatedAt"
           @refresh="$emit('refresh')"
         />
-      </template>
-      <span v-else class="arp-live" :class="`phase-${arpPhase}`">
-        <span
-          class="state-dot"
-          :class="{ 'dot-up': arpPhase === 'live', 'dot-down': arpPhase === 'failed' }"
-        ></span>{{ liveText }}
-      </span>
+        <span v-else-if="!idle" key="arp" class="arp-live" :class="`phase-${arpPhase}`">
+          <span
+            class="state-dot"
+            :class="{ 'dot-up': arpPhase === 'live', 'dot-down': arpPhase === 'failed' }"
+          ></span>{{ liveText }}
+        </span>
+      </Transition>
       <!-- Last, at the right edge: the same place on every page, and on the public page. -->
       <LangSwitch />
     </div>
@@ -182,14 +184,44 @@ const liveText = computed(() => {
   text-transform: uppercase;
   color: var(--color-text-dim);
 }
-/* The public view: the page switch keeps its place; on a narrow screen it has a row of its own, given back. */
+/*
+ * The public view: the page switch keeps its place, hidden. It appears with the lab view by a
+ * fade, settling down by 4px, and fades out when the lab view goes. On a narrow screen it has
+ * a row of its own: the row closes and opens smoothly (a negative top margin folds it to no
+ * height, as `display: none` did before) so the page below does not jump.
+ */
+.header-bar-pages {
+  transition:
+    opacity 0.35s ease-out,
+    transform 0.35s cubic-bezier(0.2, 0.7, 0.3, 1),
+    margin-top 0.35s cubic-bezier(0.2, 0.7, 0.3, 1),
+    visibility 0s;
+}
 .header-bar-pages.is-idle {
   visibility: hidden;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.2s ease-in,
+    transform 0.2s ease-in,
+    margin-top 0.25s ease-in,
+    visibility 0s 0.25s;
 }
 @media (max-width: 900px) {
   .header-bar-pages.is-idle {
-    display: none;
+    margin-top: calc(-1 * var(--header-control-height));
   }
+}
+
+.head-fade-enter-active {
+  transition: opacity 0.35s ease-out;
+}
+.head-fade-leave-active {
+  transition: opacity 0.2s ease-in;
+}
+.head-fade-enter-from,
+.head-fade-leave-to {
+  opacity: 0;
 }
 
 .phase-live { color: var(--color-state-up); }
