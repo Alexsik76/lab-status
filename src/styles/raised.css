@@ -1,11 +1,12 @@
 /*
  * The Home page's tiles lie on a lighter ground (`.is-home` on the page frame) and have the
  * plain surface of the info panels. A tile that is not a link lies flush, in a dark cut line.
- * A tile that is a link is raised: it rises 3 px, its edge catches the light, and it casts a
- * light shadow to the upper left and a deep dark one to the lower right (the rise comes in
- * smoothly when the tile becomes a link); under the pointer it is the same tile 2 px higher
- * (nothing else changes: a lighter surface or shadow reads as a tilt), and it sinks while
- * pressed. Shared by the public page and the full page's Home, so the two look the same.
+ * A tile that is a link is raised by its shadows alone, and it never moves: its edge catches the
+ * light, and it casts a light shadow to the upper left and a deep dark one to the lower right
+ * (the relief comes in smoothly when the tile becomes a link). Under the pointer it is one level
+ * higher by the same means: both shadows lie further out and softer, in the same proportion
+ * (a lighter surface or a brighter shadow reads as a tilt). While pressed the shadows draw in.
+ * Shared by the public page and the full page's Home, so the two look the same.
  *
  * A checked tile that does not answer lies flush and dim (`.tile-down`), link or not: the red
  * dot and "недоступна · N хв" say why; a click still opens it (a check can be wrong).
@@ -17,11 +18,6 @@
   --color-bg-page: var(--color-bg-ground);
 }
 
-.tile-raised {
-  transform: translateY(-3px);
-  transition: transform 0.18s ease-out;
-  animation: tile-rise 0.4s ease-out both;
-}
 .tile-raised .tile-body {
   border-color: var(--color-border-stack);
   box-shadow:
@@ -30,28 +26,16 @@
   transition: box-shadow 0.18s ease-out;
   animation: tile-relief 0.4s ease-out both;
 }
-.tile-raised:hover,
-.tile-raised:focus-visible {
-  transform: translateY(-5px);
-}
 .tile-raised:hover .tile-body,
 .tile-raised:focus-visible .tile-body {
   box-shadow:
-    -3px -3px 8px var(--color-relief-light),
-    4px 8px 14px 1px var(--color-relief-dark);
-}
-.tile-raised:active {
-  transform: translateY(-1px);
+    -4px -4px 11px var(--color-relief-light),
+    6px 11px 20px 2px var(--color-relief-dark);
 }
 .tile-raised:active .tile-body {
   box-shadow:
     -1px -1px 3px var(--color-relief-light),
     1px 2px 4px var(--color-relief-dark);
-}
-@keyframes tile-rise {
-  from {
-    transform: none;
-  }
 }
 @keyframes tile-relief {
   from {
