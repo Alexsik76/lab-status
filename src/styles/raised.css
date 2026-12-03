@@ -1,8 +1,8 @@
 /*
  * The Home page's tiles lie on a lighter ground (`.is-home` on the page frame) and have the
  * plain surface of the info panels. A tile that is not a link lies flush, in a dark cut line.
- * A tile that is a link is raised by its shadows alone, and it never moves: its edge catches the
- * light, and it casts a light shadow to the upper left and a deep dark one to the lower right
+ * A tile that is a link is raised by its shadows alone, and it never moves: it has no edge
+ * line, and it casts a light shadow to the upper left and a deep dark one to the lower right
  * (the relief comes in smoothly when the tile becomes a link). Under the pointer it is one level
  * higher by the same means: both shadows lie further out and softer, in the same proportion
  * (a lighter surface or a brighter shadow reads as a tilt). While pressed the shadows draw in.
@@ -25,7 +25,8 @@
 }
 
 .tile.tile-raised .tile-body {
-  border-color: var(--color-border-stack);
+  /* No edge line: a raised surface is outlined by its shadows alone. */
+  border-color: var(--color-bg-tile);
   box-shadow:
     -3px -3px 8px var(--color-relief-light),
     4px 6px 12px 1px var(--color-relief-dark);
