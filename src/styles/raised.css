@@ -8,6 +8,12 @@
  * (a lighter surface or a brighter shadow reads as a tilt). While pressed the shadows draw in.
  * Shared by the public page and the full page's Home, so the two look the same.
  *
+ * The selectors name `.tile.tile-raised` so that they outweigh the tile's own scoped rule
+ * (`.tile-body[data-v-…]` in TileCard.vue, which comes later in the built stylesheet): at equal
+ * weight that rule took the edge colour and the transition, and the shadows changed at once.
+ * The relief animation does not fill forwards: a filled animation keeps hold of `box-shadow`,
+ * and the change under the pointer then happens at once, without the transition.
+ *
  * A checked tile that does not answer lies flush and dim (`.tile-down`), link or not: the red
  * dot and "недоступна · N хв" say why; a click still opens it (a check can be wrong).
  */
@@ -18,21 +24,21 @@
   --color-bg-page: var(--color-bg-ground);
 }
 
-.tile-raised .tile-body {
+.tile.tile-raised .tile-body {
   border-color: var(--color-border-stack);
   box-shadow:
     -3px -3px 8px var(--color-relief-light),
     4px 6px 12px 1px var(--color-relief-dark);
   transition: box-shadow 0.18s ease-out;
-  animation: tile-relief 0.4s ease-out both;
+  animation: tile-relief 0.4s ease-out;
 }
-.tile-raised:hover .tile-body,
-.tile-raised:focus-visible .tile-body {
+.tile.tile-raised:hover .tile-body,
+.tile.tile-raised:focus-visible .tile-body {
   box-shadow:
     -4px -4px 11px var(--color-relief-light),
     6px 11px 20px 2px var(--color-relief-dark);
 }
-.tile-raised:active .tile-body {
+.tile.tile-raised:active .tile-body {
   box-shadow:
     -1px -1px 3px var(--color-relief-light),
     1px 2px 4px var(--color-relief-dark);
