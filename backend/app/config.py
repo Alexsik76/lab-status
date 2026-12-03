@@ -129,21 +129,6 @@ class HomeAssistant(_Group):
         return bool(self.url and self.token)
 
 
-class TrueNas(_Group):
-    """API key of a read-only user and that user's name. TLS is not verified."""
-
-    model_config = _group("TRUENAS_")
-
-    url: str = ""
-    token: str = ""
-    user: str = ""
-    period_s: float = 300.0
-
-    @property
-    def enabled(self) -> bool:
-        return bool(self.url and self.token)
-
-
 class Tiles(_Group):
     model_config = _group("TILES_")
 
@@ -233,7 +218,6 @@ class Settings(BaseModel):
     proxmox: Proxmox = Field(default_factory=Proxmox)
     portainer: Portainer = Field(default_factory=Portainer)
     ha: HomeAssistant = Field(default_factory=HomeAssistant)
-    truenas: TrueNas = Field(default_factory=TrueNas)
     tiles: Tiles = Field(default_factory=Tiles)
     gdrive: GDrive = Field(default_factory=GDrive)
     power: Power = Field(default_factory=Power)
