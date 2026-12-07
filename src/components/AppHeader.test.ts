@@ -70,7 +70,7 @@ describe('AppHeader', () => {
     expect(mount(AppHeader, { props }).find('.switch-badge').exists()).toBe(false)
     const badge = mount(AppHeader, { props: { ...props, arpDisconnected: 3 } }).find('.switch-badge')
     expect(badge.text()).toMatch(/^3/)
-    expect(badge.find('[role="tooltip"]').text()).toBe('3 addresses do not answer: ARP status failed or incomplete')
+    expect(badge.find('[role="tooltip"]').text()).toBe('3 addresses do not answer: ARP status failed or incomplete, or the guest is stopped')
   })
 
   it('has no "rendered" text: the time sits in the refresh block', () => {

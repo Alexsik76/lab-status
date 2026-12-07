@@ -32,7 +32,7 @@ export const en: Messages = {
     pagesLabel: 'Pages',
     counts: (machines, guests, stopped, containers) =>
       `${n(machines, 'machine')} · ${n(guests, 'guest')}${stopped ? ` (${stopped} stopped)` : ''} · ${n(containers, 'container')}`,
-    arpBadge: (count) => `${count} ${count === 1 ? 'address does' : 'addresses do'} not answer: ARP status failed or incomplete`,
+    arpBadge: (count) => `${count} ${count === 1 ? 'address does' : 'addresses do'} not answer: ARP status failed or incomplete, or the guest is stopped`,
     arpLive: { live: 'live', loading: 'connecting…', offline: 'offline' },
   },
 

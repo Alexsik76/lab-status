@@ -35,7 +35,7 @@ export const uk = {
     counts: (machines: number, guests: number, stopped: number, containers: number) =>
       `${n(machines, ['машина', 'машини', 'машин'])} · ${n(guests, ['гість', 'гості', 'гостей'])}` +
       `${stopped ? ` (${stopped} зупинено)` : ''} · ${n(containers, ['контейнер', 'контейнери', 'контейнерів'])}`,
-    arpBadge: (count: number) => `${count} ${p(count, ['адреса не відповідає', 'адреси не відповідають', 'адрес не відповідають'])}: стан ARP failed або incomplete`,
+    arpBadge: (count: number) => `${count} ${p(count, ['адреса не відповідає', 'адреси не відповідають', 'адрес не відповідають'])}: стан ARP failed або incomplete чи гостя зупинено`,
     arpLive: { live: 'наживо', loading: 'з’єднання…', offline: 'немає зв’язку' },
   },
 
