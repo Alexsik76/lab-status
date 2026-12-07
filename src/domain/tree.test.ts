@@ -3,6 +3,7 @@ import { rawInventory, statusEntries } from '../__fixtures__'
 import type { Guest, Inventory, VmRecord } from './model'
 import { normalizeInventory } from './normalize'
 import { indexStatuses } from './statuses'
+import type { ProxmoxGuestResource } from '../types/proxmox'
 import { applyArpPresence, buildTree, countTree } from './tree'
 import type { StatusEntry } from '../types/status'
 
@@ -190,6 +191,17 @@ describe('buildTree with ARP presence', () => {
       build(arp).machines.flatMap((m) => m.guests).find((g) => g.id === runningGuest.id)!
     expect(guest(new Map([[`vm:${runningGuest.id}`, 'down']]))).toMatchObject({ state: 'down', blinking: false })
     expect(guest(new Map([[`vm:${runningGuest.id}`, 'up']]))).toMatchObject({ state: 'up', blinking: false })
+  })
+
+  it('keeps a guest stopped in Proxmox stopped while the router still holds its entry', () => {
+    const state = (status: string) => {
+      const guests = new Map([[runningGuest.id, { type: 'qemu', name: runningGuest.name, status } as ProxmoxGuestResource]])
+      const arp = new Map<string, 'up' | 'down'>([[`vm:${runningGuest.id}`, 'up']])
+      return buildTree(inventory, statuses, new Map(), guests, new Map(), arp)
+        .machines.flatMap((m) => m.guests).find((g) => g.id === runningGuest.id)!.state
+    }
+    expect(state('stopped')).toBe('stopped')
+    expect(state('running')).toBe('up')
   })
 
   it('leaves everything else to the other sources', () => {

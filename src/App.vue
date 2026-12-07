@@ -22,7 +22,7 @@ import { useTiles } from './composables/useTiles'
 import { useTrueNas } from './composables/useTrueNas'
 import { useWifi } from './composables/useWifi'
 import { useZigbee } from './composables/useZigbee'
-import { countViews, type ArpPresenceIndex } from './domain/arp'
+import { countViews, withStoppedGuests, type ArpPresenceIndex } from './domain/arp'
 import type { Machine } from './domain/model'
 import { hostLinksKey, statusPhaseKey, topologyDevicesKey } from './injection'
 import type { LabState } from './labState'
@@ -86,7 +86,8 @@ provide(statusPhaseKey, labState.livePhase)
 provide(topologyDevicesKey, labState.topologyDevices)
 
 const { page, editRequested, appRoot, restoreScroll, onPageEntered } = usePageRoute()
-const arpDisconnected = computed(() => countViews(arp.rows.value.values()).disconnected)
+const arpRows = computed(() => withStoppedGuests(arp.rows.value, labState.stoppedGuests.value))
+const arpDisconnected = computed(() => countViews(arpRows.value.values()).disconnected)
 
 const outerTitle = typeof document === 'undefined' ? '' : document.title
 watchEffect(() => {
@@ -245,7 +246,7 @@ function blockDeadLinks(event: MouseEvent) {
       <ArpPage
         v-else-if="page === 'arp'"
         key="arp"
-        :rows="arp.rows.value"
+        :rows="arpRows"
         :phase="arp.phase.value"
         :error-message="arp.errorMessage.value"
       />

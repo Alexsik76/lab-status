@@ -2,7 +2,7 @@ import { computed, readonly, ref, type Ref } from 'vue'
 import type { ArpPresenceIndex } from '../domain/arp'
 import { matchDockerContainers } from '../domain/containerStatuses'
 import { markUnknown } from '../domain/stale'
-import { mapMachineMetrics, matchProxmoxGuests } from '../domain/proxmox'
+import { mapMachineMetrics, matchProxmoxGuests, stoppedGuestIds } from '../domain/proxmox'
 import { topologyDeviceIds } from '../domain/topologyLinks'
 import { buildTree, countTree, MACHINE_ROLE } from '../domain/tree'
 import { useContainerStatuses } from './useContainerStatuses'
@@ -41,6 +41,8 @@ export function useLab(arpPresence?: Readonly<Ref<ArpPresenceIndex>>) {
       ? matchProxmoxGuests(proxmox.data.value.resources, inventory.data.value)
       : new Map(),
   )
+
+  const stoppedGuests = computed(() => stoppedGuestIds(proxmoxGuests.value))
 
   const machineMetrics = computed(() =>
     proxmox.data.value
@@ -144,6 +146,8 @@ export function useLab(arpPresence?: Readonly<Ref<ArpPresenceIndex>>) {
     /** Raw live data, for the Home page's tiles. */
     containers: containerStatuses.data,
     proxmoxData: proxmox.data,
+    /** Guests Proxmox reports as not running: their ARP entries are leftovers. */
+    stoppedGuests,
     updatedAt: inventory.updatedAt,
     refresh,
   }
