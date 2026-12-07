@@ -7,6 +7,7 @@ import {
   indexArpPresence,
   matchesView,
   samePresence,
+  withStoppedGuests,
 } from './arp'
 
 const row = (id: string, overrides: Partial<ArpRow> = {}): ArpRow => ({
@@ -50,6 +51,27 @@ describe('applyArpEvent', () => {
     const rows = applyArpEvent(new Map(), { type: 'snapshot', rows: [row('*1')] })
     expect(applyArpEvent(rows, { type: 'remove', id: '*9' })).toBe(rows)
     expect(applyArpEvent(rows, { type: 'status', state: 'live', error: null })).toBe(rows)
+  })
+})
+
+describe('withStoppedGuests', () => {
+  const rows = new Map(
+    [
+      row('*1', { netbox: nb('vm', '5'), status: 'stale' }),
+      row('*2', { netbox: nb('vm', '6'), status: 'stale' }),
+      row('*3', { netbox: nb('device', '5'), status: 'stale' }),
+      row('*4'),
+    ].map((r) => [r.id, r]),
+  )
+
+  it('shows only the entries of stopped guests as disconnected and keeps their raw status', () => {
+    const next = withStoppedGuests(rows, new Set(['5']))
+    expect([...next.values()].map((r) => r.presence)).toEqual(['disconnected', 'active', 'active', 'active'])
+    expect(next.get('*1')?.status).toBe('stale')
+  })
+
+  it('keeps the same map when no guest is stopped', () => {
+    expect(withStoppedGuests(rows, new Set())).toBe(rows)
   })
 })
 

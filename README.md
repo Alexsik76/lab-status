@@ -452,10 +452,12 @@ later change, on one connection) and closes it when the hub stops it. There is n
 Its events are `status`, `snapshot`, `upsert` and `remove`.
 
 - Presence: `reachable`, `stale`, `delay`, `probe`, `permanent` -> active;
-  `failed`, `incomplete` -> disconnected.
+  `failed`, `incomplete` -> disconnected. The entry of a guest that Proxmox reports as not
+  running is shown as disconnected whatever its status: the router keeps it `stale` for days.
 - Matching to NetBox is by MAC only (`dcim/mac-addresses`, read on the inventory cycle).
 - On the main page, machines and guests whose MAC is in the ARP table take their state
-  from it (active -> up, disconnected -> down, or stopped when NetBox/Proxmox say so);
+  from it (active -> up, disconnected -> down, or stopped when NetBox/Proxmox say so; a guest
+  not running in Proxmox is always stopped);
   everything else keeps its previous sources. Containers are not affected (they share
   their host's MAC).
 

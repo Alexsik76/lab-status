@@ -19,6 +19,7 @@ import type { StatusEntry } from '../types/status'
 import { resolveContainerState, type DockerStatusIndex } from './containerStatuses'
 import {
   applyProxmoxNodeStatus,
+  isGuestStopped,
   resolveGuestState,
   type MachineMetricsIndex,
   type ProxmoxGuestIndex,
@@ -78,6 +79,7 @@ interface BuildContext {
  * For machines and guests seen in the router's ARP table, presence on the network is
  * the status source: active -> up; disconnected -> down, or stopped when it is stopped
  * anyway (NetBox offline, Proxmox stopped). Without an ARP entry the other sources decide.
+ * A guest that Proxmox reports as not running is stopped whatever the table says (buildGuest).
  */
 export function applyArpPresence(
   state: State,
@@ -144,7 +146,9 @@ function buildGuest(ctx: BuildContext, vm: VmRecord & { kind: 'KVM' | 'LXC' }, c
     proxmoxGuest,
     containers.map((c) => c.state),
   )
-  const arpPresence = ctx.arp.get(arpObjectKey('vm', vm.id))
+  // The router keeps a stale entry of a stopped guest for days: Proxmox knows better.
+  const stopped = proxmoxGuest !== undefined && isGuestStopped(proxmoxGuest)
+  const arpPresence = stopped ? undefined : ctx.arp.get(arpObjectKey('vm', vm.id))
   const state = applyArpPresence(resolved.state, arpPresence, vm.offline)
   const blinking = arpPresence === undefined ? resolved.blinking : false
   return {

@@ -74,6 +74,13 @@ export function matchProxmoxGuests(
   return index
 }
 
+export const isGuestStopped = (guest: ProxmoxGuestResource) => guest.status.toLowerCase() !== 'running'
+
+/** NetBox ids of the guests Proxmox reports as not running. */
+export function stoppedGuestIds(guests: ProxmoxGuestIndex): ReadonlySet<string> {
+  return new Set([...guests].filter(([, guest]) => isGuestStopped(guest)).map(([id]) => id))
+}
+
 export interface GuestStateResult {
   state: State
   blinking: boolean
@@ -105,7 +112,7 @@ export function resolveGuestState(
     }
   }
 
-  if (proxmoxGuest.status.toLowerCase() !== 'running') {
+  if (isGuestStopped(proxmoxGuest)) {
     return {
       state: 'stopped',
       blinking: false,

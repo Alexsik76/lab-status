@@ -31,6 +31,22 @@ export function applyArpEvent(rows: ArpRows, event: ArpEvent): ArpRows {
 export const arpObjectKey = (kind: 'device' | 'vm', id: string) => `${kind}:${id}`
 
 /**
+ * Rows of guests that Proxmox reports as not running are disconnected: the router keeps
+ * their entries as `stale` long after the guest stopped. The raw status is left as it is.
+ */
+export function withStoppedGuests(rows: ArpRows, stoppedVmIds: ReadonlySet<string>): ArpRows {
+  if (stoppedVmIds.size === 0) return rows
+  return new Map(
+    [...rows].map(([id, row]) => [
+      id,
+      row.netbox?.kind === 'vm' && stoppedVmIds.has(row.netbox.id) && row.presence === 'active'
+        ? { ...row, presence: 'disconnected' as const }
+        : row,
+    ]),
+  )
+}
+
+/**
  * Presence per NetBox object: up when any of its MACs is active,
  * down when it has entries and all of them are disconnected.
  */
