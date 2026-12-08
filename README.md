@@ -1,5 +1,7 @@
 # lab-status
 
+[![tests](https://github.com/Alexsik76/lab-status/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Alexsik76/lab-status/actions/workflows/tests.yml)
+
 Status page of the home lab. Vue 3 + Vite + TypeScript single-page app, served by
 nginx, plus a small FastAPI backend (`backend/`). The backend alone talks to NetBox, Proxmox,
 Portainer, Home Assistant and the router, so no credential reaches the browser; nginx
