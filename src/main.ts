@@ -5,7 +5,10 @@ import './styles/base.css'
 import './styles/patterns.css'
 import App from './App.vue'
 import { leaveForPublic } from './site'
+import { reloadOnStaleChunks } from './staleChunk'
 import { migrateStorage } from './storage'
+
+reloadOnStaleChunks()
 
 migrateStorage()
 // The lab's one address is the public page; this one stays as its fallback (see leaveForPublic).
